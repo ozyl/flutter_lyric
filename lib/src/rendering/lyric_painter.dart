@@ -1,5 +1,5 @@
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart';
 import '../compat/painting.dart';
 import '../preset/lyric_effects.dart';
 import 'lyric_layout.dart';
@@ -195,7 +195,7 @@ class LyricPainter {
     // fill only the gaps and the unhighlighted suffixes with the base below.
     final basePaint = Paint()
       ..isAntiAlias = false
-      ..color = baseColor ?? Colors.transparent
+      ..color = baseColor ?? const Color(0x00000000)
       ..blendMode = BlendMode.srcIn;
     var remainingTop = bounds.top;
     var remainingLeft = bounds.left;
