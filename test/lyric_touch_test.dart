@@ -73,6 +73,38 @@ void main() {
     expect(session(tester).following, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('reselecting a line does not revive its old actions',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    final taps = <LyricLineDetails>[];
+    await tester.pumpWidget(host(controller,
+        preset: quietPreset.copyWith(resumeOnTap: false), onLineTap: taps.add));
+    await tester.pumpAndSettle();
+    final state = session(tester);
+    await controller.scrollToLine(20, animate: false);
+    for (final clear in [true, false]) {
+      final stale = state.selectionDetails!;
+      if (clear) {
+        await controller.resumeFollow(animate: false);
+      } else {
+        await controller.scrollToLine(21, animate: false);
+      }
+      await controller.scrollToLine(20, animate: false);
+      stale.onTap!();
+      stale.resumeFollow();
+      expect(taps, isEmpty);
+      expect(state.following, isFalse);
+    }
+    final current = state.selectionDetails!;
+    // Moving within the selected row only changes its geometry.
+    state.scrollController.jumpTo(state.scrollY + 1);
+    current.onTap!();
+    expect(taps.single.index, 20);
+    current.resumeFollow();
+    expect(state.following, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('resume earlier than snap cancels pending snap', (tester) async {
     final controller = LyricController(document: lines());
     addTearDown(controller.dispose);

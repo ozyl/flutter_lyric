@@ -279,7 +279,7 @@ typedef LyricSelectionBuilder = Widget Function(
 | onTap | VoidCallback?；未绑定业务行点击或禁用交互时为 null |
 | resumeFollow | VoidCallback；只恢复本视图 |
 
-builder 只在手动浏览且存在选中行时构建，必要时随着几何变化更新。使用 `Stack` / `Positioned` 等布置内容。背景不参与命中测试。旧 action 在歌词或视图被替换、选择被清除后不执行。
+builder 只在手动浏览且存在选中行时构建，必要时随着几何变化更新。使用 `Stack` / `Positioned` 等布置内容。背景不参与命中测试。替换歌词或视图、清空选择或选中另一行后，旧的 `onTap` 和 `resumeFollow` 都会失效。再次选中原行时，请使用本次选择提供的回调。
 
 ## LyricController
 

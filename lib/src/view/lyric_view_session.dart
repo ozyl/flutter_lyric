@@ -59,6 +59,7 @@ class LyricViewSession extends ChangeNotifier {
   bool dragging = false;
   bool scrolling = false;
   int? selectedIndex;
+  int _selectionRevision = 0;
   int _active = -1;
   int _documentRevision = 0;
   bool _disposed = false;
@@ -1008,6 +1009,7 @@ class LyricViewSession extends ChangeNotifier {
   void _select(int? index) {
     if (selectedIndex == index) return;
     selectedIndex = index;
+    _selectionRevision++;
     if (_style != null) _retargetFocus();
     final details = index == null ? null : lineDetails(index);
     _emit(() => onSelectionChanged?.call(details));
@@ -1312,10 +1314,12 @@ class LyricViewSession extends ChangeNotifier {
     }
     final rect = lineRect(index);
     final revision = _documentRevision;
+    // Returning to this row creates a new selection, even in the same song.
+    final selection = _selectionRevision;
     bool valid() =>
         !_disposed &&
         revision == _documentRevision &&
-        selectedIndex == index &&
+        selection == _selectionRevision &&
         !following;
     return LyricSelectionDetails(
         line: lineDetails(index),
