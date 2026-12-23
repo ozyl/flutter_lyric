@@ -1,12 +1,11 @@
 # Migrating to 4.x
 
-## Lyric format detection (unreleased)
+## Upgrading to 4.2.0
 
-`LyricController.load` and `LyricDocument.parse` still accept strings.
-Both detect nine formats by default. If you used TTML on the development
-branch, pass `parser: LyricParser.withTtml()` on each load that may include
-TTML. For a known TTML source, `parser: TtmlParser()` still works.
-Neither option changes the default for other calls.
+`LyricController.load` and `LyricDocument.parse` now detect nine formats by
+default. Existing LRC, QRC and YRC calls need no changes. If your input may
+also include TTML, pass `parser: LyricParser.withTtml()` on each call. For
+TTML alone, use `parser: TtmlParser()`. Both options apply only to that call.
 
 Inline time markers now produce timed words. Consecutive timestamps at
 the start of an ordinary LRC line still repeat that line. To retain the

@@ -1,7 +1,8 @@
 # Release checks
 
-Keep `pubspec.yaml`, the README installation constraint, the newest CHANGELOG
-entry and the example's path dependency lock version in sync. Choose versions
+Keep `pubspec.yaml`, the installation constraints in [English](../README.md)
+and [Chinese](../README.zh-CN.md), the newest CHANGELOG entry and the
+example's path dependency lock version in sync. Choose versions
 using [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html): features
 that preserve the published API increment MINOR; fixes increment PATCH;
 incompatible public API changes increment MAJOR. Compare against the actual
@@ -43,6 +44,6 @@ report checks release readiness; pub.dev runs its own analysis after upload.
 
 Publish only as part of the actual release. Then create an
 [annotated Git tag](https://git-scm.com/docs/git-tag) matching the uploaded
-version, for example `git tag -a v4.1.0 -m "v4.1.0"`. Release preparation and
+version, for example `git tag -a v4.2.0 -m "v4.2.0"`. Release preparation and
 ordinary commits do not create tags. Commit messages follow
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).

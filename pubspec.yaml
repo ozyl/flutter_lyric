@@ -1,6 +1,6 @@
 name: flutter_lyric
 description: Canvas-based Flutter lyrics with word highlighting, translations, countdowns, customizable presets, nine auto-detected formats and optional TTML parsing.
-version: 4.1.0
+version: 4.2.0
 homepage: https://github.com/ozyl/flutter_lyric
 repository: https://github.com/ozyl/flutter_lyric
 issue_tracker: https://github.com/ozyl/flutter_lyric/issues

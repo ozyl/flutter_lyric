@@ -1,3 +1,5 @@
+// @dart=3.8
+
 // Run from example/ with flutter run --profile -t benchmark/apple_music_switch.dart.
 import 'dart:ui' show FramePhase, FrameTiming;
 

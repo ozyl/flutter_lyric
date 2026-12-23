@@ -1,4 +1,4 @@
-# 4.1 API
+# 4.2.0 API
 
 只从 `package:flutter_lyric/flutter_lyric.dart` 导入公开 API。`src/` 下的渲染器、排版缓存和视图会话属于内部实现。
 
@@ -298,7 +298,7 @@ Controller 实现只读 `ValueListenable<LyricPlaybackState>`：`value`、`addLi
 
 | API | 行为 |
 | --- | --- |
-| load(String lyric, {String? translation, LyricParser? parser}) | 自动检测或用指定解析器载入 |
+| load(String lyric, {String? translation, LyricParser? parser, Duration? vocalStart}) | 自动检测或用指定解析器载入，可指定人声起点 |
 | loadDocument(LyricDocument document) | 替换不可变文档，保留播放位置和 timeOffset |
 | clear() | 清空文档，保留播放位置和 timeOffset |
 | setPosition(Duration position) | 手动驱动；已绑定 source 时抛 StateError |

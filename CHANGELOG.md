@@ -1,10 +1,10 @@
-## [Unreleased]
+## [4.2.0]
 
 ### Added
 
 * Detect and parse Enhanced LRC, ESLRC, Salt Player Lyrics, plain-text KuGou KRC, Lyricify Syllable and Lyricify Lines. Read embedded translations when available and prefer matching external LRC translations.
 * Opt into Apple Music / AMLL TTML with `LyricParser.withTtml()` for all ten formats or `TtmlParser()` for TTML alone. The nine-format default allows release builds to discard unused XML code.
-* Distinguish repeated LRC timestamps from word timing and check word syntax for millisecond-based formats. See [parser selection](doc/migration.md#lyric-format-detection-unreleased) for ambiguous files.
+* Distinguish repeated LRC timestamps from word timing and check word syntax for millisecond-based formats. See [parser selection](doc/migration.md#upgrading-to-420) for ambiguous files.
 
 ### Fixed
 
