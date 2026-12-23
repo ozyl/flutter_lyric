@@ -16,6 +16,7 @@ class LyricWordRasterCache {
   int _bytes = 0;
   bool _supported = true;
 
+  bool get supported => _supported;
   int get debugEntryCount => _entries.length;
   int get debugBytes => _bytes;
 
@@ -41,17 +42,13 @@ class LyricWordRasterCache {
       final top = (bounds.top * pixelRatio).floor() - 1;
       final right = (bounds.right * pixelRatio).ceil() + 1;
       final bottom = (bounds.bottom * pixelRatio).ceil() + 1;
-      final clipPath = Path();
-      for (final clip in character.clips) {
-        clipPath.addRect(Rect.fromLTRB(clip.left, clip.top - 1 / pixelRatio,
-            clip.right, clip.bottom + 1 / pixelRatio));
-      }
       final slice = _Slice(
           Rect.fromLTRB(left / pixelRatio, top / pixelRatio, right / pixelRatio,
               bottom / pixelRatio),
           right - left,
           bottom - top,
-          clipPath);
+          character.clips,
+          1 / pixelRatio);
       slices.add(slice);
       area += slice.width * slice.height;
       widest = math.max(widest, slice.width);
@@ -102,11 +99,11 @@ class LyricWordRasterCache {
       if (character.clips.isEmpty) continue;
       final slice = slices[i];
       canvas.save();
-      canvas.clipRect(slice.source, doAntiAlias: false);
       canvas.translate(slice.source.left, slice.source.top);
       canvas.scale(pixelRatio);
       canvas.translate(-slice.destination.left, -slice.destination.top);
-      canvas.clipPath(character.clipPath, doAntiAlias: false);
+      // The character clip is already inset from the cell by the gutter.
+      character.clip(canvas);
       line.mask.paint(canvas, Offset.zero);
       canvas.restore();
     }
@@ -168,7 +165,7 @@ class LyricWordRaster {
       // Match horizontal clipping with adjacent paragraph slices at the final
       // pixel phase, preventing double coverage at mixed highlight boundaries.
       // Keep one physical pixel vertically for the bilinear motion footprint.
-      canvas.clipPath(slice.clipPath, doAntiAlias: false);
+      slice.clip(canvas);
       canvas.drawImageRect(image, slice.source, slice.destination, paint);
     } finally {
       canvas.restore();
@@ -181,9 +178,32 @@ class LyricWordRaster {
 class _Slice {
   final Rect destination;
   final int width, height;
-  final Path clipPath;
+  late final Rect _rect;
+  Path? _path;
   late Rect source;
-  _Slice(this.destination, this.width, this.height, this.clipPath);
+  _Slice(this.destination, this.width, this.height, List<Rect> clips,
+      double gutter) {
+    Rect expand(Rect r) =>
+        Rect.fromLTRB(r.left, r.top - gutter, r.right, r.bottom + gutter);
+    if (clips.length == 1) {
+      _rect = expand(clips.first);
+    } else {
+      final path = Path();
+      for (final rect in clips) {
+        path.addRect(expand(rect));
+      }
+      _path = path;
+    }
+  }
+
+  void clip(Canvas canvas) {
+    final path = _path;
+    if (path == null) {
+      canvas.clipRect(_rect, doAntiAlias: false);
+    } else {
+      canvas.clipPath(path, doAntiAlias: false);
+    }
+  }
 }
 
 void _disposeNative(dynamic object) {

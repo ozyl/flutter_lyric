@@ -31,6 +31,7 @@ class LyricViewSession extends ChangeNotifier {
   late final AnimationController _wave;
   late final AnimationController _settle;
   late final Ticker _floatTicker;
+  int? _checkedNext;
   Duration _floatElapsed = Duration.zero;
   Duration _floatBaseElapsed = Duration.zero;
   final Map<int, LyricLineVisualState> _stateFrom = {};
@@ -93,6 +94,7 @@ class LyricViewSession extends ChangeNotifier {
     _settle = AnimationController(vsync: vsync, value: 1)..addListener(_frame);
     _floatTicker = vsync.createTicker((elapsed) {
       _floatElapsed = _floatBaseElapsed + elapsed;
+      if (elapsed > Duration.zero) _prepareNextLine();
       // Float changes pixels only, never playback, layout or selection UI.
       _repaint();
     });
@@ -190,6 +192,7 @@ class LyricViewSession extends ChangeNotifier {
         (style.devicePixelRatio != old.devicePixelRatio ||
             style.needsTextLayout(old) ||
             !style.sameTextPaint(old))) {
+      _checkedNext = null;
       wordRasterCache.clear();
     }
     _frameStates.clear();
@@ -332,6 +335,51 @@ class LyricViewSession extends ChangeNotifier {
       (preset.wordEffects.floatMode == LyricFloatMode.all ||
           preset.highlight.enabled);
 
+  // Use already scheduled float frames only. Wait for the scroll and crossfade
+  // to settle so a scrub doesn't build an atlas for every skipped line.
+  void _prepareNextLine() {
+    final next = _active + 1;
+    final current = layout;
+    if (_checkedNext == next ||
+        _active < 0 ||
+        needsLayout ||
+        !following ||
+        _transition.isAnimating ||
+        _travel.isAnimating ||
+        current == null) {
+      return;
+    }
+    _checkedNext = next;
+    if (!current.fixed ||
+        !current.contains(next) ||
+        !preset.highlight.enabled ||
+        preset.highlight.gradient != null ||
+        !wordRasterCache.supported) {
+      return;
+    }
+    final source = current.metric(next).line;
+    // Keep short lines and unbounded input lazy. UTF-16 length is a cheap
+    // work estimate, not a grapheme boundary.
+    const limit = 256;
+    if (source.text.length < 24 ||
+        source.text.length > limit ||
+        (source.translation?.length ?? 0) > limit ||
+        (source.words?.length ?? 0) > limit ||
+        (current.contains(next + 1) &&
+            current.metric(next + 1).line.start == source.start)) {
+      return;
+    }
+    final line = current.wordLine(next, true);
+    // Put shaping and atlas recording on separate frames. A change of target
+    // or layout between them automatically picks up the new line.
+    if (!line.charactersReady) {
+      line.characters;
+      _checkedNext = null;
+      return;
+    }
+    wordRasterCache.get(line, devicePixelRatio);
+  }
+
   bool _hasFloatingCharacters(int index) {
     if (activity(index) <= 0) return false;
     if (preset.wordEffects.floatMode == LyricFloatMode.all) return true;
@@ -368,6 +416,7 @@ class LyricViewSession extends ChangeNotifier {
           ? 1
           : words.characters[character].highlightProgress(
               positionFor(line), preset.highlight.tailFadeWidth);
+      if (amount == 0) return 0;
     }
     return preset.wordEffects.floatAmplitude *
         activity(line) *
@@ -745,6 +794,7 @@ class LyricViewSession extends ChangeNotifier {
 
   void layoutViewport(Size viewportSize) {
     if (!needsLayout && size == viewportSize) return;
+    _checkedNext = null;
     final style = _style!;
     final document = controller.document;
     final old = layout;
@@ -918,6 +968,7 @@ class LyricViewSession extends ChangeNotifier {
       }
       _focusFrom = _focusTo = _playbackFocus;
     } else if (activeChanged) {
+      _checkedNext = null;
       // Keep the outgoing word fill/lift at its last rendered time during a
       // seek; filling the old line completely would create a white flash.
       if (_active >= 0 && !_outgoing.containsKey(_active)) {

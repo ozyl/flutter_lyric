@@ -108,7 +108,7 @@ class LyricWordPainter {
                 Matrix4.translationValues(0, -lift, 0).storage,
                 filterQuality: FilterQuality.low));
       canvas.save();
-      canvas.clipPath(character.clipPath, doAntiAlias: false);
+      character.clip(canvas);
       if (!session.preset.highlight.enabled ||
           (!untimedLine && segment == null)) {
         line.text.paint(canvas, Offset.zero);
