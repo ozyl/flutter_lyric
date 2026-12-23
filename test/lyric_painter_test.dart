@@ -504,6 +504,68 @@ void main() {
     _expectPixelsClose(actual, expected);
   });
 
+  testWidgets('translation foreground survives entering and leaving a line',
+      (tester) async {
+    final normal = Paint()..color = const Color(0xFFFF0000);
+    final active = Paint()
+      ..color = const Color(0xFF0000FF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    final controller = LyricController(document: lines(count: 3));
+    addTearDown(controller.dispose);
+    final preset = quietPreset.copyWith(
+      translationTextStyle: TextStyle(foreground: normal),
+      activeTranslationTextStyle: TextStyle(foreground: active),
+      lineTransition: const LyricLineTransition(
+          enterCurve: Curves.linear, exitCurve: Curves.linear),
+    );
+    await tester.pumpWidget(host(controller, preset: preset));
+    expect(tester.takeException(), isNull);
+    final state = session(tester);
+    Paint foreground(TextPainter painter) => painter.text!.style!.foreground!;
+    final first = state.layout!.metric(0);
+    final second = state.layout!.metric(1);
+    expect(foreground(first.activeTranslationTextPainter), same(active));
+    expect(foreground(second.translationTextPainter), same(normal));
+
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final middle = Color.lerp(normal.color, active.color, .5)!;
+    expect(
+        foreground(first.translationTextPainter).color, colorCloseTo(middle));
+    final entering = foreground(second.activeTranslationTextPainter);
+    expect(entering.color, colorCloseTo(middle));
+    expect(entering.style, PaintingStyle.stroke);
+    expect(entering.strokeWidth, 2);
+    await tester.pumpAndSettle();
+    expect(foreground(first.translationTextPainter), same(normal));
+    expect(foreground(second.activeTranslationTextPainter), same(active));
+  });
+
+  test('selection restores the inherited translation foreground', () async {
+    final red = Paint()..color = const Color(0xFFFF0000);
+    final preset = quietPreset.copyWith(
+      translationTextStyle: TextStyle(foreground: red),
+      selectedTranslationTextColor: Colors.orange,
+    );
+    final layout =
+        LyricLayout.compute(lines(count: 1), ResolvedPreset(preset), _size);
+    addTearDown(layout.dispose);
+    final painter = layout.metrics.single.activeTranslationTextPainter;
+    final initial = await _render((canvas) => _paintLyric(canvas, layout));
+    expect(painter.text!.style!.foreground, same(red));
+    await _render((canvas) => _paintLyric(canvas, layout, selecting: true));
+    final selected = painter.text!;
+    expect(selected.style!.foreground!.color, colorCloseTo(Colors.orange));
+    await _render((canvas) => _paintLyric(canvas, layout, selecting: true));
+    expect(painter.text, same(selected));
+    expect(red.color, const Color(0xFFFF0000));
+    final restored = await _render((canvas) => _paintLyric(canvas, layout));
+    expect(painter.text!.style!.foreground, same(red));
+    _expectPixelsClose(restored, initial);
+  });
+
   test('zero progress and absent highlight retain ordinary text rendering',
       () async {
     final baseLayout = _layout(_style(highlightColor: null));

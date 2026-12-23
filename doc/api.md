@@ -44,7 +44,7 @@ const LyricView({
 | displayMode | LyricDisplayMode | scrollable；activeLine 仅显示当前歌词条目，可换行并包含翻译 |
 | textStyle | TextStyle | fontSize: 14，合并 DefaultTextStyle |
 | activeTextStyle | TextStyle | fontSize: 18，合并已解析 textStyle |
-| translationTextStyle | TextStyle | fontSize: 12，合并已解析 textStyle |
+| translationTextStyle | TextStyle | fontSize: 12，合并已解析 textStyle，支持用 `color` 或 `foreground` 设置译文颜色 |
 | activeTranslationTextStyle | TextStyle | 空样式，合并已解析 translationTextStyle；允许完整字体微调 |
 | selectedTextColor | Color? | null，回退到当前行颜色 |
 | selectedTranslationTextColor | Color? | null，回退到当前翻译颜色 |
