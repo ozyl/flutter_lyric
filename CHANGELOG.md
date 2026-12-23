@@ -7,6 +7,7 @@
 * Handle leading byte order marks and CRLF or CR line endings in LRC, YRC and QRC files. Read the first tag or timestamp inside a quoted QRC XML `LyricContent` attribute.
 * Preserve translation `foreground` paint settings during selection and line transitions, and restore text layout after color changes.
 * Keep old `onTap` and `resumeFollow` callbacks inactive after a selection changes, even when the same line is selected again.
+* Let each outgoing line in `activeLine` mode finish its own fade during rapid seeks. Returning to a fading line resumes the transition from its current appearance.
 
 ### Performance
 
