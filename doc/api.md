@@ -323,6 +323,8 @@ seekPosition = max(Duration.zero, line.start - document.offset - controller.time
 
 Controller 只保留一条 source 订阅和一个帧采样器。所有视图都关闭 TickerMode、卸载或应用进入后台时停止帧采样；source 的事件更新仍然有效。不根据本地时间外推播放器进度。
 
+普通 LRC 在同一句内推进且没有逐字效果、倒计时或待处理的布局时，进度更新本身不会触发歌词重绘。Controller 仍然通知监听器，滚动和切句动画继续按帧绘制。
+
 ## 文档与解析
 
 `LyricDocument(lines: ..., tags: ..., offset: ..., vocalStart: ...)` 防御性复制集合并按开始时间稳定排序。省略 offset 时从 LRC `[offset:毫秒]` 标签读取；显式 offset 优先。可选的 `vocalStart` 是非负 `Duration`，用于前奏倒计时识别，默认 null；它不会裁剪或重写歌词。`copyWith` 使用具名参数，null 保留原值，`clearVocalStart: true` 清除正文起点，同时设置与清除会抛出 `ArgumentError`。`LyricLine` 的 words 也不可修改。

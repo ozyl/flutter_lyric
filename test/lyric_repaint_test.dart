@@ -5,6 +5,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_support.dart';
 
 void main() {
+  testWidgets('plain LRC skips progress paints but keeps line transitions',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]First\n[00:08]Second');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+    await tester.pumpAndSettle();
+    final viewport =
+        tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
+    final state = viewport.session;
+    var samples = 0, updates = 0;
+    controller.addListener(() => samples++);
+    state.addListener(() => updates++);
+    for (var i = 1; i <= 60; i++) {
+      controller.setPosition(Duration(milliseconds: 16 * i));
+      expect(viewport.debugNeedsPaint, isFalse);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(samples, 60);
+    expect(updates, 0);
+
+    controller.setPosition(const Duration(seconds: 8));
+    await tester.pump();
+    expect(state.activeIndex, 1);
+    final before = updates;
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(updates, greaterThan(before));
+    expect(state.activity(1), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(state.activity(1), 1);
+  });
+
+  testWidgets(
+      'timed words, simulated timing and countdowns repaint on progress',
+      (tester) async {
+    final controller = LyricController();
+    addTearDown(controller.dispose);
+
+    Future<void> check(String source, {LyricPreset? preset}) async {
+      controller
+        ..setPosition(Duration.zero)
+        ..load(source);
+      await tester.pumpWidget(host(controller, preset: preset));
+      await tester.pumpAndSettle();
+      final viewport =
+          tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
+      expect(viewport.debugNeedsPaint, isFalse);
+      controller.setPosition(const Duration(milliseconds: 500));
+      expect(viewport.debugNeedsPaint, isTrue);
+      await tester.pump();
+    }
+
+    await check('[0,1000]First(0,1000)');
+    await check('[00:00]First\n[00:08]Second', preset: LyricPresets.pulse);
+    await check('[00:03]First');
+  });
+
   for (final preset in {
     'default': null,
     'fixed': LyricPresets.cascade,

@@ -937,7 +937,16 @@ class LyricViewSession extends ChangeNotifier {
       _pendingFollow = following;
       _animateFollow = !activeOnly;
     }
-    if (documentChanged || activeChanged || countdownChanged) _present();
+    if (documentChanged || activeChanged || countdownChanged) {
+      _present();
+    } else if (!needsLayout &&
+        !hasCountdown &&
+        !preset.wordEffects.enabled &&
+        controller.activeLine?.words?.isNotEmpty != true) {
+      // Position alone cannot change a plain line. Scroll and transition
+      // animations still schedule their own frames.
+      return;
+    }
     _syncFloatTicker();
     _repaint();
   }
