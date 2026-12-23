@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'test_support.dart';
 
 class _ProgressSource implements LyricProgressSource {
   final StreamController<void> events =
@@ -37,6 +38,29 @@ Widget _view(LyricController controller, {bool enabled = true}) => MaterialApp(
     );
 
 void main() {
+  testWidgets('multiple source events before layout follow the new document',
+      (tester) async {
+    final source = _ProgressSource();
+    addTearDown(source.events.close);
+    final controller = LyricController(progressSource: source)
+      ..load('[00:00]Old');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+    await tester.pumpAndSettle();
+
+    controller.loadDocument(lines(count: 30));
+    source.update(const Duration(seconds: 1), advancing: false);
+    source.update(const Duration(seconds: 25), advancing: false);
+    await tester.pump();
+    final state = session(tester);
+    expect(state.layout!.metrics, hasLength(30));
+    expect(state.layout!.metric(25).line.text, 'Line 25');
+    expect(state.focus, 25);
+    expect(state.lineRect(25).overlaps(Offset.zero & state.size), isTrue);
+    await tester.pumpAndSettle();
+    expect(state.activeIndex, 25);
+  });
+
   test('a bound source rejects manual positions until detached', () {
     final source = _ProgressSource();
     final controller = LyricController(progressSource: source);

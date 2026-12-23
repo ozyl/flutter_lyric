@@ -30,6 +30,7 @@ const LyricView({
 - 自动 viewId 在 State 生命周期内稳定；显式 ID 在同一个 Controller 内必须唯一，重复抛出 `StateError`。
 - `onSelectionChanged(null)` 表示清空选择；同一行的滚动、动画、几何更新不会重复触发此回调。
 - `onFollowChanged` 仅在跟随状态改变时通知，不发送初始状态。
+- 处于跟随状态的滚动视图回到首句之前时，若没有倒计时，视图会回到初始滚动位置。在这段前奏中浏览歌词后调用 `resumeFollow` 也会回到该位置。
 - 点击只有在 `interactive` 为 true 且绑定 `onLineTap` 时才派发。回调中连接播放器 seek；`resumeOnTap` 决定派发后该视图是否恢复跟随。
 - 切换预设保留播放位置。切换为 activeLine 或关闭 interactive 时清空选择并恢复跟随。
 - 替换 Controller 或 viewId 时重新建立独立视图会话。`clear` / `loadDocument` 清空各视图选择并恢复跟随。
@@ -308,6 +309,8 @@ Controller 实现只读 `ValueListenable<LyricPlaybackState>`：`value`、`addLi
 | scrollToLine(int index, {Object? viewId, bool animate = true}) → Future<void> | 主动浏览指定条目；遵循目标预设恢复规则；activeLine 模式忽略 |
 | hasClients / attachedViewIds | 只读连接信息；ID 列表不可修改 |
 | dispose() | 取消订阅、停止采样，之后写入抛 StateError |
+
+换歌时可以在同一帧调用 `load` 或 `loadDocument` 后立即更新播放位置。新歌词的首帧采用最后一次手动定位或进度源更新，旧歌词不再参与过渡和点击命中。
 
 有目标视图时，越界 index 抛 `RangeError`；显式未知 viewId 抛 `StateError`。不传 viewId 广播到全部视图，无视图时 no-op。异步滚动在结束或被中断时完成。应用主动 scrollToLine 可以浏览不可交互视图；interactive 控制用户输入。
 

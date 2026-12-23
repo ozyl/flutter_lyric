@@ -63,6 +63,7 @@ class LyricViewSession extends ChangeNotifier {
   int _documentRevision = 0;
   bool _disposed = false;
   bool _replaceLayout = true;
+  bool _awaitingDocumentLayout = true;
   bool _pendingFollow = true;
   bool _presentationScheduled = false;
   bool _programmatic = false;
@@ -792,6 +793,7 @@ class LyricViewSession extends ChangeNotifier {
           activity: state.activity));
     }
     _replaceLayout = false;
+    _awaitingDocumentLayout = false;
     needsLayout = false;
     final offset = _offset!;
     offset.applyViewportDimension(size.height);
@@ -821,7 +823,7 @@ class LyricViewSession extends ChangeNotifier {
     if (following &&
         (firstLayout || changedSize || !_animateFollow) &&
         (_pendingFollow || changedSize || firstLayout)) {
-      pixels = current != null ? _followOffset(current) ?? min : min;
+      pixels = current != null ? _followOffset(current, min) : min;
     }
     if (pixels != scrollY) {
       final correction = pixels - scrollY;
@@ -843,19 +845,17 @@ class LyricViewSession extends ChangeNotifier {
     }
     offset.applyContentDimensions(min, max);
     _updateSelection();
-    if (_pendingFollow &&
+    final animateFollow = _pendingFollow &&
         following &&
         current != null &&
-        _followOffset(current) != null) {
-      final animate = _animateFollow && !firstLayout && !changedSize;
-      _pendingFollow = false;
-      if (animate) {
-        _afterFrame(() {
-          if (following) _follow(true);
-        });
-      }
-    } else {
-      _pendingFollow = false;
+        _animateFollow &&
+        !firstLayout &&
+        !changedSize;
+    _pendingFollow = false;
+    if (animateFollow) {
+      _afterFrame(() {
+        if (following) _follow(true);
+      });
     }
     _frameStates.clear();
     _syncFloatTicker();
@@ -889,56 +889,54 @@ class LyricViewSession extends ChangeNotifier {
       wordRasterCache.clear();
       _documentRevision = connection.documentRevision;
       _cancelTimers();
-      if (_style != null) _finishAnimations();
-      _active = next;
-      _select(null);
-      _setFollowing(true);
-      _focusFrom = _focusTo = _playbackFocus;
-      _replaceLayout = true;
+      // The old paragraphs must not participate in hit testing or be captured
+      // as outgoing rows if the player seeks before the next layout pass.
+      if (!_outgoing.containsValue(layout)) layout?.dispose();
+      layout = null;
+      _awaitingDocumentLayout = true;
       needsLayout = true;
       _pendingFollow = true;
+      _animateFollow = false;
+      if (_style != null) _finishAnimations();
+    }
+    if (_awaitingDocumentLayout) {
+      // Coalesce progress updates into the first frame of the new song.
+      _active = next;
+      if (documentChanged) {
+        _select(null);
+        _setFollowing(true);
+      }
+      _focusFrom = _focusTo = _playbackFocus;
     } else if (activeChanged) {
-      if (_style == null) {
-        _active = next;
-      } else {
-        // Keep the outgoing word fill/lift at its last rendered time during a
-        // seek; filling the old line completely would create a white flash.
-        if (_active >= 0) _exitPositions[_active] = previousPosition;
-        if (activeOnly && layout?.contains(_active) == true) {
-          if (_active >= 0 &&
-              retainsOutgoing &&
-              preset.lineTransition.enabled &&
-              preset.lineTransition.exitDuration > Duration.zero &&
-              !reduceMotion &&
-              _enabled) {
-            _outgoing[_active]?.dispose();
-            _outgoing[_active] = layout!;
-          }
-        }
-        _retarget(active: next);
-        if (activeOnly || preset.layoutMode == LyricLayoutMode.dualStyle) {
-          needsLayout = true;
-          _replaceLayout = activeOnly;
-          _pendingFollow = following;
-          _animateFollow = !activeOnly;
-        }
-        if (following && !needsLayout) {
-          if (next >= 0) {
-            _follow(true);
-          } else if (scrollController.hasClients) {
-            _moveTo(scrollController.position.minScrollExtent, true);
-          }
+      // Keep the outgoing word fill/lift at its last rendered time during a
+      // seek; filling the old line completely would create a white flash.
+      if (_active >= 0) _exitPositions[_active] = previousPosition;
+      if (activeOnly && layout?.contains(_active) == true) {
+        if (_active >= 0 &&
+            retainsOutgoing &&
+            preset.lineTransition.enabled &&
+            preset.lineTransition.exitDuration > Duration.zero &&
+            !reduceMotion &&
+            _enabled) {
+          _outgoing[_active]?.dispose();
+          _outgoing[_active] = layout!;
         }
       }
-      _present();
+      _retarget(active: next);
+      if (activeOnly || preset.layoutMode == LyricLayoutMode.dualStyle) {
+        needsLayout = true;
+        _replaceLayout = _replaceLayout || activeOnly;
+        _pendingFollow = following;
+        _animateFollow = !activeOnly;
+      }
+      if (following && !needsLayout) _follow(true);
     }
-    if (countdownChanged) {
-      if (!documentChanged && !activeChanged && !activeOnly) _retarget();
-      needsLayout = true;
+    if (countdownChanged && !_awaitingDocumentLayout) {
+      if (!activeChanged && !activeOnly) _retarget();
       _pendingFollow = following;
-      _animateFollow = !activeOnly && !documentChanged;
+      _animateFollow = !activeOnly;
     }
-    if (countdownChanged) _present();
+    if (documentChanged || activeChanged || countdownChanged) _present();
     _syncFloatTicker();
     _repaint();
   }
@@ -1157,11 +1155,10 @@ class LyricViewSession extends ChangeNotifier {
 
   Future<void> _follow(bool animate, {int? origin}) async {
     final current = layout;
-    final target = current == null ? null : _followOffset(current);
-    if (target != null) {
-      await _moveTo(target, animate,
-          origin: origin ?? _countdownGap?.nextIndex);
-    }
+    if (current == null || !scrollController.hasClients) return;
+    final target =
+        _followOffset(current, scrollController.position.minScrollExtent);
+    await _moveTo(target, animate, origin: origin ?? _countdownGap?.nextIndex);
   }
 
   double _countdownOffset(LyricLayout current, int nextIndex) =>
@@ -1170,12 +1167,13 @@ class LyricViewSession extends ChangeNotifier {
       preset.countdown.height / 2 -
       preset.activeAnchor.resolve(size.height);
 
-  double? _followOffset(LyricLayout current) =>
+  // Before the first line, a short intro has no active row or countdown.
+  double _followOffset(LyricLayout current, double minScrollExtent) =>
       _countdownGap != null && !activeOnly
           ? _countdownOffset(current, _countdownGap!.nextIndex)
           : current.contains(_active)
               ? current.lineOffsetY(_active, _active, preset.activeAnchor)
-              : null;
+              : minScrollExtent;
 
   Future<void> resumeFollow(bool animate, {int? origin}) async {
     if (_disposed) return;

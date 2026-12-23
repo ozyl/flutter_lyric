@@ -1,3 +1,10 @@
+## [Unreleased]
+
+### Fixed
+
+* Use the new song’s lyrics and latest position when a song change and a seek occur in the same frame. Painting and taps now target the same line.
+* Return to the initial scroll position when seeking back to a short intro or resuming automatic scrolling there.
+
 ## [4.1.0]
 
 This release extends the 4.0 API without removing public APIs. See the
