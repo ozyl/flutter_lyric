@@ -14,6 +14,7 @@
 * Scan QRC word timestamps once to avoid repeatedly searching long lines or trailing text without timing markers.
 * Skip redundant repaints when playback advances within a static LRC line. Controller listeners still receive progress updates.
 * Use existing character float frames to prepare the next long line once scrolling settles in eligible fixed-layout views, including the Apple Music preset.
+* Reuse cached glyph masks while long lines scale during transitions. Keep the existing cache limits and use the original highlight boundary rendering at full size. See the [device measurements](doc/apple_music_performance.md).
 
 ## [4.1.0]
 

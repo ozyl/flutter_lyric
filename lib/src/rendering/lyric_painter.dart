@@ -35,6 +35,16 @@ class LyricPainter {
   static Color? _textColor(TextStyle style) =>
       style.color ?? style.foreground?.color;
 
+  // Interpolating identical translucent colors can introduce rounding noise
+  // and replace a cached paragraph during an otherwise scale-only change.
+  static Color? _transitionColor(
+      TextStyle normal, TextStyle active, double? activity) {
+    if (activity == null) return null;
+    final from = _textColor(normal);
+    final to = _textColor(active);
+    return from == to ? from : Color.lerp(from, to, activity);
+  }
+
   void _applyColor(TextPainter painter, TextStyle source, Color color) {
     final span = painter.text! as TextSpan;
     final previous = _textColor(span.style!);
@@ -425,10 +435,7 @@ class LyricPainter {
         isSelecting &&
             (!layout.fixed || style.preset.selectedTextColor != null),
         isInAnchorArea,
-        activity == null
-            ? null
-            : Color.lerp(_textColor(style.textStyle),
-                _textColor(style.activeTextStyle), activity));
+        _transitionColor(style.textStyle, style.activeTextStyle, activity));
     final hasHighlight = style.preset.highlight.color != null ||
         style.preset.highlight.gradient != null;
     final isExiting = session != null
@@ -500,9 +507,7 @@ class LyricPainter {
               (!layout.fixed ||
                   style.preset.selectedTranslationTextColor != null),
           isInAnchorArea,
-          activity == null
-              ? null
-              : Color.lerp(_textColor(normal), _textColor(active), activity));
+          _transitionColor(normal, active, activity));
       _applyColor(
           tPainter, isActive || layout.fixed ? active : normal, tTargetColor);
       canvas.save();

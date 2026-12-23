@@ -377,7 +377,8 @@ class LyricViewSession extends ChangeNotifier {
       _checkedNext = null;
       return;
     }
-    wordRasterCache.get(line, devicePixelRatio);
+    wordRasterCache.get(line, devicePixelRatio,
+        transition: preset.lineTransition);
   }
 
   bool _hasFloatingCharacters(int index) {

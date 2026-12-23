@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
+import '../preset/lyric_effects.dart';
 import 'lyric_word_layout.dart';
 
 /// A bounded per-view atlas cache. Every glyph has a transparent gutter so
@@ -20,7 +21,8 @@ class LyricWordRasterCache {
   int get debugEntryCount => _entries.length;
   int get debugBytes => _bytes;
 
-  LyricWordRaster? get(LyricWordLine line, double pixelRatio) {
+  LyricWordRaster? get(LyricWordLine line, double pixelRatio,
+      {LyricLineTransition? transition}) {
     if (!_supported || !pixelRatio.isFinite || pixelRatio <= 0) return null;
     if (_pixelRatio != pixelRatio) {
       clear();
@@ -112,9 +114,12 @@ class LyricWordRasterCache {
       // Flutter 2 uses the existing paragraph path. Modern engines return a
       // handle immediately and rasterize on the raster thread, without readback.
       final image = (picture as dynamic).toImageSync(width, height) as ui.Image;
-      final raster = LyricWordRaster(image, slices, bytes);
+      final remainder = transition != null && transition.state(false).scale < 1
+          ? _Remainder.capture(line, pixelRatio, entryBytes - bytes)
+          : null;
+      final raster = LyricWordRaster(image, slices, bytes, remainder);
       _entries[line] = raster;
-      _bytes += bytes;
+      _bytes += raster.bytes;
       return raster;
     } on NoSuchMethodError {
       _supported = false;
@@ -151,11 +156,100 @@ class LyricWordRasterCache {
   }
 }
 
+// The even-odd cutout can leave ink outside the individually moving glyphs.
+// Keep the extra image separate so its dimensions cannot change the sampling
+// coordinates (and thus the antialiasing) of the original atlas.
+class _Remainder {
+  final ui.Image? image;
+  final Rect destination;
+  final InlineSpan? span;
+  _Remainder(this.image, this.destination, this.span);
+
+  int get bytes => image == null ? 0 : image!.width * image!.height * 4;
+
+  static _Remainder? capture(LyricWordLine line, double ratio, int budget) {
+    // Custom paints may depend on the pixels already on the destination.
+    final style = line.style.text;
+    if (line.source.text.length < 24 ||
+        line.source.text.length > 256 ||
+        style.foreground != null ||
+        style.background != null) {
+      return null;
+    }
+    final recorder = ui.PictureRecorder();
+    ui.Picture? picture;
+    try {
+      // Resolve touching contours before measuring the cutout's actual bounds.
+      final bounds =
+          Path.combine(PathOperation.union, line.characterCutouts, Path())
+              .getBounds();
+      if (!bounds.isFinite) return null;
+      if (bounds.isEmpty) return _Remainder(null, Rect.zero, line.text.text);
+      final left = (bounds.left * ratio).floor() - 1;
+      final top = (bounds.top * ratio).floor() - 1;
+      final width = (bounds.right * ratio).ceil() + 1 - left;
+      final height = (bounds.bottom * ratio).ceil() + 1 - top;
+      if (width > LyricWordRasterCache.maxDimension ||
+          height > LyricWordRasterCache.maxDimension ||
+          width * height * 4 > budget) {
+        return null;
+      }
+      final canvas = Canvas(recorder)
+        ..translate(-left.toDouble(), -top.toDouble())
+        ..scale(ratio)
+        ..clipPath(line.characterCutouts, doAntiAlias: false);
+      line.text.paint(canvas, Offset.zero);
+      picture = recorder.endRecording();
+      final image = (picture as dynamic).toImageSync(width, height) as ui.Image;
+      return _Remainder(
+          image,
+          Rect.fromLTWH(
+              left / ratio, top / ratio, width / ratio, height / ratio),
+          line.text.text);
+    } on StateError {
+      // Path operations can fail independently of the main atlas.
+      return null;
+    } on UnsupportedError {
+      return null;
+    } on Exception {
+      return null;
+    } finally {
+      if (recorder.isRecording) picture = recorder.endRecording();
+      if (picture != null) _disposeNative(picture);
+    }
+  }
+}
+
 class LyricWordRaster {
   final ui.Image image;
   final List<_Slice> _slices;
   final int bytes;
-  LyricWordRaster(this.image, this._slices, this.bytes);
+  final _Remainder? _remainder;
+  final _neutral = Paint()
+    ..isAntiAlias = false
+    ..filterQuality = FilterQuality.low;
+  LyricWordRaster(this.image, this._slices, int atlasBytes, this._remainder)
+      : bytes = atlasBytes + (_remainder?.bytes ?? 0);
+
+  bool paintRemainder(Canvas canvas, LyricWordLine line) {
+    final extra = _remainder;
+    if (extra == null || !identical(extra.span, line.text.text)) return false;
+    final remainder = extra.image;
+    if (remainder != null) {
+      canvas.drawImageRect(
+          remainder,
+          Rect.fromLTWH(
+              0, 0, remainder.width.toDouble(), remainder.height.toDouble()),
+          extra.destination,
+          _neutral);
+    }
+    return true;
+  }
+
+  void paintMask(Canvas canvas, int ordinal) {
+    final slice = _slices[ordinal];
+    canvas.drawImageRect(image, slice.source, slice.destination, _neutral);
+  }
 
   void paintCharacter(Canvas canvas, int ordinal, double lift, Paint paint) {
     final slice = _slices[ordinal];
@@ -172,7 +266,11 @@ class LyricWordRaster {
     }
   }
 
-  void dispose() => _disposeNative(image);
+  void dispose() {
+    _disposeNative(image);
+    final extra = _remainder?.image;
+    if (extra != null) _disposeNative(extra);
+  }
 }
 
 class _Slice {
