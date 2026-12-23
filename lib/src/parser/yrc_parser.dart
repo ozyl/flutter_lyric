@@ -20,7 +20,7 @@ class YrcParser extends LyricParser {
     final idTags = <String, String>{};
     final translationMap = LrcParser.extractTranslationMap(translationLyric);
     final lines = <LyricLine>[];
-    for (final line in mainLyric.split('\n')) {
+    for (final line in splitLyricLines(mainLyric)) {
       final tagInfo = extractLyricTag(line);
       if (tagInfo != null) {
         idTags[tagInfo.tag] = tagInfo.value;

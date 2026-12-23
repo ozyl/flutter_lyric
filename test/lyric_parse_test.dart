@@ -1,7 +1,102 @@
-import 'package:flutter_lyric/src/parser/lyric_parser.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('Lyric file boundaries', () {
+    test('a leading BOM does not hide a single LRC timestamp', () {
+      const source = '\uFEFF[00:00]A';
+      expect(LrcParser().canParse(source), isTrue);
+      expect(LyricDocument.parse(source).lines.single.text, 'A');
+      expect(LrcParser().parse(source).lines.single.text, 'A');
+    });
+
+    test('CRLF preserves LRC spaces and skips translation placeholders', () {
+      final lines = LyricDocument.parse(
+        '[00:00] A \r\n[00:01]B\r\n',
+        translation: '\uFEFF[00:00]//\r\n[00:01] 乙 \r\n',
+      ).lines;
+      expect(lines.map((line) => line.text), [' A ', 'B']);
+      expect(lines.first.translation, isNull);
+      expect(lines.last.translation, ' 乙 ');
+    });
+
+    test('YRC keeps both CRLF lines, word spacing and LRC translations', () {
+      final lines = LyricDocument.parse(
+        '\uFEFF[0,1000](0,1000,0) A \r\n[1000,1000](1000,1000,0)B\r\n',
+        translation: '[00:00]甲\r\n[00:01]//\r\n',
+      ).lines;
+      expect(lines.map((line) => line.text), [' A ', 'B']);
+      expect(lines.first.words!.single.text, ' A ');
+      expect(lines.first.translation, '甲');
+      expect(lines.last.translation, isNull);
+      expect(lines.last.words!.single.end!.inMilliseconds, 2000);
+    });
+
+    test('single-line QRC XML uses the same content for detection and parsing',
+        () {
+      const source =
+          '<Lyric_1 LyricType="1" LyricContent="[100,300]A(100,300)"/>';
+      expect(QrcParser().canParse(source), isTrue);
+      for (final parser in <LyricParser?>[null, QrcParser()]) {
+        final line = LyricDocument.parse(source,
+                parser: parser, translation: '[00:00.10]甲\r\n')
+            .lines
+            .single;
+        expect(line.text, 'A');
+        expect(line.start.inMilliseconds, 100);
+        expect(line.end!.inMilliseconds, 400);
+        expect(line.words!.single.text, 'A');
+        expect(line.translation, '甲');
+      }
+    });
+
+    test('raw QRC detects the first timestamp after a BOM', () {
+      const source = '\uFEFF[100,300] A (100,300)\r\n';
+      final line = LyricDocument.parse(source).lines.single;
+      expect(line.text, ' A ');
+      expect(line.start.inMilliseconds, 100);
+    });
+
+    test('QRC reads only the quoted content, including CR-separated tags', () {
+      const source = "\uFEFF<Lyric_1 LyricContent = '[ti:Title]\r"
+          "[100,300]A(100,300)' LyricType=\"1\"/>";
+      final document = LyricDocument.parse(source);
+      expect(document.title, 'Title');
+      expect(document.lines.single.text, 'A');
+    });
+  });
+
+  group('QrcParser word boundaries', () {
+    test('skips long untimed lines and tails without losing adjacent lyrics',
+        () {
+      final untimed = 'a' * 4000;
+      final document = LyricDocument.parse(
+        '[ti:Title]\n[100,300]A(100,300)$untimed\n'
+        '[500,300]$untimed\n[900,400]$untimed(900,400)',
+        translation: '[00:00.90]译文',
+      );
+      expect(document.title, 'Title');
+      expect(document.lines.map((line) => line.text), ['A', untimed]);
+      final last = document.lines.last;
+      expect(last.start.inMilliseconds, 900);
+      expect(last.end!.inMilliseconds, 1300);
+      expect(last.words!.single.text, untimed);
+      expect(last.translation, '译文');
+    });
+
+    test('keeps literal parentheses, spacing and empty timed words', () {
+      final line = QrcParser()
+          .parse('[100,600] (echo) (100,200)(300,100)尾声(400,300)')
+          .lines
+          .single;
+      expect(line.text, ' (echo) 尾声');
+      final words = line.words!;
+      expect(words.map((word) => word.text), [' (echo) ', '', '尾声']);
+      expect(words.map((word) => word.start.inMilliseconds), [100, 300, 400]);
+      expect(words.map((word) => word.end!.inMilliseconds), [300, 400, 700]);
+    });
+  });
+
   group('LrcParser colon timestamp format', () {
     test('isMatch accepts dot and colon fractional separators', () {
       const dotFormat = '[00:00.00] 作词\n[00:00.29] 作曲';
@@ -130,6 +225,7 @@ void main() {
 
     test('LyricParser.autoDetect still handles QRC XML', () {
       final model = LyricParser.autoDetect(qrcXml);
+      expect(model.title, 'Be what you wanna be');
       expect(model.lines, isNotEmpty);
       expect(model.lines.last.text, 'Doctor actor lawyer or a singer');
       expect(model.lines.last.words, isNotEmpty);

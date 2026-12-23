@@ -4,6 +4,11 @@
 
 * Use the new song’s lyrics and latest position when a song change and a seek occur in the same frame. Painting and taps now target the same line.
 * Return to the initial scroll position when seeking back to a short intro or resuming automatic scrolling there.
+* Handle leading byte order marks and CRLF or CR line endings in LRC, YRC and QRC files. Read the first tag or timestamp inside a quoted QRC XML `LyricContent` attribute.
+
+### Performance
+
+* Scan QRC word timestamps once to avoid repeatedly searching long lines or trailing text without timing markers.
 
 ## [4.1.0]
 

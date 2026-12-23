@@ -10,7 +10,7 @@ class LrcParser extends LyricParser {
     return RegExp(
       r'^\[(\d{1,}):(\d{2})(?:[.:](\d{1,}))?\]',
       multiLine: true,
-    ).hasMatch(mainLyric);
+    ).hasMatch(stripLyricBom(mainLyric));
   }
 
   @override
@@ -19,7 +19,7 @@ class LrcParser extends LyricParser {
     final lines = <LyricLine>[];
     // 提取翻译歌词
     var translationMap = extractTranslationMap(translationLyric);
-    for (var line in mainLyric.split('\n')) {
+    for (final line in splitLyricLines(mainLyric)) {
       // 提取标签内容
       final tagInfo = extractLyricTag(line);
       if (tagInfo != null) {
@@ -47,7 +47,7 @@ class LrcParser extends LyricParser {
   static Map<int, String> extractTranslationMap(String? translationLyric) {
     // 提取翻译歌词
     var translationMap = <int, String>{};
-    for (var line in translationLyric?.split('\n') ?? []) {
+    for (final line in splitLyricLines(translationLyric ?? '')) {
       final lineInfo = LrcParser.extractLine(line);
       if (lineInfo != null) {
         final lrcLine = lineInfo;

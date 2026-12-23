@@ -7,70 +7,74 @@ import 'parser_utils.dart';
 import 'yrc_parser.dart';
 
 class QrcParser extends LyricParser {
+  static final _contentAttribute =
+      RegExp(r'''\bLyricContent\s*=\s*(["'])(.*?)\1''', dotAll: true);
+  static final _lineTime = RegExp(r'\[\d+,\d+\]');
+  static final _wordTime = RegExp(r'\(\d+,\d+\)');
+  static final _timeParts = RegExp(r'.(\d+),(\d+).');
+
+  static String _lyricContent(String source) {
+    if (!source.trimLeft().startsWith('<')) return source;
+    return _contentAttribute.firstMatch(source)?.group(2) ?? source;
+  }
+
   @override
   bool canParse(String mainLyric) {
-    if (YrcParser().canParse(mainLyric)) return false;
+    final content = stripLyricBom(_lyricContent(mainLyric));
+    if (YrcParser().canParse(content)) return false;
     return RegExp(
       r'^\[\d{1,},(\d{1,})?\]',
       multiLine: true,
-    ).hasMatch(mainLyric);
+    ).hasMatch(content);
   }
 
   @override
   LyricDocument parse(String mainLyric, {String? translationLyric}) {
     final idTags = <String, String>{};
-    final match = RegExp(r'LyricContent=([\s\S]*)"\/>').firstMatch(mainLyric);
-
-    // 提取翻译歌词
-    var translationMap = LrcParser.extractTranslationMap(translationLyric);
-
-    final lyricContent = match?.group(1) ?? mainLyric;
-    final lineRegExp = RegExp(r'(\[\d+,\d+\])?(.*?)(\(\d+,\d+\))');
+    final translationMap = LrcParser.extractTranslationMap(translationLyric);
     final lines = <LyricLine>[];
-    for (var line in lyricContent.split('\n')) {
-      // 提取标签内容
-      final tagInfo = extractLyricTag(line);
-      if (tagInfo != null) {
-        final tag = tagInfo;
+    for (final line in splitLyricLines(_lyricContent(mainLyric))) {
+      final tag = extractLyricTag(line);
+      if (tag != null) {
         idTags[tag.tag] = tag.value;
         continue;
       }
-      Duration startTime = Duration.zero;
-      Duration endTime = Duration.zero;
-      String text = '';
-      final matchs = lineRegExp.allMatches(line);
-      if (matchs.isEmpty) continue;
+      var startTime = Duration.zero;
+      var endTime = Duration.zero;
+      final text = StringBuffer();
       final words = <LyricWord>[];
-      for (var match in matchs) {
-        final totalTime = match.group(1);
-        if (totalTime?.isNotEmpty ?? false) {
-          final time = extractTime(totalTime!);
+      // Scan timestamps directly so an untimed suffix is only searched once.
+      var offset = 0;
+      for (final match in _wordTime.allMatches(line)) {
+        final header = _lineTime.matchAsPrefix(line, offset);
+        if (header != null) {
+          final time = extractTime(header.group(0)!);
           startTime = time.first;
           endTime = time.first + time.second;
+          offset = header.end;
         }
-        final wordText = match.group(2) ?? '';
-        text += wordText;
-
-        final time = extractTime(match.group(3)!);
+        final wordText = line.substring(offset, match.start);
+        offset = match.end;
+        text.write(wordText);
+        final time = extractTime(match.group(0)!);
         words.add(LyricWord(
             text: wordText, start: time.first, end: time.first + time.second));
       }
-      LyricLine lyricLine = LyricLine(
+      if (words.isEmpty) continue;
+      lines.add(LyricLine(
         start: startTime,
         end: endTime,
-        text: text,
+        text: text.toString(),
         words: words,
         translation: LrcParser.findTranslation(
             translationMap, startTime.inMilliseconds, 10),
-      );
-      lines.add(lyricLine);
+      ));
     }
     return LyricDocument(lines: lines, tags: idTags);
   }
 
   Pair<Duration, Duration> extractTime(String time) {
-    final timeRegExp = RegExp(r'.(\d+),(\d+).');
-    final timeMatch = timeRegExp.firstMatch(time);
+    final timeMatch = _timeParts.firstMatch(time);
     final start = timeMatch!.group(1)!;
     final duration = timeMatch.group(2)!;
     return Pair(

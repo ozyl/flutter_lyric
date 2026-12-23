@@ -329,6 +329,10 @@ Controller 只保留一条 source 订阅和一个帧采样器。所有视图都�
 
 `LyricDocument.parse(text, translation: ..., parser: ..., vocalStart: ...)` 自动检测 LRC / YRC / QRC / fallback。`LyricController.load` 同样支持 `vocalStart`。正文起点由调用方传入，纯歌词文件不包含 QQ 接口的这个字段。自定义解析器继承 `LyricParser`，实现 `canParse` 和 `parse(String mainLyric, {String? translationLyric})`。逐字时间相对整首歌词，而非相对所在行。`LrcToQrcUtil` 继续用于格式转换。
 
+内置 LRC、YRC、QRC 解析器会忽略文件开头的 BOM，正文和译文都支持 LF、CRLF 和 CR 换行，保留歌词中的空格。QRC XML 使用 `LyricContent` 属性内的文本检测和解析，首行可直接写标题或时间戳。
+
+QRC 以词时间标记 `(开始毫秒,持续毫秒)` 确定每个词的结束位置。缺少词时间标记的歌词行会被跳过，最后一个标记之后的无时间文本也会被忽略。
+
 ## Apple Music-inspired view
 
 `AppleMusicLyricView(controller:, style:, viewId:, onLineTap:, onSelectionChanged:, onFollowChanged:)` 是 `LyricView` 的便捷包装。推荐 `LyricView(preset: LyricPresets.appleMusic, controller: controller)`。style 通过 `toPreset()` 转换为相同的四层配置。尺寸由外层布局提供，必须具有有限宽高；包装默认显式使用 `const AppleMusicLyricStyle()`，不继承 Scope。
