@@ -1,5 +1,23 @@
 # Migrating to 4.x
 
+## Lyric format detection (unreleased)
+
+`LyricController.load` and `LyricDocument.parse` still accept strings.
+Both detect nine formats by default. If you used TTML on the development
+branch, pass `parser: LyricParser.withTtml()` on each load that may include
+TTML. For a known TTML source, `parser: TtmlParser()` still works.
+Neither option changes the default for other calls.
+
+Inline time markers now produce timed words. Consecutive timestamps at
+the start of an ordinary LRC line still repeat that line. To retain the
+previous handling of literal markers, pass `parser: LrcParser()`.
+
+Plain LRC lines sharing a start time remain separate. If they are translations
+in an SPL file, select `parser: SplParser()`. For LYL without the standard
+`[type:LyricifyLines]` header, pass `parser: LylParser()`. A custom
+`LyricParser.autoDetect(parsers: ...)` list still replaces the defaults and
+uses the first match. See [supported formats](api.md#文档与解析).
+
 ## Upgrading from 4.0 to 4.1
 
 4.1.0 adds public APIs while retaining the published 4.0 constructors, methods
@@ -131,8 +149,11 @@ Do not cache builder actions across view/document replacement. Old actions are d
 
 ## SDK compatibility
 
-The library keeps the Dart 2.12 minimum, has no third-party runtime dependency,
-and uses Flutter 2-compatible syntax. Modern native paragraph disposal and
+The library keeps the Dart 2.12 minimum and uses Flutter 2-compatible syntax.
+TTML uses `xml` in the same package. Pub resolves this dependency for all
+applications. Release builds can discard unused XML code when neither TTML
+entry point nor another XML consumer is reachable.
+Modern native paragraph disposal and
 floating-point color alpha are selected through a capability adapter. Flutter
 2's paint-only invalidation behavior is handled separately. The example needs
 Dart 3.8.1 or later for its audio-player dependencies; this does not change the

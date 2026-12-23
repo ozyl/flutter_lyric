@@ -4,7 +4,7 @@
 [![license](https://img.shields.io/github/license/ozyl/flutter_lyric)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-online-brightgreen)](https://ozyl.github.io/flutter_lyric/)
 
-Flutter 歌词组件，支持 LRC / QRC / YRC、翻译、逐字高亮和滚动选择。一个 `LyricController` 可以连接多个视图；每个视图独立管理滚动和选择。
+Flutter 歌词组件，支持[多格式歌词解析](doc/api.md#文档与解析)、翻译、逐字高亮和滚动选择。一个 `LyricController` 可以连接多个视图，每个视图独立管理滚动和选择。
 
 A Canvas-based lyric widget with translations, word-timed highlighting and native Flutter scrolling. One controller shares playback across views; each view keeps its own browsing state.
 
@@ -24,6 +24,32 @@ dependencies:
 ```
 
 Run `flutter pub get`, then import `package:flutter_lyric/flutter_lyric.dart`.
+
+## Lyric formats (unreleased)
+
+当前源码默认识别 9 种格式，包括 LRC、Enhanced LRC、ESLRC、SPL、QRC、YRC、明文 KRC、LYS 和 LYL。需要同时识别 TTML 时，传入 `LyricParser.withTtml()` 即可，无需安装子包。新格式尚未包含在 4.1.0 发布版中。
+
+```dart
+final document = LyricDocument.parse('[00:01]你[00:01.5]好[00:02]');
+assert(document.lines.single.words!.length == 2);
+
+// Opt in to all ten formats for this call.
+final lyrics = LyricDocument.parse(
+  '<tt><body><p begin="1s" end="2s">Hello</p></body></tt>',
+  parser: LyricParser.withTtml(),
+);
+assert(lyrics.lines.single.text == 'Hello');
+
+final bilingual = LyricDocument.parse(
+  '[00:01]Hello\n[00:01]你好',
+  parser: SplParser(),
+);
+assert(bilingual.lines.single.translation == '你好');
+```
+
+Use `controller.load(text, parser: LyricParser.withTtml())` for mixed sources or `TtmlParser()` for known TTML. The default detector leaves XML parsing out of its code path so release builds can remove unused XML code.
+
+Automatic detection preserves duplicate timestamps in plain LRC. Use `SplParser()` to treat those lines as translations, or `LylParser()` for Lyricify Lines without a type header. See [format detection and limits](doc/api.md#文档与解析).
 
 ## What's new in 4.1
 

@@ -4,12 +4,15 @@ import '../model/pair.dart';
 import 'lrc_parser.dart';
 import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
-import 'yrc_parser.dart';
 
 class QrcParser extends LyricParser {
   static final _contentAttribute =
       RegExp(r'''\bLyricContent\s*=\s*(["'])(.*?)\1''', dotAll: true);
   static final _lineTime = RegExp(r'\[\d+,\d+\]');
+  static final _timedLine = RegExp(
+    r'^\[\d+,\d+\](?![ \t]*[<(]\d+,\d+,\d+[>)])[^\r\n]*\(\d+,\d+\)',
+    multiLine: true,
+  );
   static final _wordTime = RegExp(r'\(\d+,\d+\)');
   static final _timeParts = RegExp(r'.(\d+),(\d+).');
 
@@ -21,11 +24,7 @@ class QrcParser extends LyricParser {
   @override
   bool canParse(String mainLyric) {
     final content = stripLyricBom(_lyricContent(mainLyric));
-    if (YrcParser().canParse(content)) return false;
-    return RegExp(
-      r'^\[\d{1,},(\d{1,})?\]',
-      multiLine: true,
-    ).hasMatch(content);
+    return _timedLine.hasMatch(content);
   }
 
   @override

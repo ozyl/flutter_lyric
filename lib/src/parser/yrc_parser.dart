@@ -7,12 +7,16 @@ import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
 
 class YrcParser extends LyricParser {
+  static final _timedLine = RegExp(
+    r'^\[\d+,\d+\][ \t]*\(\d+,\d+,\d+\)',
+    multiLine: true,
+  );
   static final _syllable = RegExp(r'\((\d+),(\d+),\d+\)([^(]*)');
   static final _lineHeader = RegExp(r'^\[(\d+),(\d+)\](.*)$');
 
   @override
   bool canParse(String mainLyric) {
-    return _syllable.hasMatch(mainLyric);
+    return _timedLine.hasMatch(stripLyricBom(mainLyric));
   }
 
   @override

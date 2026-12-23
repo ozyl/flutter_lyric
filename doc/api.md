@@ -331,11 +331,51 @@ Controller 只保留一条 source 订阅和一个帧采样器。所有视图都�
 
 `LyricDocument(lines: ..., tags: ..., offset: ..., vocalStart: ...)` 防御性复制集合并按开始时间稳定排序。省略 offset 时从 LRC `[offset:毫秒]` 标签读取；显式 offset 优先。可选的 `vocalStart` 是非负 `Duration`，用于前奏倒计时识别，默认 null；它不会裁剪或重写歌词。`copyWith` 使用具名参数，null 保留原值，`clearVocalStart: true` 清除正文起点，同时设置与清除会抛出 `ArgumentError`。`LyricLine` 的 words 也不可修改。
 
-`LyricDocument.parse(text, translation: ..., parser: ..., vocalStart: ...)` 自动检测 LRC / YRC / QRC / fallback。`LyricController.load` 同样支持 `vocalStart`。正文起点由调用方传入，纯歌词文件不包含 QQ 接口的这个字段。自定义解析器继承 `LyricParser`，实现 `canParse` 和 `parse(String mainLyric, {String? translationLyric})`。逐字时间相对整首歌词，而非相对所在行。`LrcToQrcUtil` 继续用于格式转换。
+`LyricDocument.parse` 和 `LyricController.load` 默认根据文本识别下表中除 TTML 外的 9 种格式。两者都支持外部 LRC 译文和调用方提供的 `vocalStart`，歌词文件不包含 QQ 接口的正文起点字段。解析结果中的词时间都是整首歌的绝对时间。
 
-内置 LRC、YRC、QRC 解析器会忽略文件开头的 BOM，正文和译文都支持 LF、CRLF 和 CR 换行，保留歌词中的空格。QRC XML 使用 `LyricContent` 属性内的文本检测和解析，首行可直接写标题或时间戳。
+### 按需启用 TTML
 
-QRC 以词时间标记 `(开始毫秒,持续毫秒)` 确定每个词的结束位置。缺少词时间标记的歌词行会被跳过，最后一个标记之后的无时间文本也会被忽略。
+```dart
+controller.load(text); // 默认 9 种
+final allFormats = LyricParser.withTtml();
+controller.load(text, parser: allFormats); // 自动识别全部 10 种
+final doc = LyricDocument.parse(text, parser: allFormats);
+controller.load(ttmlText, parser: TtmlParser()); // 已知是 TTML
+```
+
+`withTtml()` 返回可复用的解析器。它先检查 TTML 根元素，其他输入沿用默认识别规则。只对传入它的调用生效，后续省略 `parser` 仍使用默认规则。无需安装子包。`xml` 仍由 Pub 解析，应用没有引用 TTML 或其他 XML 功能时，Release 编译可以裁剪未使用的 XML 代码。
+
+只要应用有可达的 TTML 调用，即使实际播放的都是 LRC 或 QRC，编译器也会保留相关代码。示例应用的默认 Android ARM64 APK 减少了 256 KiB，详见[构建对照与复测方法](ttml_size.md)。
+
+### 格式与时间标记
+
+| 格式 | 解析器 | 识别依据与时间含义 |
+| --- | --- | --- |
+| LRC | `LrcParser` | `[00:01][00:04]你好` 在两处重复整句。空时间戳保留为间奏标记。 |
+| Enhanced LRC / A2 | `EnhancedLrcParser` | `[00:01]<00:01.2>你<00:01.5>好<00:02>`，首字可晚于行起点。 |
+| ESLRC | `EslrcParser` | `[00:01]你[00:01.5]好[00:02]`，正文之间的方括号分词，末尾时间戳结束该行。 |
+| [SPL](https://moriafly.com/standards/spl.html) | `SplParser` | 兼容两种行内标记。混合标记、个位秒数或正文后紧跟无时间戳译文会触发 SPL 处理。 |
+| QRC | `QrcParser` | `[1000,500]你(1000,500)`，词后标记为绝对起点、时长。支持明文及 XML 的 `LyricContent` 属性。 |
+| YRC | `YrcParser` | `[1000,500](1000,500,0)你`，词前标记为绝对起点、时长、标志。支持 JSON 署名行。 |
+| KRC 明文 | `KrcParser` | `[1000,500]<100,400,0>你`，词起点相对行首，示例在 1100 毫秒开唱。可读取 `language` 的翻译轨。 |
+| [TTML](https://help.apple.com/itc/videoaudioassetguide/en.lproj/itcd7579a252.html)（按需） | `TtmlParser` | XML 根元素为 `tt` 或带 `begin` 的单个 `p`。读取 `p` 行和 `span` 词的 `begin`、`end` 或 `dur`。 |
+| [Lyricify Syllable](https://github.com/Lyricify/Lyricify-Docs/blob/main/src/content/docs/lyrics/guide.md) | `LysParser` | `[4]你(1000,500)`，行首是 0 到 8 的属性值，词后标记为绝对起点、时长。 |
+| Lyricify Lines | `LylParser` | `[type:LyricifyLines]` 声明后的 `[1000,1500]你` 表示绝对起止时间，时长为 500 毫秒。 |
+
+### 自动识别与歧义
+
+- 默认对整份文本选择一个解析器。优先识别 LYL 声明，再检查毫秒格式的行头与词标，最后区分 LRC 系列。无法识别时 `FallbackParser` 返回空文档。传入具体格式的解析器会跳过自动识别。
+- SPL 与普通 LRC 的写法可以完全相同。只有同时间戳多行时，默认保留各行和顺序。指定 `SplParser()` 会将同起点的后续行合并为译文，多行译文以换行分隔。单独的空时间戳用于结束前一句。只有逐字标记而无结束时间时，采用下一条更晚且有效的起点。末句无依据时保留未知结束时间。
+- 无声明的 LYL 与缺词标的 QRC 可能完全相同。已知是 LYL 时指定 `LylParser()`。QRC 跳过没有词时间的行及最后一个词标之后的文本。QRC 和 KRC 输入均需为可读文本。
+- 支持文件开头的 BOM 及 LF、CRLF、CR 换行。外部 LRC 译文优先于内嵌译文，空行与 `//` 不覆盖译文。LRC 系列精确匹配起始毫秒，其余格式允许 10 毫秒误差。
+- TTML 支持 Apple Music 和 AMLL 常用时间写法，默认将词时间视为绝对时间。若首词早于行首，按相对行首的偏移处理。优先取行内 `x-translation`，其次取头部按 `itunes:key` 关联的译文。当前模型保留主唱和一份译文，跳过背景声、罗马音及注音，LYS 不区分对唱方向。
+
+```dart
+final lyl = LyricDocument.parse('[1000,1500]你好', parser: LylParser());
+final spl = LyricDocument.parse('[00:01]Hello\n[00:01]你好', parser: SplParser());
+```
+
+自定义解析器继承 `LyricParser`，实现 `canParse` 和 `parse(String mainLyric, {String? translationLyric})`。传给 `LyricParser.autoDetect` 的 `parsers` 会替换默认列表，按调用方指定的顺序取首个匹配项。需要兜底时在末尾加入 `FallbackParser()`。`LrcToQrcUtil` 继续用于普通 LRC 转换。
 
 ## Apple Music-inspired view
 
