@@ -369,6 +369,7 @@ controller.load(ttmlText, parser: TtmlParser()); // 已知是 TTML
 - 无声明的 LYL 与缺词标的 QRC 可能完全相同。已知是 LYL 时指定 `LylParser()`。QRC 跳过没有词时间的行及最后一个词标之后的文本。QRC 和 KRC 输入均需为可读文本。
 - 支持文件开头的 BOM 及 LF、CRLF、CR 换行。外部 LRC 译文优先于内嵌译文。忽略纯空白及两侧带空白的 `//` 占位符，保留有效译文的原始空格。LRC 系列精确匹配起始毫秒，其余格式允许 10 毫秒误差。
 - TTML 支持 Apple Music 和 AMLL 常用时间写法，默认将词时间视为绝对时间。若首词早于行首，按相对行首的偏移处理。优先取行内 `x-translation`，其次取头部按 `itunes:key` 关联的译文。当前模型保留主唱和一份译文，跳过背景声、罗马音及注音，LYS 不区分对唱方向。
+- TTML 的 `span` 之间可以有空格。双样式布局按每种字号实际显示的间隔推进高亮，自动换行处的行尾空白不计入下一行。只提供 `begin` 时，两种布局都用下一个词的起点推算高亮时长。末词采用行结束时间，缺失时使用下一条更晚的行起点。推算只用于绘制，保留原始 `LyricWord.end`。
 
 ```dart
 final lyl = LyricDocument.parse('[1000,1500]你好', parser: LylParser());

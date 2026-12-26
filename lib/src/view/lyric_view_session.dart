@@ -1044,7 +1044,13 @@ class LyricViewSession extends ChangeNotifier {
     for (var i = 0; i < words.length; i++) {
       final word = words[i];
       if (time < word.word.start) continue;
-      final end = word.word.end ?? word.word.start;
+      // Match the word-effects renderer without changing the source timings.
+      final end = word.word.end ??
+          (i + 1 < words.length
+              ? words[i + 1].word.start
+              : current.inferredEnd(index)) ??
+          word.word.start;
+      width += active ? word.highlightGapWidth : word.gapWidth;
       var segment = active ? word.highlightWidth : word.width;
       if (i == words.length - 1 && end > word.word.start) {
         segment += preset.highlight.tailFadeWidth;

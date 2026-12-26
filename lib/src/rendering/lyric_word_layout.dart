@@ -296,6 +296,20 @@ Path _pathFor(List<Rect> clips) {
 Rect _boundsFor(List<Rect> clips) =>
     clips.isEmpty ? Rect.zero : clips.reduce((a, b) => a.expandToInclude(b));
 
+int lyricRowForBox(List<ui.LineMetrics> rows, ui.TextBox box) {
+  var nearest = 0;
+  var distance = double.infinity;
+  for (var i = 0; i < rows.length; i++) {
+    final center = rows[i].baseline + (rows[i].descent - rows[i].ascent) / 2;
+    final d = ((box.top + box.bottom) / 2 - center).abs();
+    if (d < distance) {
+      nearest = i;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
 class _LyricWordClips {
   final TextPainter text;
   final List<ui.LineMetrics> rows;
@@ -306,25 +320,11 @@ class _LyricWordClips {
         fullBoxes = text.getBoxesForSelection(
             TextSelection(baseOffset: 0, extentOffset: content.length));
 
-  int rowFor(ui.TextBox box) {
-    var nearest = 0;
-    var distance = double.infinity;
-    for (var i = 0; i < rows.length; i++) {
-      final center = rows[i].baseline + (rows[i].descent - rows[i].ascent) / 2;
-      final d = ((box.top + box.bottom) / 2 - center).abs();
-      if (d < distance) {
-        nearest = i;
-        distance = d;
-      }
-    }
-    return nearest;
-  }
-
   List<Rect> _computeRowClips() {
     final lefts = List<double>.filled(rows.length, double.infinity);
     final rights = List<double>.filled(rows.length, double.negativeInfinity);
     for (final box in fullBoxes) {
-      final row = rowFor(box);
+      final row = lyricRowForBox(rows, box);
       lefts[row] = math.min(lefts[row], box.left);
       rights[row] = math.max(rights[row], box.right);
     }
@@ -352,7 +352,7 @@ class _LyricWordClips {
   Rect clipFor(ui.TextBox box) {
     final pad = text.preferredLineHeight;
     if (rows.isEmpty) return box.toRect().inflate(pad);
-    final row = _rowClips[rowFor(box)];
+    final row = _rowClips[lyricRowForBox(rows, box)];
     // Include the current box as before, even for shaping runs that were not
     // present in the full selection (or rows containing only a line break).
     final left = math.min(box.left, row.left);

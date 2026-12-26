@@ -145,6 +145,7 @@ class LyricLayout {
               style.preset.wordEffects.floatAmplitude));
   bool get fixed => style.preset.layoutMode == LyricLayoutMode.fixed;
   double get headroom => style.preset.wordEffects.extent;
+  Duration? inferredEnd(int index) => _ends[index];
   LyricWordLine wordLine(int index, bool active) => metric(index).wordLine(
       ResolvedWordStyle(
           text: active || fixed ? style.activeTextStyle : style.textStyle,
@@ -157,7 +158,7 @@ class LyricLayout {
           locale: style.locale,
           effects: style.preset.wordEffects,
           translationSpacing: style.preset.translationSpacing),
-      _ends[index],
+      inferredEnd(index),
       active || fixed);
 
   double getLineHeight(bool active, int index) {

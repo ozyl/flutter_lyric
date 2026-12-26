@@ -7,6 +7,71 @@ import 'package:flutter_test/flutter_test.dart';
 LyricPainter _painter(WidgetTester tester) => session(tester).painter!;
 
 void main() {
+  final timedPreset = quietPreset.copyWith(
+    padding: EdgeInsets.zero,
+    highlight: const LyricHighlight.solid(Colors.white, tailFadeWidth: 0),
+  );
+  for (final width in [200.0, 46.0]) {
+    testWidgets('TTML spaces advance only within a visible row at width $width',
+        (tester) async {
+      final controller = LyricController()
+        ..load(
+            '<p begin="0s" end="2s">'
+            '<span begin="0s" end="1s">A</span> '
+            '<span begin="1s" end="2s">B</span></p>',
+            parser: TtmlParser());
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+          host(controller, preset: timedPreset, size: Size(width, 240)));
+      final view = session(tester);
+      final line = view.layout!.metric(0);
+      expect(line.line.text, 'A B');
+      expect(line.line.words!.map((word) => word.text), ['A', 'B']);
+      // At 46 px only the larger active paragraph wraps at the space.
+      expect(line.activeMetrics, hasLength(width == 46 ? 2 : 1));
+      expect(line.metrics, hasLength(1));
+      final full =
+          line.activeMetrics.fold<double>(0, (w, row) => w + row.width);
+      final last = line.words!.last;
+      controller.setPosition(const Duration(milliseconds: 1500));
+      expect(view.highlightWidth, closeTo(full - last.highlightWidth / 2, .01));
+      expect(view.highlightWidthFor(0, false),
+          closeTo(line.metrics.single.width - last.width / 2, .01));
+      controller.setPosition(const Duration(seconds: 2));
+      expect(view.highlightWidth, closeTo(full, .01));
+      controller.setPosition(const Duration(milliseconds: 500));
+      expect(view.highlightWidth,
+          closeTo(line.words!.first.highlightWidth / 2, .01));
+    });
+  }
+
+  testWidgets('TTML begin-only spans use the next word or line boundary',
+      (tester) async {
+    final controller = LyricController()
+      ..load(
+          '<tt><body>'
+          '<p begin="0s" end="2s"><span begin="0s">A</span>'
+          '<span begin="1s">B</span></p>'
+          '<p begin="3s"><span begin="3s">C</span></p>'
+          '<p begin="5s">D</p></body></tt>',
+          parser: TtmlParser());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: timedPreset));
+    final view = session(tester);
+    final first = view.layout!.metric(0).words!;
+    controller.setPosition(const Duration(milliseconds: 100));
+    expect(view.highlightWidth, closeTo(first.first.highlightWidth * .1, .01));
+    controller.setPosition(const Duration(milliseconds: 1500));
+    expect(
+        view.highlightWidth,
+        closeTo(
+            first.first.highlightWidth + first.last.highlightWidth / 2, .01));
+    controller.setPosition(const Duration(seconds: 4));
+    await tester.pump();
+    expect(view.highlightWidth,
+        closeTo(view.layout!.metric(1).words!.single.highlightWidth / 2, .01));
+  });
+
   for (final wrapped in [false, true]) {
     for (final fadeWidth in [0.0, 24.0, 200.0]) {
       testWidgets(
