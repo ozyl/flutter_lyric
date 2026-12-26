@@ -4,21 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
-import 'studio_state.dart';
 import 'demo_line_transitions.dart';
-import 'scroll_tuning.dart';
-import 'studio_theme.dart';
+import 'demo_presets.dart';
 import 'preset_export.dart';
 import 'preset_help.dart';
+import 'scroll_tuning.dart';
+import 'studio_localizations.dart';
+import 'studio_state.dart';
+import 'studio_theme.dart';
 
-const _curves = <String, Curve>{
-  '平滑减速': Curves.easeOutCubic,
-  '匀速': Curves.linear,
-  '渐入': Curves.easeInCubic,
-  '渐入渐出': Curves.easeInOutCubic,
-  '回弹': Curves.easeOutBack,
-  '弹跳': Curves.bounceOut,
-  '弹簧': Curves.elasticOut,
+const _curves = <Curve, StudioText>{
+  Curves.easeOutCubic: StudioText('Ease out', '平滑减速'),
+  Curves.linear: StudioText('Linear', '匀速'),
+  Curves.easeInCubic: StudioText('Ease in', '渐入'),
+  Curves.easeInOutCubic: StudioText('Ease in and out', '渐入渐出'),
+  Curves.easeOutBack: StudioText('Overshoot', '回弹'),
+  Curves.bounceOut: StudioText('Bounce', '弹跳'),
+  Curves.elasticOut: StudioText('Elastic', '弹簧'),
 };
 
 class EditPreset extends StatefulWidget {
@@ -41,7 +43,11 @@ class _EditPresetState extends State<EditPreset> {
           .merge(p.activeTranslationTextStyle);
   void update(LyricPreset value) => widget.state.update(value);
 
-  Future<bool> _copyCode(String code, LyricPreset source) async {
+  Future<bool> _copyCode(
+    String code,
+    DemoPreset demo,
+    LyricPreset source,
+  ) async {
     try {
       await Clipboard.setData(ClipboardData(text: code));
       if (!mounted) return false;
@@ -51,10 +57,15 @@ class _EditPresetState extends State<EditPreset> {
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('剪贴板不可用，请打开代码预览后手动选择复制'),
+          content: Text(
+            context.tr(
+              'Clipboard unavailable. Select and copy the code manually.',
+              '剪贴板不可用，请在代码预览中手动复制。',
+            ),
+          ),
           action: SnackBarAction(
-            label: '查看代码',
-            onPressed: () => _showCode(code, source),
+            label: context.tr('View code', '查看代码'),
+            onPressed: () => _showCode(demo, source),
           ),
         ),
       );
@@ -62,72 +73,90 @@ class _EditPresetState extends State<EditPreset> {
     }
   }
 
-  void _export({bool preview = false}) {
+  void _export() {
+    final demo = widget.state.selected;
     try {
-      final code = exportPreset(widget.state.selected, p);
-      if (preview) {
-        _showCode(code, p);
-      } else {
-        _copyCode(code, p);
-      }
+      final code = exportPreset(demo, p, chinese: context.isChinese);
+      _copyCode(code, demo, p);
     } on UnsupportedError catch (error) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('无法完整导出：${error.message}')));
+      ).showSnackBar(SnackBar(content: Text(_exportError(context, error))));
     }
   }
 
-  void _showCode(String code, LyricPreset source) => showDialog<void>(
+  String _exportError(BuildContext context, UnsupportedError error) =>
+      context.tr('Export failed. ${error.message}', '导出失败。${error.message}');
+
+  void _showCode(DemoPreset demo, LyricPreset source) => showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('应用到你的项目'),
-      content: SizedBox(
-        width: 640,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '复制以下 Dart 代码，将 lyricPreset 传给 LyricView 的 preset。'
-                '歌词加载和播放进度由你已有的 LyricController 提供。\n\n'
-                '配置包含当前风格和本次调整。背景、播放器和示例选句浮条由应用自行实现。',
-                style: TextStyle(fontSize: 12, height: 1.6),
-              ),
-              const SizedBox(height: 16),
-              SelectableText(
-                code,
-                key: const ValueKey('preset-code'),
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  height: 1.6,
+    builder: (context) {
+      // Keep the selected draft, but refresh comments if the system locale changes.
+      final String code;
+      try {
+        code = exportPreset(demo, source, chinese: context.isChinese);
+      } on UnsupportedError catch (error) {
+        return AlertDialog(
+          content: Text(_exportError(context, error)),
+          actions: [_closeButton(context)],
+        );
+      }
+      return AlertDialog(
+        title: Text(context.tr('Use in your app', '应用到你的项目')),
+        content: SizedBox(
+          width: 640,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr(
+                    'Pass lyricPreset to LyricView and sync your LyricController with playback. '
+                        'Your app supplies the player, background and line selection toolbar.',
+                    '将 lyricPreset 传给 LyricView，用 LyricController 同步播放进度。播放器、背景和选句浮条由应用提供。',
+                  ),
+                  style: const TextStyle(fontSize: 12, height: 1.6),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                SelectableText(
+                  code,
+                  key: const ValueKey('preset-code'),
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    height: 1.6,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
-        FilledButton.icon(
-          onPressed: () async {
-            final copied = await _copyCode(code, source);
-            if (copied && context.mounted) Navigator.pop(context);
-          },
-          icon: const Icon(Icons.copy_rounded, size: 16),
-          label: const Text('复制代码'),
-        ),
-      ],
-    ),
+        actions: [
+          _closeButton(context),
+          FilledButton.icon(
+            onPressed: () async {
+              final copied = await _copyCode(code, demo, source);
+              if (copied && context.mounted) Navigator.pop(context);
+            },
+            icon: const Icon(Icons.copy_rounded, size: 16),
+            label: Text(context.tr('Copy code', '复制代码')),
+          ),
+        ],
+      );
+    },
+  );
+
+  Widget _closeButton(BuildContext context) => TextButton(
+    onPressed: () => Navigator.pop(context),
+    child: Text(context.tr('Close', '关闭')),
   );
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact = constraints.maxHeight < 420;
+      // A collapsed landscape sheet may not fit both the tabs and the footer.
+      final scrollActions = constraints.maxHeight < 170;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -142,7 +171,12 @@ class _EditPresetState extends State<EditPreset> {
               ),
               child: Row(
                 children: [
-                  for (final (i, label) in ['文字', '布局', '动效', '交互'].indexed)
+                  for (final (i, label) in [
+                    context.tr('Text', '文字'),
+                    context.tr('Layout', '布局'),
+                    context.tr('Motion', '动效'),
+                    context.tr('Input', '交互'),
+                  ].indexed)
                     Expanded(
                       child: Semantics(
                         selected: _tab == i,
@@ -159,14 +193,17 @@ class _EditPresetState extends State<EditPreset> {
                               borderRadius: BorderRadius.circular(9),
                             ),
                             alignment: Alignment.center,
-                            child: Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: _tab == i
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: _tab == i ? studioInk : studioMuted,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: _tab == i
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  color: _tab == i ? studioInk : studioMuted,
+                                ),
                               ),
                             ),
                           ),
@@ -185,6 +222,7 @@ class _EditPresetState extends State<EditPreset> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               children: [
                 if (compact) _header(compact: true),
+                if (scrollActions) _actions(),
                 ...switch (_tab) {
                   0 => _typography(),
                   1 => _layout(),
@@ -194,59 +232,68 @@ class _EditPresetState extends State<EditPreset> {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: studioLine)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: const ValueKey('copy-preset'),
-                        onPressed: _export,
-                        icon: Icon(
-                          _copiedPreset == p
-                              ? Icons.check_rounded
-                              : Icons.copy_rounded,
-                          size: 16,
-                        ),
-                        label: const Text('复制配置'),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    TextButton(
-                      onPressed: widget.state.isModified(widget.state.selected)
-                          ? widget.state.reset
-                          : null,
-                      child: const Text('重置', style: TextStyle(fontSize: 12)),
-                    ),
-                    IconButton(
-                      tooltip: '查看接入代码',
-                      onPressed: () => _export(preview: true),
-                      icon: const Icon(Icons.code_rounded, size: 20),
-                    ),
-                  ],
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    _copiedPreset == p
-                        ? '已复制 Dart 配置，可粘贴到项目中使用'
-                        : widget.state.isModified(widget.state.selected)
-                        ? '已修改 · 关闭应用前请复制保存'
-                        : '默认配置 · 修改会实时预览',
-                    style: const TextStyle(fontSize: 10, color: studioMuted),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          if (!scrollActions) _actions(),
         ],
       );
     },
+  );
+
+  Widget _actions() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: studioLine)),
+    ),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                key: const ValueKey('copy-preset'),
+                onPressed: _export,
+                icon: Icon(
+                  _copiedPreset == p ? Icons.check_rounded : Icons.copy_rounded,
+                  size: 16,
+                ),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(context.tr('Copy config', '复制配置')),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            TextButton(
+              onPressed: widget.state.isModified(widget.state.selected)
+                  ? widget.state.reset
+                  : null,
+              child: Text(
+                context.tr('Reset', '重置'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            IconButton(
+              tooltip: context.tr('View code', '查看接入代码'),
+              onPressed: () => _showCode(widget.state.selected, p),
+              icon: const Icon(Icons.code_rounded, size: 20),
+            ),
+          ],
+        ),
+        if (_copiedPreset == p ||
+            widget.state.isModified(widget.state.selected))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _copiedPreset == p
+                  ? context.tr('Dart config copied', '已复制 Dart 配置')
+                  : context.tr('Copy to save your changes.', '关闭应用前请复制保存修改。'),
+              style: const TextStyle(fontSize: 10, color: studioMuted),
+            ),
+          ),
+      ],
+    ),
   );
 
   Widget _header({required bool compact}) => Padding(
@@ -259,30 +306,21 @@ class _EditPresetState extends State<EditPreset> {
     child: Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!compact) ...[
-                const StudioLabel('LYRIC PRESET'),
-                const SizedBox(height: 6),
-              ],
-              Text(
-                '调节 · ${widget.state.selected.name}',
-                style: TextStyle(
-                  fontSize: compact ? 16 : 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+          child: Text(
+            widget.state.selected.name.of(context),
+            style: TextStyle(
+              fontSize: compact ? 16 : 18,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         IconButton(
-          tooltip: '撤销修改',
+          tooltip: context.tr('Undo', '撤销修改'),
           onPressed: widget.state.canUndo ? widget.state.undo : null,
           icon: const Icon(Icons.undo_rounded, size: 18),
         ),
         IconButton(
-          tooltip: '重做修改',
+          tooltip: context.tr('Redo', '重做修改'),
           onPressed: widget.state.canRedo ? widget.state.redo : null,
           icon: const Icon(Icons.redo_rounded, size: 18),
         ),
@@ -291,11 +329,22 @@ class _EditPresetState extends State<EditPreset> {
   );
 
   List<Widget> _typography() => [
-    _section('01', '歌词文字', '当前句指正在播放的歌词。每项说明右侧的代码图标可查看对应 API 字段。'),
+    _section(
+      context.tr('Lyrics', '歌词文字'),
+      context.tr(
+        'Tap the code icon to see the LyricPreset field.',
+        '点按代码图标查看对应的 LyricPreset 字段。',
+      ),
+    ),
     if (p.layoutMode == LyricLayoutMode.fixed)
-      _note('「保持换行位置」按当前句样式统一排版。当前句字号未单独设置时仍沿用正文大小；要让两种字号分别换行，请在布局中切换。'),
+      _note(
+        context.tr(
+          'Fixed wrapping uses the active style for all lines. Select reflow under Layout to use both font sizes.',
+          '「保持换行位置」按当前句样式统一排版。要使用两种字号，请在布局中选择「随字号重新换行」。',
+        ),
+      ),
     _slider(
-      '正文大小',
+      PresetControl.fontSize,
       p.textStyle.fontSize ?? 14,
       10,
       48,
@@ -303,7 +352,7 @@ class _EditPresetState extends State<EditPreset> {
       unit: 'px',
     ),
     _slider(
-      '当前句大小',
+      PresetControl.activeFontSize,
       _activeText.fontSize ?? 18,
       10,
       60,
@@ -313,21 +362,21 @@ class _EditPresetState extends State<EditPreset> {
       unit: 'px',
     ),
     _choice(
-      '当前句字重',
+      PresetControl.activeFontWeight,
       _activeText.fontWeight ?? FontWeight.normal,
       {
-        FontWeight.w400: '常规 400',
-        FontWeight.w500: '中等 500',
-        FontWeight.w600: '半粗 600',
-        FontWeight.w700: '加粗 700',
-        FontWeight.w800: '特粗 800',
+        FontWeight.w400: context.tr('Regular 400', '常规 400'),
+        FontWeight.w500: context.tr('Medium 500', '中等 500'),
+        FontWeight.w600: context.tr('Semibold 600', '半粗 600'),
+        FontWeight.w700: context.tr('Bold 700', '加粗 700'),
+        FontWeight.w800: context.tr('Extra bold 800', '特粗 800'),
       },
       (v) => update(
         p.copyWith(activeTextStyle: p.activeTextStyle.copyWith(fontWeight: v)),
       ),
     ),
     _slider(
-      '正文透明度',
+      PresetControl.opacity,
       (p.textStyle.color ?? Colors.white).a,
       0,
       1,
@@ -341,7 +390,7 @@ class _EditPresetState extends State<EditPreset> {
       percent: true,
     ),
     _slider(
-      '当前句文字透明度',
+      PresetControl.activeOpacity,
       (_activeText.color ?? Colors.white).a,
       0,
       1,
@@ -355,7 +404,7 @@ class _EditPresetState extends State<EditPreset> {
       percent: true,
     ),
     _palette(
-      '当前句文字颜色',
+      PresetControl.activeColor,
       _activeText.color ?? Colors.white,
       (v) => update(
         p.copyWith(
@@ -365,9 +414,9 @@ class _EditPresetState extends State<EditPreset> {
         ),
       ),
     ),
-    _section('02', '歌词译文', '每句歌词下方的翻译，可与正文分别设置。'),
+    _section(context.tr('Translation', '歌词译文')),
     _slider(
-      '译文大小',
+      PresetControl.translationFontSize,
       p.translationTextStyle.fontSize ?? 12,
       8,
       32,
@@ -379,7 +428,7 @@ class _EditPresetState extends State<EditPreset> {
       unit: 'px',
     ),
     _slider(
-      '当前译文大小',
+      PresetControl.activeTranslationFontSize,
       _activeTranslation.fontSize ?? 12,
       8,
       36,
@@ -393,7 +442,7 @@ class _EditPresetState extends State<EditPreset> {
       unit: 'px',
     ),
     _slider(
-      '译文间距',
+      PresetControl.translationSpacing,
       p.translationSpacing,
       0,
       32,
@@ -403,33 +452,54 @@ class _EditPresetState extends State<EditPreset> {
   ];
 
   List<Widget> _layout() => [
-    _section('01', '显示与换行', '先选择显示范围，再决定长句在播放切换时如何换行。'),
-    _choice('显示方式', p.displayMode, const {
-      LyricDisplayMode.scrollable: '多行列表',
-      LyricDisplayMode.activeLine: '仅当前句',
-    }, (v) => update(p.copyWith(displayMode: v))),
-    _choice('长句换行方式', p.layoutMode, const {
-      LyricLayoutMode.dualStyle: '随字号重新换行',
-      LyricLayoutMode.fixed: '保持换行位置',
-    }, (value) => update(p.copyWith(layoutMode: value))),
+    _section(context.tr('Display and wrapping', '显示与换行')),
+    _choice(
+      PresetControl.displayMode,
+      p.displayMode,
+      {
+        LyricDisplayMode.scrollable: context.tr('Multiline list', '多行列表'),
+        LyricDisplayMode.activeLine: context.tr('Active line only', '仅当前句'),
+      },
+      (v) => update(p.copyWith(displayMode: v)),
+    ),
+    _choice(
+      PresetControl.layoutMode,
+      p.layoutMode,
+      {
+        LyricLayoutMode.dualStyle: context.tr('Reflow on resize', '随字号重新换行'),
+        LyricLayoutMode.fixed: context.tr('Fixed wrapping', '保持换行位置'),
+      },
+      (value) => update(p.copyWith(layoutMode: value)),
+    ),
     _note(
       p.layoutMode == LyricLayoutMode.dualStyle
-          ? '当前采用两套排版：普通句用正文样式，当前句用当前句样式。比如字号从 23 变为 30 后，同一句可能从两行变成三行。'
-          : '当前统一按当前句样式计算换行，播放切换时保持断行位置，通过绘制动效变化。适合希望长句不在切句时重新换行的界面。',
+          ? context.tr(
+              'Each style wraps separately. At 30 px, a line that fits on two rows at 23 px may need three.',
+              '普通句和当前句分别排版。字号从 23 变为 30 时，同一句可能从两行变成三行。',
+            )
+          : context.tr(
+              'All lines wrap using the active style. Line breaks stay fixed during transitions.',
+              '统一按当前句样式计算换行，切句时保持断行位置。',
+            ),
     ),
-    _section('02', '对齐与间距', '文字对齐影响换行后的每一行；内容对齐影响整块歌词的位置。'),
-    _choice('文字对齐', p.textAlign, const {
-      TextAlign.start: '靠左',
-      TextAlign.center: '居中',
-      TextAlign.end: '靠右',
+    _section(context.tr('Alignment and spacing', '对齐与间距')),
+    _choice(PresetControl.textAlign, p.textAlign, {
+      TextAlign.start: context.tr('Left', '靠左'),
+      TextAlign.center: context.tr('Center', '居中'),
+      TextAlign.end: context.tr('Right', '靠右'),
     }, (v) => update(p.copyWith(textAlign: v))),
-    _choice('内容对齐', p.contentAlignment, const {
-      LyricContentAlignment.start: '靠左',
-      LyricContentAlignment.center: '居中',
-      LyricContentAlignment.end: '靠右',
-    }, (v) => update(p.copyWith(contentAlignment: v))),
+    _choice(
+      PresetControl.contentAlignment,
+      p.contentAlignment,
+      {
+        LyricContentAlignment.start: context.tr('Left', '靠左'),
+        LyricContentAlignment.center: context.tr('Center', '居中'),
+        LyricContentAlignment.end: context.tr('Right', '靠右'),
+      },
+      (v) => update(p.copyWith(contentAlignment: v)),
+    ),
     _slider(
-      '行间留白',
+      PresetControl.lineSpacing,
       p.lineSpacing,
       0,
       80,
@@ -437,7 +507,7 @@ class _EditPresetState extends State<EditPreset> {
       unit: 'px',
     ),
     _slider(
-      '水平边距',
+      PresetControl.horizontalPadding,
       p.padding.resolve(TextDirection.ltr).left,
       0,
       80,
@@ -451,28 +521,39 @@ class _EditPresetState extends State<EditPreset> {
       ),
       unit: 'px',
     ),
-    _section('03', '歌词停留位置', '决定当前句和手动选择句停在多高。打开预览辅助线可看到对应位置。'),
-    ..._anchor(
-      '当前句',
-      p.activeAnchor,
-      (v) => update(p.copyWith(activeAnchor: v)),
+    _section(
+      context.tr('Line anchors', '歌词停留位置'),
+      context.tr(
+        'Enable the anchor guide to check the active line position.',
+        '打开锚点辅助线可查看当前句的停留位置。',
+      ),
     ),
     ..._anchor(
-      '选择句',
+      p.activeAnchor,
+      (v) => update(p.copyWith(activeAnchor: v)),
+      active: true,
+    ),
+    ..._anchor(
       p.selectionAnchor,
       (v) => update(p.copyWith(selectionAnchor: v)),
+      active: false,
     ),
   ];
 
   List<Widget> _anchor(
-    String label,
     LyricAnchor anchor,
-    ValueChanged<LyricAnchor> change,
-  ) => [
+    ValueChanged<LyricAnchor> change, {
+    required bool active,
+  }) => [
     _choice(
-      '$label定位方式',
+      active
+          ? PresetControl.activeAnchorUnit
+          : PresetControl.selectionAnchorUnit,
       anchor.isFraction,
-      const {true: '按区域高度', false: '距顶部像素'},
+      {
+        true: context.tr('Relative to height', '按区域高度'),
+        false: context.tr('Pixels from top', '距顶部像素'),
+      },
       (fraction) => change(
         fraction
             ? LyricAnchor.fraction(.5, target: anchor.target)
@@ -480,7 +561,9 @@ class _EditPresetState extends State<EditPreset> {
       ),
     ),
     _slider(
-      '$label位置',
+      active
+          ? PresetControl.activeAnchorPosition
+          : PresetControl.selectionAnchorPosition,
       anchor.position,
       0,
       anchor.isFraction ? 1 : 600,
@@ -493,12 +576,17 @@ class _EditPresetState extends State<EditPreset> {
       unit: anchor.isFraction ? '' : 'px',
     ),
     _choice(
-      '$label对齐基准',
+      active
+          ? PresetControl.activeAnchorTarget
+          : PresetControl.selectionAnchorTarget,
       anchor.target,
-      const {
-        LyricAnchorTarget.mainText: '正文中心',
-        LyricAnchorTarget.translationText: '译文中心',
-        LyricAnchorTarget.lineCenter: '含译文的整体中心',
+      {
+        LyricAnchorTarget.mainText: context.tr('Lyrics', '正文中心'),
+        LyricAnchorTarget.translationText: context.tr('Translation', '译文中心'),
+        LyricAnchorTarget.lineCenter: context.tr(
+          'Lyrics and translation',
+          '含译文的整体中心',
+        ),
       },
       (v) => change(
         anchor.isFraction
@@ -555,62 +643,48 @@ class _EditPresetState extends State<EditPreset> {
   }
 
   List<Widget> _motion() {
-    final transitions = {
-      for (final item in demoLineTransitions)
-        item.name: item.forMode(p.displayMode),
-    };
     final scroll = p.scrollAnimation.resolve(100);
-    final curveName = _curves.entries
-        .where((e) => e.value == scroll.curve)
-        .firstOrNull
-        ?.key;
-    final transitionName =
-        transitions.entries
-            .where(
-              (entry) =>
-                  entry.value.enabled == p.lineTransition.enabled &&
-                  entry.value.legacyScale == p.lineTransition.legacyScale &&
-                  entry.value.resolver == p.lineTransition.resolver &&
-                  listEquals(entry.value.effects, p.lineTransition.effects),
-            )
-            .firstOrNull
-            ?.key ??
-        '当前自定义';
+    final transition = demoLineTransitions.where((item) {
+      final candidate = item.forMode(p.displayMode);
+      return candidate.enabled == p.lineTransition.enabled &&
+          candidate.legacyScale == p.lineTransition.legacyScale &&
+          candidate.resolver == p.lineTransition.resolver &&
+          listEquals(candidate.effects, p.lineTransition.effects);
+    }).firstOrNull;
     return [
-      _section(
-        '01',
-        '当前句切换',
-        '${demoLineTransitions.length} 种动画，控制歌词变为当前句、退出当前句时的视觉变化。',
-      ),
-      _choice(
-        '切句动画',
-        transitionName,
+      _choice<DemoLineTransition?>(
+        PresetControl.lineTransition,
+        transition,
         {
-          for (final name in transitions.keys) name: name,
-          if (transitionName == '当前自定义') '当前自定义': '当前自定义',
+          for (final item in demoLineTransitions) item: item.label.of(context),
+          if (transition == null) null: context.tr('Custom', '当前自定义'),
         },
-        (value) {
-          if (transitions[value] != null) {
-            update(p.copyWith(lineTransition: transitions[value]));
+        (item) {
+          if (item != null) {
+            update(p.copyWith(lineTransition: item.forMode(p.displayMode)));
           }
         },
       ),
       _note(
-        demoLineTransitions
-                .where((item) => item.name == transitionName)
-                .firstOrNull
-                ?.description ??
-            '保留当前自定义效果，时长可单独调整。',
+        transition?.description.of(context) ??
+            context.tr(
+              'Adjust the duration without changing the custom effect.',
+              '可单独调整时长，保留自定义效果。',
+            ),
       ),
-      _section('02', '歌词列表与逐字运动', '列表滚动时的跟随方式，以及字词的上弹和悬浮效果。'),
+      _section(context.tr('Line and word motion', '行间与逐字运动')),
       _choice(
-        '行间运动',
+        PresetControl.lineMotion,
         p.lineMotion.waveAmplitude > 0
             ? 2
             : p.lineMotion.maxLag > 0
             ? 1
             : 0,
-        const {0: '同步移动', 1: '错位移动', 2: '波浪移动'},
+        {
+          0: context.tr('In sync', '同步移动'),
+          1: context.tr('Staggered', '错位移动'),
+          2: context.tr('Wave', '波浪移动'),
+        },
         (value) => update(
           p.copyWith(
             lineMotion: value == 0
@@ -627,7 +701,7 @@ class _EditPresetState extends State<EditPreset> {
       ),
       if (p.lineMotion.maxLag > 0 || p.lineMotion.waveAmplitude > 0) ...[
         _slider(
-          '行间延迟',
+          PresetControl.lineDelay,
           p.lineMotion.delay.inMilliseconds.toDouble(),
           0,
           100,
@@ -635,7 +709,7 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'ms',
         ),
         _slider(
-          '最大延迟',
+          PresetControl.maxDelay,
           p.lineMotion.maxDelay.inMilliseconds.toDouble(),
           0,
           500,
@@ -643,7 +717,7 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'ms',
         ),
         _slider(
-          '行间错位',
+          PresetControl.maxLag,
           p.lineMotion.maxLag,
           0,
           120,
@@ -653,7 +727,7 @@ class _EditPresetState extends State<EditPreset> {
       ],
       if (p.lineMotion.waveAmplitude > 0) ...[
         _slider(
-          '波浪幅度',
+          PresetControl.waveAmplitude,
           p.lineMotion.waveAmplitude,
           0,
           24,
@@ -661,7 +735,7 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'px',
         ),
         _slider(
-          '波浪时长',
+          PresetControl.waveDuration,
           p.lineMotion.waveDuration.inMilliseconds.toDouble(),
           0,
           1500,
@@ -670,7 +744,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
       ],
       _toggle(
-        '超过一屏直接定位',
+        PresetControl.jumpScrollThreshold,
         p.jumpScrollThreshold != null,
         (value) => update(
           p.copyWith(
@@ -680,7 +754,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
       ),
       _slider(
-        '远处模糊',
+        PresetControl.distanceBlur,
         p.distanceBlur.maxSigma,
         0,
         8,
@@ -697,7 +771,7 @@ class _EditPresetState extends State<EditPreset> {
       ),
       if (p.distanceBlur.maxSigma > 0)
         _toggle(
-          '滑动选择时保持清晰',
+          PresetControl.clearWhenBrowsing,
           !p.distanceBlur.whenBrowsing,
           (value) => update(
             p.copyWith(
@@ -710,7 +784,7 @@ class _EditPresetState extends State<EditPreset> {
           ),
         ),
       _slider(
-        '逐字上弹',
+        PresetControl.lift,
         p.wordEffects.lift,
         0,
         12,
@@ -719,7 +793,7 @@ class _EditPresetState extends State<EditPreset> {
       ),
       if (p.wordEffects.lift > 0)
         _slider(
-          '上弹时长',
+          PresetControl.liftDuration,
           p.wordEffects.liftDuration.inMilliseconds.toDouble(),
           0,
           1500,
@@ -727,7 +801,7 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'ms',
         ),
       _slider(
-        '逐字悬浮',
+        PresetControl.floatAmplitude,
         p.wordEffects.floatAmplitude,
         0,
         6,
@@ -735,12 +809,17 @@ class _EditPresetState extends State<EditPreset> {
         unit: 'px',
       ),
       if (p.wordEffects.floatAmplitude > 0) ...[
-        _choice('悬浮模式', p.wordEffects.floatMode, const {
-          LyricFloatMode.highlighted: '仅高亮文字',
-          LyricFloatMode.all: '当前句全部文字',
-        }, (value) => _wordEffects(floatMode: value)),
+        _choice(
+          PresetControl.floatMode,
+          p.wordEffects.floatMode,
+          {
+            LyricFloatMode.highlighted: context.tr('Highlighted text', '仅高亮文字'),
+            LyricFloatMode.all: context.tr('Entire active line', '当前句全部文字'),
+          },
+          (value) => _wordEffects(floatMode: value),
+        ),
         _slider(
-          '悬浮周期',
+          PresetControl.floatPeriod,
           p.wordEffects.floatPeriod.inMilliseconds.toDouble(),
           2400,
           10000,
@@ -748,7 +827,7 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'ms',
         ),
         _slider(
-          '相邻字符延迟',
+          PresetControl.floatStagger,
           p.wordEffects.floatStagger.inMilliseconds.toDouble(),
           0,
           500,
@@ -757,19 +836,29 @@ class _EditPresetState extends State<EditPreset> {
         ),
       ],
       _toggle(
-        'LRC 模拟逐字时间',
+        PresetControl.simulateTiming,
         p.wordEffects.simulateTiming,
         (value) => _wordEffects(simulateTiming: value),
       ),
-      _section('03', '已唱文字高亮', '有逐字时间时按字点亮；普通 LRC 在已知句子时长内线性推进。'),
+      _section(
+        context.tr('Highlighting', '已唱文字高亮'),
+        context.tr(
+          'Plain LRC highlights at a constant rate across each line with a known duration.',
+          '普通 LRC 在已知句子时长内线性推进。',
+        ),
+      ),
       _choice(
-        '高亮方式',
+        PresetControl.highlight,
         !p.highlight.enabled
             ? 0
             : p.highlight.gradient == null
             ? 1
             : 2,
-        const {0: '关闭', 1: '纯色', 2: '渐变'},
+        {
+          0: context.tr('Off', '关闭'),
+          1: context.tr('Solid', '纯色'),
+          2: context.tr('Gradient', '渐变'),
+        },
         (v) => update(
           p.copyWith(
             highlight: switch (v) {
@@ -793,18 +882,20 @@ class _EditPresetState extends State<EditPreset> {
       ),
       if (p.highlight.enabled) ...[
         _palette(
-          p.highlight.gradient == null ? '高亮颜色' : '渐变起点',
+          p.highlight.gradient == null
+              ? PresetControl.highlightColor
+              : PresetControl.gradientStart,
           p.highlight.color ?? p.highlight.gradient!.colors.first,
           (v) => _highlightColor(v, false),
         ),
         if (p.highlight.gradient != null)
           _palette(
-            '渐变终点',
+            PresetControl.gradientEnd,
             p.highlight.gradient!.colors.last,
             (v) => _highlightColor(v, true),
           ),
         _slider(
-          '高亮尾部柔化',
+          PresetControl.tailFadeWidth,
           p.highlight.tailFadeWidth,
           0,
           100,
@@ -822,14 +913,16 @@ class _EditPresetState extends State<EditPreset> {
         ),
       ],
       _section(
-        '04',
-        '滚动时间与速度',
+        context.tr('Scroll and transition timing', '滚动与切句时间'),
         p.scrollAnimation.resolver != null
-            ? '保留预设的距离时长计算；调整会按比例缩放。'
-            : '时长决定多久到达下一句；曲线决定中途如何加速或减速。',
+            ? context.tr(
+                'Duration scales with scroll distance. Adjusting it preserves the preset’s timing function.',
+                '保留预设的距离时长计算，调整时按比例缩放。',
+              )
+            : null,
       ),
       _slider(
-        '滚动时长 · 100px',
+        PresetControl.scrollDuration,
         scroll.duration.inMilliseconds.toDouble(),
         0,
         3000,
@@ -844,20 +937,19 @@ class _EditPresetState extends State<EditPreset> {
         unit: 'ms',
       ),
       _choice(
-        '滚动曲线',
-        curveName ?? '自定义',
+        PresetControl.scrollCurve,
+        scroll.curve,
         {
-          if (curveName == null) '自定义': '自定义',
-          for (final name in _curves.keys) name: name,
+          if (!_curves.containsKey(scroll.curve))
+            scroll.curve: context.tr('Custom', '自定义'),
+          for (final entry in _curves.entries)
+            entry.key: entry.value.of(context),
         },
-        (v) {
-          if (_curves[v] != null) {
+        (curve) {
+          if (_curves.containsKey(curve)) {
             update(
               p.copyWith(
-                scrollAnimation: tuneScroll(
-                  p.scrollAnimation,
-                  curve: _curves[v],
-                ),
+                scrollAnimation: tuneScroll(p.scrollAnimation, curve: curve),
               ),
             );
           }
@@ -865,7 +957,7 @@ class _EditPresetState extends State<EditPreset> {
       ),
       if (p.lineTransition.enabled) ...[
         _slider(
-          '进入时长',
+          PresetControl.enterDuration,
           p.lineTransition.enterDuration.inMilliseconds.toDouble(),
           0,
           1500,
@@ -882,7 +974,7 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'ms',
         ),
         _slider(
-          '退出时长',
+          PresetControl.exitDuration,
           p.lineTransition.exitDuration.inMilliseconds.toDouble(),
           0,
           1500,
@@ -899,9 +991,9 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'ms',
         ),
       ],
-      _section('05', '顶部与底部渐隐', '靠近歌词区域边缘的文字逐渐透明。'),
+      _section(context.tr('Edge fading', '顶部与底部渐隐')),
       _toggle(
-        '边缘淡出',
+        PresetControl.edgeFade,
         p.edgeFade.enabled,
         (v) => update(
           p.copyWith(
@@ -913,9 +1005,12 @@ class _EditPresetState extends State<EditPreset> {
       ),
       if (p.edgeFade.enabled) ...[
         _choice(
-          '淡出单位',
+          PresetControl.edgeFadeUnit,
           p.edgeFade.isFraction,
-          const {true: '比例', false: '像素'},
+          {
+            true: context.tr('Fraction', '比例'),
+            false: context.tr('Pixels', '像素'),
+          },
           (v) => update(
             p.copyWith(
               edgeFade: v
@@ -925,7 +1020,7 @@ class _EditPresetState extends State<EditPreset> {
           ),
         ),
         _slider(
-          '顶部淡出',
+          PresetControl.edgeFadeTop,
           p.edgeFade.top,
           0,
           p.edgeFade.isFraction ? .5 : 160,
@@ -940,7 +1035,7 @@ class _EditPresetState extends State<EditPreset> {
           unit: p.edgeFade.isFraction ? '' : 'px',
         ),
         _slider(
-          '底部淡出',
+          PresetControl.edgeFadeBottom,
           p.edgeFade.bottom,
           0,
           p.edgeFade.isFraction ? .5 : 160,
@@ -960,19 +1055,15 @@ class _EditPresetState extends State<EditPreset> {
   }
 
   List<Widget> _countdown() => [
-    _section(
-      '06',
-      '前奏与间奏小圆点',
-      '空白段需放得下完整的小圆点时长；多余时间可先呼吸等待。已知开唱时间时，可借用前奏中的署名时间。样式随预设适配。',
-    ),
+    _section(context.tr('Countdown dots', '前奏与间奏小圆点')),
     _toggle(
-      '显示圆点倒计时',
+      PresetControl.countdownEnabled,
       p.countdown.enabled,
       (v) => update(p.copyWith(countdown: p.countdown.copyWith(enabled: v))),
     ),
     if (p.countdown.enabled) ...[
       _slider(
-        '小圆点数量',
+        PresetControl.dotCount,
         p.countdown.dotCount.toDouble(),
         1,
         8,
@@ -981,7 +1072,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
       ),
       _slider(
-        '小圆点时长',
+        PresetControl.dotDuration,
         p.countdown.dotDuration.inMilliseconds / 1000,
         .5,
         15,
@@ -995,7 +1086,7 @@ class _EditPresetState extends State<EditPreset> {
         unit: 's',
       ),
       _slider(
-        '小圆点呼吸时长',
+        PresetControl.breathDuration,
         p.countdown.breathDuration.inMilliseconds / 1000,
         0,
         30,
@@ -1012,18 +1103,35 @@ class _EditPresetState extends State<EditPreset> {
   ];
 
   List<Widget> _interaction() => [
-    _section('01', '浏览与选句', '用户可以拖动浏览歌词，并将选中句对齐到指定位置。'),
-    _toggle('允许手势交互', p.interactive, (v) => update(p.copyWith(interactive: v))),
+    _section(context.tr('Line selection', '浏览与选句')),
+    _toggle(
+      PresetControl.interactive,
+      p.interactive,
+      (v) => update(p.copyWith(interactive: v)),
+    ),
     if (p.displayMode == LyricDisplayMode.activeLine)
-      _note('单行模式只展示当前句；切换到多行模式可体验滚动选句。'),
-    _choice('选句吸附', p.selectionSnapMode, const {
-      LyricSelectionSnapMode.none: '关闭',
-      LyricSelectionSnapMode.afterScroll: '滚动后',
-      LyricSelectionSnapMode.onDragPause: '拖动停顿',
-    }, (v) => update(p.copyWith(selectionSnapMode: v))),
+      _note(
+        context.tr(
+          'Switch to the multiline list to scroll and select lines.',
+          '切换到多行列表可滚动选句。',
+        ),
+      ),
+    _choice(
+      PresetControl.selectionSnapMode,
+      p.selectionSnapMode,
+      {
+        LyricSelectionSnapMode.none: context.tr('Off', '关闭'),
+        LyricSelectionSnapMode.afterScroll: context.tr(
+          'After scrolling',
+          '滚动后',
+        ),
+        LyricSelectionSnapMode.onDragPause: context.tr('On drag pause', '拖动停顿'),
+      },
+      (v) => update(p.copyWith(selectionSnapMode: v)),
+    ),
     if (p.selectionSnapMode != LyricSelectionSnapMode.none)
       _slider(
-        '吸附等待',
+        PresetControl.selectionSnapDelay,
         p.selectionSnapDelay.inMilliseconds.toDouble(),
         0,
         2000,
@@ -1032,9 +1140,15 @@ class _EditPresetState extends State<EditPreset> {
         ),
         unit: 'ms',
       ),
-    _section('02', '恢复播放跟随', '跟随是将视图移回当前播放句；与播放器跳转是两个独立行为。'),
+    _section(
+      context.tr('Follow playback', '恢复播放跟随'),
+      context.tr(
+        'Following scrolls back to the active line without seeking the player.',
+        '恢复跟随会移回当前播放句，保持播放进度不变。',
+      ),
+    ),
     _toggle(
-      '自动恢复跟随',
+      PresetControl.autoResume,
       p.resumeDelay != null,
       (v) => update(
         v
@@ -1044,7 +1158,7 @@ class _EditPresetState extends State<EditPreset> {
     ),
     if (p.resumeDelay != null)
       _slider(
-        '恢复等待',
+        PresetControl.resumeDelay,
         p.resumeDelay!.inMilliseconds.toDouble(),
         0,
         10000,
@@ -1053,12 +1167,15 @@ class _EditPresetState extends State<EditPreset> {
         unit: 'ms',
       ),
     _toggle(
-      '点按后恢复跟随',
+      PresetControl.resumeOnTap,
       p.resumeOnTap,
       (v) => update(p.copyWith(resumeOnTap: v)),
     ),
     _note(
-      '接入时在 LyricView.onLineTap 中使用 details.seekPosition 跳转播放器。示例的选句浮条由应用提供，复制配置后需自行实现。',
+      context.tr(
+        'In LyricView.onLineTap, seek to details.seekPosition. Supply your own selection toolbar.',
+        '在 LyricView.onLineTap 中使用 details.seekPosition 跳转播放器。选句浮条由应用提供。',
+      ),
     ),
   ];
 
@@ -1084,39 +1201,32 @@ class _EditPresetState extends State<EditPreset> {
     );
   }
 
-  Widget _section(String number, String title, String caption) => Padding(
-    padding: const EdgeInsets.only(top: 10, bottom: 20),
+  Widget _section(String title, [String? caption]) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text(
-              number,
-              style: const TextStyle(
-                fontSize: 10,
-                fontFamily: 'monospace',
-                color: studioAccent,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        const SizedBox(height: 7),
         Text(
-          caption,
-          style: const TextStyle(fontSize: 11, height: 1.6, color: studioMuted),
+          title,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
+        if (caption != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            caption,
+            style: const TextStyle(
+              fontSize: 11,
+              height: 1.6,
+              color: studioMuted,
+            ),
+          ),
+        ],
       ],
     ),
   );
 
   Widget _slider(
-    String label,
+    PresetControl control,
     double value,
     double min,
     double max,
@@ -1130,7 +1240,12 @@ class _EditPresetState extends State<EditPreset> {
       children: [
         Row(
           children: [
-            Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+            Expanded(
+              child: Text(
+                control.label.of(context),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
@@ -1151,9 +1266,9 @@ class _EditPresetState extends State<EditPreset> {
         SizedBox(
           height: 32,
           child: Semantics(
-            label: label,
+            label: control.label.of(context),
             child: Slider(
-              key: ValueKey('slider-$label'),
+              key: ValueKey('slider-${control.name}'),
               value: value.clamp(min, max),
               min: min,
               max: max,
@@ -1171,7 +1286,7 @@ class _EditPresetState extends State<EditPreset> {
             ),
           ),
         ),
-        ..._help(label),
+        ..._help(control),
       ],
     ),
   );
@@ -1181,8 +1296,10 @@ class _EditPresetState extends State<EditPreset> {
       : '${value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')} $unit'
             .trim();
 
+  String _choiceKey(Object? value) => value is Enum ? value.name : '$value';
+
   Widget _choice<T>(
-    String label,
+    PresetControl control,
     T value,
     Map<T, String> choices,
     ValueChanged<T> change,
@@ -1191,7 +1308,7 @@ class _EditPresetState extends State<EditPreset> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 12)),
+        Text(control.label.of(context), style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 5,
@@ -1201,7 +1318,9 @@ class _EditPresetState extends State<EditPreset> {
               Semantics(
                 selected: entry.key == value,
                 child: InkWell(
-                  key: ValueKey('choice-$label-${entry.key}'),
+                  key: ValueKey(
+                    'choice-${control.name}-${_choiceKey(entry.key)}',
+                  ),
                   borderRadius: BorderRadius.circular(8),
                   onTap: () => change(entry.key),
                   child: Container(
@@ -1232,92 +1351,98 @@ class _EditPresetState extends State<EditPreset> {
               ),
           ],
         ),
-        ..._help(label),
+        ..._help(control),
       ],
     ),
   );
 
-  Widget _toggle(String label, bool value, ValueChanged<bool> change) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _toggle(
+    PresetControl control,
+    bool value,
+    ValueChanged<bool> change,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(label, style: const TextStyle(fontSize: 12)),
-                ),
-                Switch.adaptive(
-                  key: ValueKey('toggle-$label'),
-                  value: value,
-                  onChanged: change,
-                ),
-              ],
+            Expanded(
+              child: Text(
+                control.label.of(context),
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
-            ..._help(label),
+            Switch.adaptive(
+              key: ValueKey('toggle-${control.name}'),
+              value: value,
+              onChanged: change,
+            ),
           ],
         ),
-      );
+        ..._help(control),
+      ],
+    ),
+  );
 
-  Widget _palette(String label, Color color, ValueChanged<Color> change) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _palette(
+    PresetControl control,
+    Color color,
+    ValueChanged<Color> change,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(control.label.of(context), style: const TextStyle(fontSize: 12)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Text(label, style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (name, swatch) in [
-                  ('月白', const Color(0xFFFFFFFF)),
-                  ('苔绿', const Color(0xFFD5EDAD)),
-                  ('冰蓝', const Color(0xFF90E9EE)),
-                  ('浅紫', const Color(0xFFB3A1FF)),
-                  ('樱粉', const Color(0xFFF49AFF)),
-                  ('日光黄', const Color(0xFFFFEB3B)),
-                  ('橙色', const Color(0xFFFF9800)),
-                  ('红色', const Color(0xFFF44336)),
-                ])
-                  Tooltip(
-                    message: name,
-                    child: Semantics(
-                      label: '$label：$name',
-                      button: true,
-                      child: InkWell(
-                        onTap: () => change(swatch),
-                        customBorder: const CircleBorder(),
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: swatch,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: color.withValues(alpha: 1) == swatch
-                                  ? studioInk
-                                  : studioLine,
-                              width: color.withValues(alpha: 1) == swatch
-                                  ? 2
-                                  : 1,
-                            ),
-                          ),
+            for (final (name, swatch) in [
+              (context.tr('White', '白色'), const Color(0xFFFFFFFF)),
+              (context.tr('Moss green', '苔绿'), const Color(0xFFD5EDAD)),
+              (context.tr('Ice blue', '冰蓝'), const Color(0xFF90E9EE)),
+              (context.tr('Lavender', '浅紫'), const Color(0xFFB3A1FF)),
+              (context.tr('Pink', '樱粉'), const Color(0xFFF49AFF)),
+              (context.tr('Yellow', '日光黄'), const Color(0xFFFFEB3B)),
+              (context.tr('Orange', '橙色'), const Color(0xFFFF9800)),
+              (context.tr('Red', '红色'), const Color(0xFFF44336)),
+            ])
+              Tooltip(
+                message: name,
+                child: Semantics(
+                  label: '${control.label.of(context)} · $name',
+                  button: true,
+                  child: InkWell(
+                    onTap: () => change(swatch),
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: swatch,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: color.withValues(alpha: 1) == swatch
+                              ? studioInk
+                              : studioLine,
+                          width: color.withValues(alpha: 1) == swatch ? 2 : 1,
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
-            ..._help(label),
+                ),
+              ),
           ],
         ),
-      );
-  List<Widget> _help(String label) {
-    final help = helpForPresetControl(label);
-    if (help == null) return const [];
+        ..._help(control),
+      ],
+    ),
+  );
+
+  List<Widget> _help(PresetControl control) {
     return [
       const SizedBox(height: 6),
       Row(
@@ -1325,7 +1450,7 @@ class _EditPresetState extends State<EditPreset> {
         children: [
           Expanded(
             child: Text(
-              help.description,
+              control.description.of(context),
               style: const TextStyle(
                 fontSize: 11,
                 height: 1.5,
@@ -1335,7 +1460,7 @@ class _EditPresetState extends State<EditPreset> {
           ),
           const SizedBox(width: 6),
           Tooltip(
-            message: 'LyricPreset.${help.api}',
+            message: 'LyricPreset.${control.api}',
             triggerMode: TooltipTriggerMode.tap,
             child: const Padding(
               padding: EdgeInsets.all(2),

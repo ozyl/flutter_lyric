@@ -9,6 +9,7 @@ import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/scroll_tuning.dart';
+import 'package:flutter_lyric_example/studio_localizations.dart';
 import 'package:flutter_lyric_example/studio_state.dart';
 import 'package:flutter_lyric_example/studio_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,9 @@ void main() {
     addTearDown(state.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: studioLocales,
+        localizationsDelegates: studioDelegates,
         theme: studioTheme(),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
@@ -146,7 +150,14 @@ void main() {
     return (state, controller);
   }
 
-  for (final name in ['淡入淡出', '滑入＋淡出', '弹簧回落', '弧光掠入', '分段跃迁', '雾化交叠']) {
+  for (final name in [
+    'fade',
+    'slideFade',
+    'spring',
+    'orbit',
+    'step',
+    'focus',
+  ]) {
     testWidgets('$name keeps neighboring and browsed lyrics visible', (
       tester,
     ) async {
@@ -165,7 +176,7 @@ void main() {
       await pumpStudio(tester);
       await tester.tap(find.byKey(const ValueKey('inspector-tab-2')));
       await pumpStudio(tester);
-      final choice = find.byKey(ValueKey('choice-切句动画-$name'));
+      final choice = find.byKey(ValueKey('choice-lineTransition-$name'));
       await tester.scrollUntilVisible(
         choice,
         120,
@@ -225,7 +236,9 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('inspector-tab-2')));
       await tester.pump();
-      final combination = find.byKey(const ValueKey('choice-切句动画-滑入＋淡出'));
+      final combination = find.byKey(
+        const ValueKey('choice-lineTransition-slideFade'),
+      );
       final inspectorScroll = find
           .descendant(
             of: find.byType(EditPreset),
@@ -246,7 +259,7 @@ void main() {
       ]);
       expect(state.preset.lineMotion, LyricPresets.appleMusic.lineMotion);
       expect(state.preset.wordEffects, LyricPresets.appleMusic.wordEffects);
-      final slider = find.byKey(const ValueKey('slider-进入时长'));
+      final slider = find.byKey(const ValueKey('slider-enterDuration'));
       await tester.scrollUntilVisible(
         slider,
         200,
@@ -280,7 +293,7 @@ void main() {
   ) async {
     final (state, controller) = await mount(tester, const Size(1600, 1000));
     expect(find.byType(EditPreset), findsOneWidget);
-    final slider = find.byKey(const ValueKey('slider-当前句大小'));
+    final slider = find.byKey(const ValueKey('slider-activeFontSize'));
     await tester.drag(slider, const Offset(35, 0));
     await pumpStudio(tester);
     final modified = state.preset;
@@ -368,12 +381,12 @@ void main() {
         reason: 'Keep the live lyrics visible above the mobile inspector.',
       );
       await Scrollable.ensureVisible(
-        tester.element(find.byKey(const ValueKey('slider-正文大小'))),
+        tester.element(find.byKey(const ValueKey('slider-fontSize'))),
         alignment: .3,
       );
       await tester.pump();
       await tester.drag(
-        find.byKey(const ValueKey('slider-正文大小')),
+        find.byKey(const ValueKey('slider-fontSize')),
         const Offset(24, 0),
       );
       await pumpStudio(tester);
@@ -389,13 +402,14 @@ void main() {
       await pumpStudio(tester);
       await tester.tap(find.byKey(const ValueKey('preset-aurora')));
       await pumpStudio(tester);
-      expect(state.selected.name, '极光');
+      expect(state.selected.id, 'aurora');
+      expect(find.text('极光'), findsWidgets);
       await tester.tap(find.byTooltip('原版对照'));
       await pumpStudio(tester);
-      expect(find.text('ORIGINAL / 原始配置'), findsOneWidget);
-      await tester.tap(find.text('返回我的版本'));
+      expect(find.text('原始配置'), findsOneWidget);
+      await tester.tap(find.text('返回'));
       await pumpStudio(tester);
-      expect(find.text('LIVE STAGE / 实时舞台'), findsOneWidget);
+      expect(find.text('实时预览'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -427,6 +441,9 @@ void main() {
     var retried = false;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: studioLocales,
+        localizationsDelegates: studioDelegates,
         home: Scaffold(
           body: PlaybackControls(
             position: const Duration(seconds: 10),

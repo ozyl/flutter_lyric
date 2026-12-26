@@ -6,12 +6,17 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/preset_export.dart';
+import 'package:flutter_lyric_example/studio_localizations.dart';
 import 'package:flutter_lyric_example/studio_state.dart';
 import 'package:flutter_lyric_example/studio_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Future<StudioState> mount(WidgetTester tester, Size size) async {
+  Future<StudioState> mount(
+    WidgetTester tester,
+    Size size, {
+    Locale? locale = const Locale('zh'),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -20,6 +25,9 @@ void main() {
     addTearDown(state.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        locale: locale,
+        supportedLocales: studioLocales,
+        localizationsDelegates: studioDelegates,
         theme: studioTheme(),
         home: Scaffold(
           body: Center(
@@ -66,7 +74,10 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('copy-preset')));
           await tester.pumpAndSettle();
-          expect(copied, exportPreset(state.selected, state.preset));
+          expect(
+            copied,
+            exportPreset(state.selected, state.preset, chinese: true),
+          );
           expect(copied, contains('lineSpacing: 37.5'));
         }
         for (final change in [
@@ -79,7 +90,10 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('copy-preset')));
           await tester.pumpAndSettle();
-          expect(copied, exportPreset(state.selected, state.preset));
+          expect(
+            copied,
+            exportPreset(state.selected, state.preset, chinese: true),
+          );
         }
         await tester.tap(find.byTooltip('查看接入代码'));
         await tester.pumpAndSettle();
@@ -92,12 +106,88 @@ void main() {
         );
         await tester.tap(find.text('复制代码'));
         await tester.pumpAndSettle();
-        expect(copied, exportPreset(state.selected, state.preset));
+        expect(
+          copied,
+          exportPreset(state.selected, state.preset, chinese: true),
+        );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
   }
+
+  testWidgets(
+    'English inspector edits a transition and previews the draft on a phone',
+    (tester) async {
+      final state = await mount(
+        tester,
+        const Size(320, 568),
+        locale: const Locale('en'),
+      );
+      expect(find.text('Font size'), findsOneWidget);
+      expect(find.byTooltip('LyricPreset.textStyle.fontSize'), findsOneWidget);
+      await tester.tap(find.text('Layout'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fixed wrapping'), findsOneWidget);
+      await tester.tap(find.text('Motion'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Slide + fade'));
+      await tester.pumpAndSettle();
+      expect(state.preset.lineTransition, LyricLineTransitions.slideFade);
+      await tester.tap(find.text('Input'));
+      await tester.pumpAndSettle();
+      expect(find.text('Line selection'), findsOneWidget);
+      expect(find.text('Copy config'), findsOneWidget);
+      await tester.tap(find.byTooltip('View code'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use in your app'), findsOneWidget);
+      final preview = tester.widget<SelectableText>(
+        find.byKey(const ValueKey('preset-code')),
+      );
+      expect(preview.data, exportPreset(state.selected, state.preset));
+      expect(preview.data, contains('LyricLineTransitions.slideFade'));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('an open code preview follows the system locale', (tester) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    addTearDown(dispatcher.clearLocalesTestValue);
+    dispatcher.localesTestValue = const [Locale('en')];
+    final state = await mount(tester, const Size(320, 568), locale: null);
+    await tester.tap(find.byTooltip('View code'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use in your app'), findsOneWidget);
+    dispatcher.localesTestValue = const [Locale('zh', 'CN')];
+    await tester.pumpAndSettle();
+    expect(find.text('应用到你的项目'), findsOneWidget);
+    final preview = tester.widget<SelectableText>(
+      find.byKey(const ValueKey('preset-code')),
+    );
+    expect(
+      preview.data,
+      exportPreset(state.selected, state.preset, chinese: true),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a collapsed landscape editor keeps the actions reachable', (
+    tester,
+  ) async {
+    final state = await mount(
+      tester,
+      const Size(540, 100),
+      locale: const Locale('en'),
+    );
+    state.update(state.preset.copyWith(lineSpacing: 42));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Reset'), 30);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+    expect(state.preset, state.selected.preset);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('layout explains wrapping and reveals the public API field', (
     tester,
@@ -128,7 +218,11 @@ void main() {
     expect(state.preset.countdown.enabled, isTrue);
     await tester.tap(find.byKey(const ValueKey('inspector-tab-2')));
     await tester.pumpAndSettle();
-    for (final entry in {'小圆点数量': 5.0, '小圆点时长': 4.0, '小圆点呼吸时长': 1.5}.entries) {
+    for (final entry in {
+      'dotCount': 5.0,
+      'dotDuration': 4.0,
+      'breathDuration': 1.5,
+    }.entries) {
       final slider = find.byKey(ValueKey('slider-${entry.key}'));
       await tester.scrollUntilVisible(slider, 300);
       tester.widget<Slider>(slider).onChanged!(entry.value);
@@ -148,7 +242,7 @@ void main() {
     );
     state.redo();
     await tester.pumpAndSettle();
-    final code = exportPreset(state.selected, state.preset);
+    final code = exportPreset(state.selected, state.preset, chinese: true);
     expect(code, contains('dotCount: 5'));
     expect(code, contains('dotDuration: Duration(milliseconds: 4000)'));
     expect(code, contains('breathDuration: Duration(milliseconds: 1500)'));
@@ -156,7 +250,7 @@ void main() {
       expect(find.text(label), findsNothing);
     }
     await tester.scrollUntilVisible(find.text('显示圆点倒计时'), -200);
-    await tester.tap(find.byKey(const ValueKey('toggle-显示圆点倒计时')));
+    await tester.tap(find.byKey(const ValueKey('toggle-countdownEnabled')));
     await tester.pumpAndSettle();
     expect(state.preset.countdown.enabled, isFalse);
     expect(find.text('小圆点数量'), findsNothing);
@@ -167,7 +261,7 @@ void main() {
     final state = await mount(tester, const Size(400, 1000));
     state.select(demoPresets.singleWhere((v) => v.id == 'apple-music'));
     await tester.pumpAndSettle();
-    final slider = find.byKey(const ValueKey('slider-当前句文字透明度'));
+    final slider = find.byKey(const ValueKey('slider-activeOpacity'));
     await tester.scrollUntilVisible(slider, 200);
     expect(
       tester.widget<Slider>(slider).value,
@@ -189,13 +283,13 @@ void main() {
     await tester.tap(find.text('当前句全部文字').last);
     await tester.pumpAndSettle();
     expect(state.preset.wordEffects.floatMode, LyricFloatMode.all);
-    final amplitude = find.byKey(const ValueKey('slider-逐字悬浮'));
+    final amplitude = find.byKey(const ValueKey('slider-floatAmplitude'));
     await tester.scrollUntilVisible(amplitude, -200);
     tester.widget<Slider>(amplitude).onChanged!(2.5);
     await tester.pumpAndSettle();
     expect(state.preset.wordEffects.floatMode, LyricFloatMode.all);
     expect(
-      exportPreset(state.selected, state.preset),
+      exportPreset(state.selected, state.preset, chinese: true),
       contains('floatMode: LyricFloatMode.all'),
     );
     state.undo();

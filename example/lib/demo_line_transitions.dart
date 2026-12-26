@@ -1,18 +1,121 @@
 // @dart=3.8
 
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'studio_localizations.dart';
 
-/// Studio labels for the library's composable line animation presets.
-class DemoLineTransition {
+/// The transition identifier stays the same when the UI language changes.
+enum DemoLineTransition {
+  none(
+    StudioText('None', '关闭切句'),
+    StudioText('Switch lines immediately.', '立即切换到下一句。'),
+    LyricLineTransitions.none,
+  ),
+  classic(
+    StudioText('Classic', '经典切句'),
+    StudioText('Animate between the two font sizes.', '在正文与当前句的字号之间过渡。'),
+    LyricLineTransitions.classic,
+  ),
+  fade(
+    StudioText('Fade', '淡入淡出'),
+    StudioText(
+      'Change opacity while keeping nearby lines visible.',
+      '只改变透明度，保留相邻歌词。',
+    ),
+    LyricLineTransitions.fade,
+  ),
+  scale(
+    StudioText('Scale', '缩放切句'),
+    StudioText('Scale the active line up from 88%.', '当前句从 88% 放大到原始大小。'),
+    LyricLineTransitions.scale,
+  ),
+  slide(
+    StudioText('Slide', '滑入切句'),
+    StudioText('Slide in from the lower right.', '从右下方滑入。'),
+    LyricLineTransitions.slide,
+  ),
+  blur(
+    StudioText('Blur', '模糊切句'),
+    StudioText('Bring the text into focus in place.', '文字在原位由模糊变清晰。'),
+    LyricLineTransitions.blur,
+  ),
+  slideFade(
+    StudioText('Slide + fade', '滑入＋淡出'),
+    StudioText('Animate position and opacity together.', '同时改变位置和透明度。'),
+    LyricLineTransitions.slideFade,
+  ),
+  appleMusic(
+    StudioText('Apple Music', 'Apple 切句'),
+    StudioText('Combine a small scale change with a fade.', '小幅缩放并淡入淡出。'),
+    LyricLineTransitions.appleMusic,
+  ),
+  rise(
+    StudioText('Rise', '轻盈浮升'),
+    StudioText('Move up and scale to full size.', '从下方升起并放大到原始大小。'),
+    LyricLineTransitions.rise,
+  ),
+  paper(
+    StudioText('Paper', '纸页滑入'),
+    StudioText('Slide horizontally before fading in.', '先横向滑动，文字随后显现。'),
+    LyricLineTransitions.paper,
+  ),
+  spring(
+    StudioText('Spring', '弹簧回落'),
+    StudioText(
+      'Overshoot the target size, then bounce back.',
+      '放大超过目标尺寸，再回弹到位。',
+    ),
+    LyricLineTransitions.spring,
+  ),
+  orbit(
+    StudioText('Orbit', '弧光掠入'),
+    StudioText('Move the two lines along opposite arcs.', '新旧句沿相反的弧线移动。'),
+    LyricLineTransitions.orbit,
+  ),
+  pendulum(
+    StudioText('Pendulum', '钟摆回落'),
+    StudioText(
+      'Swing neighboring lines in opposite directions with decreasing amplitude.',
+      '相邻句反向摆动，幅度逐次减小。',
+    ),
+    LyricLineTransitions.pendulum,
+  ),
+  zoom(
+    StudioText('Zoom', '镜头推进'),
+    StudioText('Shrink enlarged, blurred text into focus.', '放大的模糊文字缩小并变清晰。'),
+    LyricLineTransitions.zoom,
+  ),
+  step(
+    StudioText('Step', '分段跃迁'),
+    StudioText('Move horizontally in three steps.', '沿水平方向分三段移动。'),
+    LyricLineTransitions.step,
+  ),
+  drift(
+    StudioText('Drift', '余韵漂移'),
+    StudioText(
+      'Drift diagonally and reverse direction on exit.',
+      '沿斜向漂入，退场时反向移动。',
+    ),
+    LyricLineTransitions.drift,
+  ),
+  focus(
+    StudioText('Focus dissolve', '雾化交叠'),
+    StudioText(
+      'Bring the new line into focus. In single-line mode the old line fades out completely.',
+      '新句逐渐清晰。单行模式下旧句完全淡出。',
+    ),
+    LyricLineTransitions.focus,
+    singleLine: LyricLineTransitions.cinematic,
+  );
+
   const DemoLineTransition(
-    this.name,
+    this.label,
     this.description,
     this.transition, {
     this.singleLine,
   });
 
-  final String name;
-  final String description;
+  final StudioText label;
+  final StudioText description;
   final LyricLineTransition transition;
   final LyricLineTransition? singleLine;
 
@@ -22,35 +125,4 @@ class DemoLineTransition {
       : transition;
 }
 
-const demoLineTransitions = [
-  DemoLineTransition('关闭切句', '立即切换，适合极简阅读。', LyricLineTransitions.none),
-  DemoLineTransition('经典切句', '沿用正文与当前句的字号过渡。', LyricLineTransitions.classic),
-  DemoLineTransition('淡入淡出', '只改变明暗，保留周围歌词。', LyricLineTransitions.fade),
-  DemoLineTransition('缩放切句', '当前句从小到大，突出重音。', LyricLineTransitions.scale),
-  DemoLineTransition('滑入切句', '沿右下方向进入落点。', LyricLineTransitions.slide),
-  DemoLineTransition('模糊切句', '从柔焦变清晰，不改变位置。', LyricLineTransitions.blur),
-  DemoLineTransition('滑入＋淡出', '轻移与明暗同步变化。', LyricLineTransitions.slideFade),
-  DemoLineTransition(
-    'Apple 切句',
-    '紧凑缩放与淡出，适合错位滚动。',
-    LyricLineTransitions.appleMusic,
-  ),
-  DemoLineTransition('轻盈浮升', '从下方轻轻升起，缓慢放大到位。', LyricLineTransitions.rise),
-  DemoLineTransition('纸页滑入', '先横向滑动，文字随后显现。', LyricLineTransitions.paper),
-  DemoLineTransition('弹簧回落', '放大越过落点，再轻弹一次收稳。', LyricLineTransitions.spring),
-  DemoLineTransition('弧光掠入', '新旧句沿相反弧线交接，带纵向起伏。', LyricLineTransitions.orbit),
-  DemoLineTransition(
-    '钟摆回落',
-    '左右摆动逐次减弱，相邻句反向摆动。',
-    LyricLineTransitions.pendulum,
-  ),
-  DemoLineTransition('镜头推进', '从略大的虚焦文字，收进清晰平面。', LyricLineTransitions.zoom),
-  DemoLineTransition('分段跃迁', '沿水平方向轻移，分三段抵达落点。', LyricLineTransitions.step),
-  DemoLineTransition('余韵漂移', '沿斜向缓慢漂入，退场时反向飘散。', LyricLineTransitions.drift),
-  DemoLineTransition(
-    '雾化交叠',
-    '先对焦再显现；单行模式完整交叉淡出。',
-    LyricLineTransitions.focus,
-    singleLine: LyricLineTransitions.cinematic,
-  ),
-];
+const demoLineTransitions = DemoLineTransition.values;

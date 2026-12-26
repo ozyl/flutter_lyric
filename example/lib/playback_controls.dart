@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'demo_songs.dart';
+import 'studio_localizations.dart';
 import 'studio_theme.dart';
 
 class PlaybackControls extends StatefulWidget {
@@ -53,7 +54,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              tooltip: '后退 10 秒',
+              tooltip: context.tr('Back 10 seconds', '后退 10 秒'),
               onPressed: ready
                   ? () => widget.onSeek(
                       Duration(
@@ -64,7 +65,11 @@ class _PlaybackControlsState extends State<PlaybackControls> {
               icon: const Icon(Icons.replay_10_rounded, size: 22),
             ),
             IconButton.filled(
-              tooltip: widget.playing ? '暂停' : '播放',
+              tooltip: widget.loading
+                  ? context.tr('Loading audio', '正在加载音频')
+                  : widget.playing
+                  ? context.tr('Pause', '暂停')
+                  : context.tr('Play', '播放'),
               onPressed: ready ? widget.onPlay : null,
               style: IconButton.styleFrom(
                 backgroundColor: studioInk,
@@ -83,7 +88,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                     ),
             ),
             IconButton(
-              tooltip: '前进 10 秒',
+              tooltip: context.tr('Forward 10 seconds', '前进 10 秒'),
               onPressed: ready
                   ? () => widget.onSeek(
                       Duration(
@@ -151,7 +156,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
         );
         final songSelector = PopupMenuButton<DemoSong>(
           key: const ValueKey('song-selector'),
-          tooltip: '切换歌曲',
+          tooltip: context.tr('Switch song', '切换歌曲'),
           enabled: !widget.loading && widget.onSongSelected != null,
           initialValue: widget.song,
           onSelected: widget.onSongSelected,
@@ -253,7 +258,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                     ),
                     TextButton(
                       onPressed: widget.onRetry,
-                      child: const Text('重试'),
+                      child: Text(context.tr('Retry', '重试')),
                     ),
                   ],
                 ),

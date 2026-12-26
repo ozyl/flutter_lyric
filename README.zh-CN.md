@@ -11,7 +11,7 @@
 
 [![同一段双语歌词在三个预设下的效果。Apple Music 突出当前句，极光居中显示渐变高亮，银幕只显示当前句和译文。](doc/images/lyric-presets.webp)](https://ozyl.github.io/flutter_lyric/)
 
-在 Lyric Studio 里切换「原始逐字时间」和「普通 LRC」，对比同一句歌词的高亮效果。调好样式后，点击「复制配置」即可将 Dart 代码粘贴到项目中。
+Lyric Studio 默认跟随系统语言，可在右上角切换简体中文或英文。切换「原始逐字时间」和「普通 LRC」可以对比同一句歌词的高亮效果。调好样式后，点击「复制配置」即可将 Dart 代码粘贴到项目中。
 
 ## 快速上手
 

@@ -1,6 +1,13 @@
 # Lyric Studio
 
-A responsive, configuration-driven playground for `flutter_lyric`.
+Preview `flutter_lyric` presets, adjust their parameters and copy the Dart code into your app.
+
+The language menu at the top right offers **Follow system** (default),
+**简体中文** and **English**. Studio uses the first supported system language
+and falls back to English. It remembers manual choices on the device.
+Choose **Follow system** to clear the override. Changing languages keeps
+playback, the timing preview, drafts and undo history intact. Lyrics and
+translations come from the song files and stay in their original languages.
 
 - **Two bundled songs:** Be What You Wanna Be and STAY (Explicit), both with
   word-timed lyrics and Chinese translations. Click the track information in
@@ -16,7 +23,8 @@ A responsive, configuration-driven playground for `flutter_lyric`.
   vocals supply that time without changing their text or timestamps.
   Dots exclusively own playback focus while visible; the previous line becomes
   inactive. They share lyric scrolling and row motion, leaving no space when
-  hidden. The LRC preview retains the same hint.
+  hidden. The LRC preview retains the same hint. For interludes, plain LRC
+  needs a blank timestamp to mark silence. Timed words can supply their own ends.
 - **11 presets in one gallery:** Apple Music, Moss, Aurora, Cascade, Pulse,
   Editorial, Cinema, Neon, Letter, Terminal and Drift (浮游).
 - Apple Music is the first gallery entry and is selected when Studio opens.
@@ -47,7 +55,7 @@ A responsive, configuration-driven playground for `flutter_lyric`.
   font sizes from keeping wraps measured at the active text style. The latter
   uses the active font size for all rows, inheriting the ordinary font size when
   no active font size is set.
-- **Copy Dart configuration** stays at the bottom of every inspector tab.
+- **Copy config** is available on every inspector tab.
   It copies the selected style's current draft as public `LyricPresets` /
   `LyricLineTransitions` code, including gallery-only styles and edits. The code
   preview is selectable and shows where to pass `lyricPreset` to `LyricView`.
@@ -67,6 +75,7 @@ A responsive, configuration-driven playground for `flutter_lyric`.
 ## Structure
 
 - `main.dart`: audio lifecycle, loading/retry, seeking and application theme.
+- `studio_localizations.dart`: supported locales, language preference and bilingual labels.
 - `demo_songs.dart`: song metadata and bundled lyric loaders; add songs here.
   `loadBundledLyrics` reads `<prefix>.qrc`, `<prefix>.trans.lrc` and
   `<prefix>.meta.json`, passing the saved `startTs` to `LyricDocument.vocalStart`.
@@ -87,12 +96,6 @@ A responsive, configuration-driven playground for `flutter_lyric`.
 - `playback_controls.dart`: seekable transport with loading/error states.
 - `studio_preview.dart`: plain LRC preview synchronized with the original player.
 - `just_audio_progress_source.dart`: frame-readable player position adapter.
-
-The Motion inspector includes a countdown switch and three controls:
-“小圆点数量”, “小圆点时长” and “小圆点呼吸时长”. Presets supply colors, sizes,
-alignment and spacing. Changes participate in undo/redo and Dart export.
-Plain LRC interludes need a blank timestamp marking silence; word-timed lyrics
-can use their ends.
 
 Run `flutter pub get`, then `flutter run -d macos` or `flutter run -d chrome`.
 Run `flutter test` for preset/history, responsive layout and interaction tests.

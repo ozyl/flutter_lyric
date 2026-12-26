@@ -12,8 +12,11 @@ import 'package:flutter_lyric_example/main.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
 import 'package:flutter_lyric_example/studio.dart';
+import 'package:flutter_lyric_example/studio_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 RenderLyricViewport countdownViewport(WidgetTester tester) =>
     tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
@@ -139,13 +142,23 @@ Future<void> waitFor(WidgetTester tester, bool Function() condition) async {
   await tester.pump(const Duration(milliseconds: 500));
 }
 
-Future<_Player> _mount(WidgetTester tester, Size size) async {
+Future<_Player> _mount(
+  WidgetTester tester,
+  Size size, {
+  Locale systemLocale = const Locale('en', 'US'),
+}) async {
+  // Cached asset futures belong to this widget test's fake clock.
+  addTearDown(rootBundle.clear);
+  tester.platformDispatcher.localesTestValue = [systemLocale];
+  addTearDown(tester.platformDispatcher.clearLocalesTestValue);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final player = _Player();
-  await tester.pumpWidget(MyApp(player: player));
+  await tester.pumpWidget(
+    MyApp(player: player, initialLanguage: await StudioLanguage.load()),
+  );
   await waitFor(tester, () => !controls(tester).loading);
   expect(controls(tester).error, isNull);
   return player;
@@ -169,8 +182,25 @@ Future<void> pumpStudio(WidgetTester tester) async {
   }
 }
 
+Future<void> changeLanguage(
+  WidgetTester tester,
+  StudioLanguage language,
+) async {
+  await tester.tap(find.byKey(const ValueKey('studio-language')));
+  await pumpStudio(tester);
+  await tester.tap(find.byKey(ValueKey('language-${language.name}')));
+  await pumpStudio(tester);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    final original = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(() => SharedPreferencesAsyncPlatform.instance = original);
+  });
 
   test(
     'bundled songs load word timing, translations and audio assets',
@@ -334,7 +364,7 @@ void main() {
         final draft = state.preset;
         await tester.tap(find.byKey(const ValueKey('timing-mode')));
         await pumpStudio(tester);
-        await tester.tap(find.text('普通 LRC').last);
+        await tester.tap(find.text('Plain LRC').last);
         await pumpStudio(tester);
         controls(tester).onSeek(const Duration(seconds: 40));
         await tester.pump();
@@ -408,6 +438,9 @@ void main() {
     pending.completeError(StateError('Audio load failed'));
     await waitFor(tester, () => !controls(tester).loading);
     expect(controls(tester).error, isNotNull);
+    expect(find.text('Could not load the song.'), findsOneWidget);
+    await changeLanguage(tester, StudioLanguage.chinese);
+    expect(find.text('歌曲加载失败，请重试'), findsOneWidget);
     await tester.tap(find.text('重试'));
     await waitFor(tester, () => !controls(tester).loading);
     expect(controls(tester).error, isNull);
@@ -420,4 +453,101 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'language follows the system unless a saved choice overrides it',
+    (tester) async {
+      const size = Size(320, 568);
+      const chinese = Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hans',
+        countryCode: 'CN',
+      );
+      await _mount(tester, size, systemLocale: chinese);
+      expect(find.byTooltip('界面语言'), findsOneWidget);
+      expect(find.text('调节'), findsOneWidget);
+
+      tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
+      await pumpStudio(tester);
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.byTooltip('Play').hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('playback-slider')).hitTestable(),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Compare with original'));
+      await pumpStudio(tester);
+      expect(find.text('Original'), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await pumpStudio(tester);
+      await changeLanguage(tester, StudioLanguage.chinese);
+      expect(find.text('调节'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _mount(tester, size);
+      expect(find.byTooltip('界面语言'), findsOneWidget);
+      await changeLanguage(tester, StudioLanguage.system);
+      expect(find.byTooltip('Language'), findsOneWidget);
+      expect(await StudioLanguage.load(), StudioLanguage.system);
+      tester.platformDispatcher.localesTestValue = const [chinese];
+      await pumpStudio(tester);
+      expect(find.byTooltip('界面语言'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'switching language keeps the player, LRC preview, draft and inspector tab',
+    (tester) async {
+      final player = await _mount(
+        tester,
+        const Size(1600, 1000),
+        systemLocale: const Locale('zh'),
+      );
+      await select(tester, stay);
+      controls(tester).onSeek(const Duration(seconds: 30));
+      await tester.pump();
+      controls(tester).onPlay();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('preset-moss')));
+      await pumpStudio(tester);
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      state.update(state.preset.copyWith(lineSpacing: 41));
+      final draft = state.preset;
+      await tester.tap(find.text('动效'));
+      await tester.tap(find.byKey(const ValueKey('timing-mode')));
+      await pumpStudio(tester);
+      await tester.tap(find.text('普通 LRC').last);
+      await pumpStudio(tester);
+      final preview = tester
+          .widget<LyricView>(find.byType(LyricView))
+          .controller;
+      expect(preview.document!.lines.first.words, isNull);
+
+      await changeLanguage(tester, StudioLanguage.english);
+      expect(await StudioLanguage.load(), StudioLanguage.english);
+      expect(find.text('Plain LRC'), findsOneWidget);
+      expect(find.text('Line transition'), findsOneWidget);
+      expect(find.text('Moss'), findsWidgets);
+      expect(find.text('Copy config'), findsOneWidget);
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      expect(
+        tester.widget<LyricView>(find.byType(LyricView)).controller,
+        same(preview),
+      );
+      expect(
+        tester.widget<PresetGallery>(find.byType(PresetGallery)).state.preset,
+        same(draft),
+      );
+      expect(player.assets, [beWhatYouWannaBe.audioAsset, stay.audioAsset]);
+      expect(player.position, const Duration(seconds: 30));
+      expect(player.playing, isTrue);
+      await tester.tap(find.byTooltip('Undo'));
+      await pumpStudio(tester);
+      expect(state.preset, state.selected.preset);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

@@ -14,7 +14,7 @@ void main() {
   testWidgets('starting and resuming playback never rewinds lyrics', (
     tester,
   ) async {
-    app.main();
+    await app.main();
     await tester.pump();
     PlaybackControls controls() =>
         tester.widget<PlaybackControls>(find.byType(PlaybackControls));

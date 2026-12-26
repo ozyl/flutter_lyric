@@ -7,6 +7,7 @@ import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/studio_preview.dart';
+import 'package:flutter_lyric_example/studio_localizations.dart';
 import 'package:flutter_lyric_example/studio_state.dart';
 import 'package:flutter_lyric_example/studio_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +103,9 @@ void main() {
       addTearDown(state.dispose);
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          supportedLocales: studioLocales,
+          localizationsDelegates: studioDelegates,
           theme: studioTheme(),
           home: LyricStudio(
             controller: parent,
@@ -171,7 +175,7 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      final clear = find.byKey(const ValueKey('toggle-滑动选择时保持清晰'));
+      final clear = find.byKey(const ValueKey('toggle-clearWhenBrowsing'));
       await tester.scrollUntilVisible(
         clear,
         200,
@@ -189,7 +193,7 @@ void main() {
       await tester.tap(clear);
       await tester.pump();
       expect(state.preset.distanceBlur.whenBrowsing, false);
-      final float = find.byKey(const ValueKey('slider-悬浮周期'));
+      final float = find.byKey(const ValueKey('slider-floatPeriod'));
       await tester.scrollUntilVisible(
         float,
         160,

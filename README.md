@@ -11,7 +11,7 @@ Add synchronized lyrics to your Flutter music player. Highlight words as they’
 
 [![Three views of the same lyrics and translation. Apple Music brings the current line into focus, Aurora centers it with a gradient highlight, and Cinema shows just the current line and its translation.](doc/images/lyric-presets.webp)](https://ozyl.github.io/flutter_lyric/)
 
-In Lyric Studio, switch between the original word timings and plain LRC to compare how the same line lights up. Adjust the style, click **Copy configuration** (复制配置), then paste the generated Dart code into your app.
+Lyric Studio follows your system language. The top-right menu lets you switch between English and Simplified Chinese. Compare **Original word timing** with **Plain LRC**, adjust a preset, then click **Copy config** to paste the Dart code into your app.
 
 ## Quick start
 

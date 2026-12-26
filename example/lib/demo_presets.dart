@@ -2,22 +2,23 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'studio_localizations.dart';
 
 /// Gallery metadata stays separate from the library's reusable configuration.
 class DemoPreset {
   const DemoPreset({
     required this.id,
     required this.name,
-    required this.caption,
-    required this.tag,
+    this.libraryName,
     required this.accent,
     required this.background,
     required this.preset,
   });
   final String id;
-  final String name;
-  final String caption;
-  final String tag;
+  final StudioText name;
+
+  /// Field on [LyricPresets], or null for Studio-only configurations.
+  final String? libraryName;
   final Color accent;
   final List<Color> background;
   final LyricPreset preset;
@@ -84,54 +85,47 @@ LyricPreset _style({
 final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'apple-music',
-    name: 'Apple Music',
-    caption: '换行位置稳定，歌词依次跟进，字词轻盈悬浮。',
-    tag: 'FLOAT',
+    name: const StudioText('Apple Music', 'Apple Music'),
+    libraryName: 'appleMusic',
     accent: const Color(0xFFFFCCD5),
     background: const [Color(0xFF603B46), Color(0xFF251E29)],
     preset: LyricPresets.appleMusic,
   ),
   DemoPreset(
     id: 'moss',
-    name: '苔原',
-    caption: '轻盈浮升，像呼吸一样展开。',
-    tag: 'ORGANIC',
+    name: const StudioText('Moss', '苔原'),
+    libraryName: 'moss',
     accent: const Color(0xFFD5EDAD),
     background: const [Color(0xFF273E36), Color(0xFF101F1C)],
     preset: LyricPresets.moss,
   ),
   DemoPreset(
     id: 'aurora',
-    name: '极光',
-    caption: '新旧句沿弧线交接，光色流动。',
-    tag: 'GRADIENT',
+    name: const StudioText('Aurora', '极光'),
+    libraryName: 'aurora',
     accent: const Color(0xFF90E9EE),
     background: const [Color(0xFF283957), Color(0xFF17172E)],
     preset: LyricPresets.aurora,
   ),
   DemoPreset(
     id: 'cascade',
-    name: '瀑布',
-    caption: '三段落位，行间层层跟进。',
-    tag: 'CASCADE',
+    name: const StudioText('Cascade', '瀑布'),
+    libraryName: 'cascade',
     accent: const Color(0xFF9BDCEB),
     background: const [Color(0xFF294752), Color(0xFF17272F)],
     preset: LyricPresets.cascade,
   ),
   DemoPreset(
     id: 'pulse',
-    name: '跃动',
-    caption: '弹簧回落与逐字上弹，跳出重音。',
-    tag: 'PULSE',
+    name: const StudioText('Pulse', '跃动'),
+    libraryName: 'pulse',
     accent: const Color(0xFFFFBE98),
     background: const [Color(0xFF633E3D), Color(0xFF2C2029)],
     preset: LyricPresets.pulse,
   ),
   DemoPreset(
     id: 'editorial',
-    name: '字刊',
-    caption: '纸页先滑入，大字随后显现。',
-    tag: 'EDITORIAL',
+    name: const StudioText('Editorial', '字刊'),
     accent: const Color(0xFFFFD2AD),
     background: const [Color(0xFF583F36), Color(0xFF291F20)],
     preset:
@@ -149,18 +143,15 @@ final demoPresets = <DemoPreset>[
   ),
   DemoPreset(
     id: 'cinema',
-    name: '银幕',
-    caption: '雾化交叠，先对焦再进入下一幕。',
-    tag: 'SINGLE LINE',
+    name: const StudioText('Cinema', '银幕'),
+    libraryName: 'cinema',
     accent: const Color(0xFFE9D9B4),
     background: const [Color(0xFF393A38), Color(0xFF171B1C)],
     preset: LyricPresets.cinema,
   ),
   DemoPreset(
     id: 'neon',
-    name: '霓虹',
-    caption: '镜头推进，让副歌从虚焦中点亮。',
-    tag: 'KARAOKE',
+    name: const StudioText('Neon', '霓虹'),
     accent: const Color(0xFFF4A3EB),
     background: const [Color(0xFF432346), Color(0xFF211B32)],
     preset:
@@ -184,9 +175,7 @@ final demoPresets = <DemoPreset>[
   ),
   DemoPreset(
     id: 'letter',
-    name: '来信',
-    caption: '钟摆轻摇，温柔落在句尾。',
-    tag: 'TRAILING',
+    name: const StudioText('Letter', '来信'),
     accent: const Color(0xFFF2C2B2),
     background: const [Color(0xFF54414A), Color(0xFF29232F)],
     preset: _style(
@@ -200,9 +189,7 @@ final demoPresets = <DemoPreset>[
   ),
   DemoPreset(
     id: 'terminal',
-    name: '频率',
-    caption: '三段跃迁，把切句变成节奏信号。',
-    tag: 'MONO',
+    name: const StudioText('Terminal', '频率'),
     accent: const Color(0xFFB5F58A),
     background: const [Color(0xFF263C32), Color(0xFF121F1C)],
     preset:
@@ -236,9 +223,8 @@ final demoPresets = <DemoPreset>[
   ),
   DemoPreset(
     id: 'float',
-    name: '浮游',
-    caption: '余韵斜向漂移，字词缓慢悬浮。',
-    tag: 'AMBIENT',
+    name: const StudioText('Drift', '浮游'),
+    libraryName: 'drift',
     accent: const Color(0xFFD6D3FC),
     background: const [Color(0xFF3B405E), Color(0xFF222738)],
     preset: LyricPresets.drift,

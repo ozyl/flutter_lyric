@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
+import 'studio_localizations.dart';
 import 'studio_theme.dart';
 
 /// The stage only presents a preset. Drafts and playback live outside the view.
@@ -13,15 +14,28 @@ class ShowLyric extends StatelessWidget {
     required this.demo,
     required this.preset,
     this.onLineTap,
+    this.onExitComparison,
     this.original = false,
+    this.showHeader = true,
     this.showGuide = false,
   });
   final LyricController controller;
   final DemoPreset demo;
   final LyricPreset preset;
   final ValueChanged<LyricLineDetails>? onLineTap;
+  final VoidCallback? onExitComparison;
   final bool original;
+  final bool showHeader;
   final bool showGuide;
+
+  String _interactionHint(BuildContext context) {
+    if (!preset.interactive) return context.tr('Gestures off', '已禁用手势');
+    return [
+      if (preset.displayMode == LyricDisplayMode.scrollable)
+        context.tr('Scroll to browse', '滑动浏览'),
+      if (onLineTap != null) context.tr('Tap to seek', '点按歌词跳转'),
+    ].join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -76,45 +90,71 @@ class ShowLyric extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 22, 18, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          StudioLabel(
-                            original ? 'ORIGINAL / 原始配置' : 'LIVE STAGE / 实时舞台',
-                            color: Colors.white54,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            demo.name,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
+              if (showHeader)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 18, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            StudioLabel(
+                              original
+                                  ? context.tr('Original', '原始配置')
+                                  : context.tr('Preview', '实时预览'),
+                              color: Colors.white54,
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              demo.name.of(context),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (onExitComparison != null)
+                        Tooltip(
+                          message: context.tr('Back to preview', '返回预览'),
+                          child: TextButton.icon(
+                            onPressed: onExitComparison,
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              backgroundColor: Colors.black26,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 16,
+                            ),
+                            label: Text(context.tr('Back', '返回')),
                           ),
-                        ],
-                      ),
-                    ),
-                    Tooltip(
-                      message: preset.displayMode == LyricDisplayMode.activeLine
-                          ? '单行模式'
-                          : '多行模式',
-                      child: Icon(
-                        preset.displayMode == LyricDisplayMode.activeLine
-                            ? Icons.short_text_rounded
-                            : Icons.notes_rounded,
-                        color: demo.accent,
-                        size: 24,
-                      ),
-                    ),
-                  ],
+                        )
+                      else
+                        Tooltip(
+                          message:
+                              preset.displayMode == LyricDisplayMode.activeLine
+                              ? context.tr('Single line', '单行模式')
+                              : context.tr('Multiple lines', '多行模式'),
+                          child: Icon(
+                            preset.displayMode == LyricDisplayMode.activeLine
+                                ? Icons.short_text_rounded
+                                : Icons.notes_rounded,
+                            color: demo.accent,
+                            size: 24,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 12),
               Expanded(
                 child: LayoutBuilder(
@@ -154,7 +194,7 @@ class ShowLyric extends StatelessWidget {
                                   .clamp(0, constraints.maxHeight - 20),
                           child: IgnorePointer(
                             child: Text(
-                              'ANCHOR',
+                              context.tr('Anchor', '锚点'),
                               style: TextStyle(
                                 fontSize: 8,
                                 letterSpacing: 1.5,
@@ -168,27 +208,19 @@ class ShowLyric extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 child: Row(
                   children: [
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: demo.accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        preset.interactive ? '滑动探索 · 轻点歌词跳转' : '跟随播放 · 沉浸聆听',
+                        _interactionHint(context),
                         style: const TextStyle(
                           color: Colors.white54,
                           fontSize: 10,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     ValueListenableBuilder<int?>(
                       valueListenable: controller.activeLineIndexListenable,
                       builder: (_, index, _) => Text(
@@ -249,7 +281,7 @@ Widget selectionForeground(
               style: const TextStyle(color: Colors.white70, fontSize: 10),
             ),
             IconButton(
-              tooltip: '播放这一句',
+              tooltip: context.tr('Play this line', '播放这一句'),
               onPressed: details.onTap,
               icon: const Icon(
                 Icons.play_arrow_rounded,
@@ -258,7 +290,7 @@ Widget selectionForeground(
               ),
             ),
             IconButton(
-              tooltip: '跟随播放',
+              tooltip: context.tr('Follow playback', '跟随播放'),
               onPressed: details.resumeFollow,
               icon: const Icon(
                 Icons.my_location_rounded,

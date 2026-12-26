@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'demo_presets.dart';
+import 'studio_localizations.dart';
 import 'studio_state.dart';
 import 'studio_theme.dart';
 
@@ -19,38 +20,29 @@ class PresetGallery extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(horizontal ? 20 : 8, 0, 8, 12),
-          child: Row(
-            children: [
-              if (!horizontal) ...[
+        if (!horizontal)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+            child: Row(
+              children: [
                 const Icon(
                   Icons.grid_view_rounded,
                   size: 16,
                   color: studioMuted,
                 ),
-                const Spacer(),
-              ],
-              StudioLabel('预设 · ${entries.length}'),
-              if (horizontal) const Spacer(),
-              if (horizontal)
-                const Padding(
-                  padding: EdgeInsets.only(right: 12),
-                  child: Icon(
-                    Icons.swipe_rounded,
-                    size: 16,
-                    color: studioMuted,
-                  ),
+                const SizedBox(width: 8),
+                StudioLabel(
+                  '${context.tr('Presets', '预设')} · ${entries.length}',
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
         Expanded(
           child: ListView.separated(
             key: PageStorageKey('gallery-$horizontal'),
             scrollDirection: horizontal ? Axis.horizontal : Axis.vertical,
             padding: EdgeInsets.symmetric(
-              horizontal: horizontal ? 20 : 4,
+              horizontal: horizontal ? 16 : 4,
               vertical: 2,
             ),
             itemCount: entries.length,
@@ -60,7 +52,6 @@ class PresetGallery extends StatelessWidget {
             ),
             itemBuilder: (context, index) => _PresetCard(
               item: entries[index],
-              index: index,
               compact: horizontal,
               selected: state.selected.id == entries[index].id,
               modified: state.isModified(entries[index]),
@@ -68,14 +59,6 @@ class PresetGallery extends StatelessWidget {
             ),
           ),
         ),
-        if (!horizontal)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(8, 16, 8, 0),
-            child: Text(
-              '每一种风格，都可以成为你的版本。\n修改在本次会话中独立保留。',
-              style: TextStyle(fontSize: 11, height: 1.7, color: studioMuted),
-            ),
-          ),
       ],
     );
   }
@@ -84,23 +67,31 @@ class PresetGallery extends StatelessWidget {
 class _PresetCard extends StatelessWidget {
   const _PresetCard({
     required this.item,
-    required this.index,
     required this.compact,
     required this.selected,
     required this.modified,
     required this.onTap,
   });
   final DemoPreset item;
-  final int index;
   final bool compact;
   final bool selected;
   final bool modified;
   final VoidCallback onTap;
+
+  String _label(BuildContext context) {
+    final name = item.name.of(context);
+    return modified
+        ? context.tr('$name preset, modified', '$name预设，已修改')
+        : context.tr('$name preset', '$name预设');
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: '${item.name}预设${modified ? '，已修改' : ''}',
+    excludeSemantics: true,
+    onTap: onTap,
+    label: _label(context),
     child: SizedBox(
       width: compact ? 158 : null,
       child: Material(
@@ -201,7 +192,7 @@ class _PresetCard extends StatelessWidget {
                     ],
                     Expanded(
                       child: Text(
-                        item.name,
+                        item.name.of(context),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -225,14 +216,17 @@ class _PresetCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 5),
-                Text(
-                  '${(index + 1).toString().padLeft(2, '0')} / ${item.tag}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 9,
-                    letterSpacing: 1,
-                    color: studioMuted,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    item.libraryName == null
+                        ? context.tr('Custom preset', '自定义预设')
+                        : 'LyricPresets.${item.libraryName}',
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      color: studioMuted,
+                    ),
                   ),
                 ),
               ],

@@ -10,9 +10,10 @@ import 'demo_songs.dart';
 import 'just_audio_progress_source.dart';
 import 'playback_controls.dart';
 import 'studio.dart';
+import 'studio_localizations.dart';
 import 'studio_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // AVPlayer can block the macOS main thread while querying time after an
   // output device disconnects. Use libmpv for this desktop demo's audio.
@@ -22,11 +23,16 @@ void main() {
     windows: false,
   );
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(const MyApp());
+  runApp(MyApp(initialLanguage: await StudioLanguage.load()));
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.player});
+  const MyApp({
+    super.key,
+    this.player,
+    this.initialLanguage = StudioLanguage.system,
+  });
+  final StudioLanguage initialLanguage;
   final AudioPlayer? player;
   @override
   State<MyApp> createState() => _MyAppState();
@@ -39,7 +45,8 @@ class _MyAppState extends State<MyApp> {
   );
   DemoSong _song = beWhatYouWannaBe;
   bool _loading = true;
-  String? _error;
+  StudioText? _error;
+  late StudioLanguage _language = widget.initialLanguage;
   Duration _duration = Duration.zero;
   StreamSubscription<PlayerException>? _audioErrors;
 
@@ -48,7 +55,12 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _audioErrors = _player.errorStream.listen((_) {
       if (mounted && !_loading) {
-        setState(() => _error = '音频播放出错，请检查声音输出后重试');
+        setState(
+          () => _error = const StudioText(
+            'Playback failed. Check your audio output.',
+            '音频播放出错，请检查声音输出后重试',
+          ),
+        );
       }
     });
     unawaited(_load(_song));
@@ -85,7 +97,7 @@ class _MyAppState extends State<MyApp> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = '歌曲加载失败，请重试';
+          _error = const StudioText('Could not load the song.', '歌曲加载失败，请重试');
         });
       }
     }
@@ -100,7 +112,14 @@ class _MyAppState extends State<MyApp> {
     try {
       await _player.play();
     } catch (_) {
-      if (mounted) setState(() => _error = '播放未能开始，请重试');
+      if (mounted) {
+        setState(
+          () => _error = const StudioText(
+            'Could not start playback.',
+            '播放未能开始，请重试',
+          ),
+        );
+      }
     }
   }
 
@@ -110,7 +129,11 @@ class _MyAppState extends State<MyApp> {
       await _player.seek(position);
       if (play && mounted) unawaited(_play());
     } catch (_) {
-      if (mounted) setState(() => _error = '跳转失败，请重试');
+      if (mounted) {
+        setState(
+          () => _error = const StudioText('Could not seek.', '跳转失败，请重试'),
+        );
+      }
     }
   }
 
@@ -127,14 +150,24 @@ class _MyAppState extends State<MyApp> {
         unawaited(_play());
       }
     } catch (_) {
-      if (mounted) setState(() => _error = '播放控制失败，请重试');
+      if (mounted) {
+        setState(
+          () => _error = const StudioText(
+            'Playback control failed.',
+            '播放控制失败，请重试',
+          ),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Lyric Studio · 歌词工作室',
+    title: 'Lyric Studio',
+    locale: _language.locale,
+    supportedLocales: studioLocales,
+    localizationsDelegates: studioDelegates,
     theme: studioTheme(),
     home: AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -145,6 +178,11 @@ class _MyAppState extends State<MyApp> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: LyricStudio(
+        language: _language,
+        onLanguageChanged: (language) {
+          setState(() => _language = language);
+          unawaited(language.save());
+        },
         controller: _controller,
         onLineTap: (details) =>
             unawaited(_seek(details.seekPosition, play: true)),
@@ -163,7 +201,7 @@ class _MyAppState extends State<MyApp> {
                   (state.data?.playing ?? false) &&
                   state.data?.processingState != ProcessingState.completed,
               loading: _loading,
-              error: _error,
+              error: _error?.of(context),
               onRetry: () => unawaited(_load(_song)),
               onPlay: () => unawaited(_toggle()),
               onSeek: (value) => unawaited(_seek(value)),

@@ -1,164 +1,495 @@
 // @dart=3.8
 
-/// Outcome first; the code icon in the inspector exposes the matching API.
-const presetHelp = <String, ({String api, String description})>{
-  '显示圆点倒计时': (
-    api: 'countdown.enabled',
-    description: '在开唱前或间奏期间显示；暂停时保持，下一句开始时消失。',
-  ),
-  '小圆点数量': (
-    api: 'countdown.dotCount',
-    description: '整组圆点依次消退，各点均分小圆点时长；改变数量不会改变总时长。',
-  ),
-  '小圆点时长': (
-    api: 'countdown.dotDuration',
-    description:
-        '整组圆点消退的总时长，最后一个点在下一句开始时完成。空白不足时不显示；已知 startTs 时可借用 0 到开唱点的署名时间。',
-  ),
-  '小圆点呼吸时长': (
-    api: 'countdown.breathDuration',
-    description: '消退前最多呼吸等待多久，仅使用空白段多余的时间。设为 0 关闭呼吸，不压缩消退时长。',
-  ),
-  '正文大小': (
-    api: 'textStyle.fontSize',
-    description: '正文的基础字号；当前句未单独设置字号时也会沿用。单位为 Flutter 逻辑像素。',
-  ),
-  '当前句大小': (
-    api: 'activeTextStyle.fontSize',
-    description: '正在播放的歌词字号；未设置时沿用正文大小。',
-  ),
-  '当前句字重': (api: 'activeTextStyle.fontWeight', description: '数值越大，当前句的笔画越粗。'),
-  '正文透明度': (api: 'textStyle.color', description: '非当前句的可见程度；0% 透明，100% 不透明。'),
-  '当前句文字透明度': (api: 'activeTextStyle.color', description: '当前句尚未被高亮覆盖的文字透明度。'),
-  '当前句文字颜色': (
-    api: 'activeTextStyle.color',
-    description: '当前句的基础文字颜色；逐字高亮会覆盖已唱部分。',
-  ),
-  '译文大小': (
-    api: 'translationTextStyle.fontSize',
-    description: '每句歌词下方译文的字号；歌词没有译文时不显示。',
-  ),
-  '当前译文大小': (
-    api: 'activeTranslationTextStyle.fontSize',
-    description: '正在播放句的译文字号；未设置时沿用普通译文。',
-  ),
-  '译文间距': (api: 'translationSpacing', description: '正文与它下方译文之间的垂直距离。'),
-  '显示方式': (api: 'displayMode', description: '多行展示可浏览的歌词列表；仅当前句也支持长句换行和译文。'),
-  '长句换行方式': (api: 'layoutMode', description: '决定歌词切换为当前句时，长句的换行位置是否随字号变化。'),
-  '文字对齐': (api: 'textAlign', description: '控制同一句长歌词换行后，每行文字靠左、居中或靠右。'),
-  '内容对齐': (api: 'contentAlignment', description: '控制整块歌词在可用宽度内的位置；短句更容易看出区别。'),
-  '行间留白': (api: 'lineSpacing', description: '两句完整歌词之间的距离，不是同一句换行后的行高。'),
-  '水平边距': (api: 'padding', description: '歌词区域左右两侧的留白；会影响长句能放下多少字。'),
-  '切句动画': (api: 'lineTransition', description: '播放进入下一句时，新旧当前句的缩放、位移、明暗等变化。'),
-  '行间运动': (api: 'lineMotion', description: '同步：整列一起移动；错位：相邻句延迟跟进；波浪：再叠加上下起伏。'),
-  '行间延迟': (api: 'lineMotion.delay', description: '相邻歌词开始跟随滚动的时间差；越大越有层层跟进的感觉。'),
-  '最大延迟': (api: 'lineMotion.maxDelay', description: '距离当前句较远的歌词最多延后多久开始移动。'),
-  '行间错位': (api: 'lineMotion.maxLag', description: '歌词相对整体滚动轨迹的最大偏移距离。'),
-  '波浪幅度': (
-    api: 'lineMotion.waveAmplitude',
-    description: '滚动时额外上下起伏的距离；0 表示关闭。',
-  ),
-  '波浪时长': (api: 'lineMotion.waveDuration', description: '一次波浪起伏收稳所需的时间。'),
-  '超过一屏直接定位': (
-    api: 'jumpScrollThreshold',
-    description: '目标距离超过一个歌词区域高度时跳转，避免长距离滚动。',
-  ),
-  '远处模糊': (
-    api: 'distanceBlur.maxSigma',
-    description: '离当前句越远越模糊；此值是模糊上限，0 表示关闭。',
-  ),
-  '滑动选择时保持清晰': (
-    api: 'distanceBlur.whenBrowsing',
-    description: '开启后，手动浏览歌词时暂时取消距离模糊，方便选句。',
-  ),
-  '逐字上弹': (api: 'wordEffects.lift', description: '唱到一个字时向上抬起的距离；0 表示关闭。'),
-  '上弹时长': (api: 'wordEffects.liftDuration', description: '一个字从抬起到回落的动画时长。'),
-  '逐字悬浮': (
-    api: 'wordEffects.floatAmplitude',
-    description: '文字持续轻轻上下漂浮的距离；0 表示关闭。',
-  ),
-  '悬浮模式': (
-    api: 'wordEffects.floatMode',
-    description: '默认仅高亮文字悬浮，尚未点亮的字符保持原位；也可让当前句全部文字悬浮。关闭高亮时，仅全部文字模式保留悬浮。',
-  ),
-  '悬浮周期': (api: 'wordEffects.floatPeriod', description: '完成一次上下漂浮所需的时间；越大越缓慢。'),
-  '相邻字符延迟': (
-    api: 'wordEffects.floatStagger',
-    description: '相邻字符悬浮的时间差，避免所有字同时起伏。',
-  ),
-  'LRC 模拟逐字时间': (
-    api: 'wordEffects.simulateTiming',
-    description: '普通 LRC 没有逐字时间时，在句子时长内估算；不是真实逐字时间。末句无结束时间时整句点亮。',
-  ),
-  '高亮方式': (api: 'highlight', description: '给已唱过的文字叠加纯色或渐变；关闭后保留基础文字颜色。'),
-  '高亮颜色': (api: 'highlight.color', description: '已唱部分的文字颜色，独立于当前句文字透明度。'),
-  '渐变起点': (
-    api: 'highlight.gradient.colors',
-    description: '已唱文字渐变的起始颜色，默认从左向右过渡。',
-  ),
-  '渐变终点': (api: 'highlight.gradient.colors', description: '已唱文字渐变的结束颜色。'),
-  '高亮尾部柔化': (
-    api: 'highlight.tailFadeWidth',
-    description: '已唱与未唱文字交界处的渐隐宽度；0 为清晰分界。',
-  ),
-  '滚动时长 · 100px': (
-    api: 'scrollAnimation',
-    description: '滚动 100 逻辑像素的参考时长；按距离计时的配置会同比缩放。0 为立即定位。',
-  ),
-  '滚动曲线': (
-    api: 'scrollAnimation.curve',
-    description: '控制滚动的速度变化，如匀速、逐渐减速或末尾回弹。',
-  ),
-  '进入时长': (
-    api: 'lineTransition.enterDuration',
-    description: '一句歌词变为当前播放句的动画时长，与列表滚动时长独立。',
-  ),
-  '退出时长': (api: 'lineTransition.exitDuration', description: '上一句变回普通歌词的动画时长。'),
-  '边缘淡出': (api: 'edgeFade', description: '靠近歌词区域顶部、底部时逐渐透明，减少裁切感。'),
-  '淡出单位': (api: 'edgeFade', description: '比例随歌词区域高度变化；像素使用固定的逻辑像素距离。'),
-  '顶部淡出': (api: 'edgeFade.top', description: '从歌词区域顶部向内的渐隐范围；越大，透明过渡越长。'),
-  '底部淡出': (api: 'edgeFade.bottom', description: '从歌词区域底部向内的渐隐范围。'),
-  '允许手势交互': (api: 'interactive', description: '允许拖动浏览和点按歌词；关闭后只展示播放效果。'),
-  '选句吸附': (
-    api: 'selectionSnapMode',
-    description: '浏览后将选中句移到选句停留位置；吸附不会跳转播放进度。',
-  ),
-  '吸附等待': (api: 'selectionSnapDelay', description: '停止滚动或拖动停顿后，等待多久再将选中句对齐。'),
-  '自动恢复跟随': (api: 'resumeDelay', description: '手动浏览一段时间后，自动回到当前播放句；关闭需手动返回。'),
-  '恢复等待': (api: 'resumeDelay', description: '停止浏览后等待多久，再让歌词自动跟随播放。'),
-  '点按后恢复跟随': (
-    api: 'resumeOnTap',
-    description: '点按歌词后恢复跟随。播放跳转需接入者在 onLineTap 中实现。',
-  ),
-};
+import 'studio_localizations.dart';
 
-({String api, String description})? helpForPresetControl(String label) {
-  final known = presetHelp[label];
-  if (known != null) return known;
-  for (final (prefix, field) in [
-    ('当前句', 'activeAnchor'),
-    ('选择句', 'selectionAnchor'),
-  ]) {
-    if (label == '$prefix定位方式') {
-      return (
-        api: field,
-        description: '从歌词区域顶部计算：比例 50% 在正中，像素 160 在距顶部 160 逻辑像素处。切换单位会重设位置。',
-      );
-    }
-    if (label == '$prefix位置') {
-      return (
-        api: '$field.position',
-        description: prefix == '当前句'
-            ? '自动跟随播放时，当前句停留的垂直位置。'
-            : '手动浏览时用于选句和吸附的垂直位置。',
-      );
-    }
-    if (label == '$prefix对齐基准') {
-      return (
-        api: '$field.target',
-        description: '将正文中心、译文中心或正文加译文的整体中心，对齐到上面的停留位置。',
-      );
-    }
-  }
-  return null;
+const _anchorUnitHelp = StudioText(
+  'Switching units resets the anchor to 50% of the view height or 160 logical pixels from the top.',
+  '切换单位会将位置重设为歌词区域高度的 50% 或距顶部 160 逻辑像素。',
+);
+const _anchorTargetHelp = StudioText(
+  'Align the center of the lyrics, the translation or both to the anchor.',
+  '将正文、译文或两者整体的中心对齐到锚点。',
+);
+
+/// Each control keeps the same identity and LyricPreset field in both locales.
+enum PresetControl {
+  fontSize(
+    'textStyle.fontSize',
+    StudioText('Font size', '正文大小'),
+    StudioText(
+      'Base font size in Flutter logical pixels. The active line inherits it unless overridden.',
+      '正文的基础字号，单位为 Flutter 逻辑像素。当前句未单独设置字号时也沿用此值。',
+    ),
+  ),
+  activeFontSize(
+    'activeTextStyle.fontSize',
+    StudioText('Active font size', '当前句大小'),
+    StudioText(
+      'Font size of the line currently playing. Defaults to the base size.',
+      '正在播放的歌词字号，未设置时沿用正文大小。',
+    ),
+  ),
+  activeFontWeight(
+    'activeTextStyle.fontWeight',
+    StudioText('Active font weight', '当前句字重'),
+    StudioText('Higher weights make the active line bolder.', '数值越大，当前句的笔画越粗。'),
+  ),
+  opacity(
+    'textStyle.color',
+    StudioText('Text opacity', '正文透明度'),
+    StudioText(
+      'Inactive lines range from transparent at 0% to opaque at 100%.',
+      '非当前句的可见程度，0% 透明，100% 不透明。',
+    ),
+  ),
+  activeOpacity(
+    'activeTextStyle.color',
+    StudioText('Active text opacity', '当前句文字透明度'),
+    StudioText(
+      'Applies to the part of the active line the highlight has yet to reach.',
+      '控制当前句尚未高亮部分的文字透明度。',
+    ),
+  ),
+  activeColor(
+    'activeTextStyle.color',
+    StudioText('Active text color', '当前句文字颜色'),
+    StudioText(
+      'The highlight covers this base color as each word plays.',
+      '逐字高亮会覆盖已唱部分的基础颜色。',
+    ),
+  ),
+  translationFontSize(
+    'translationTextStyle.fontSize',
+    StudioText('Translation size', '译文大小'),
+    StudioText(
+      'Font size of the translation below each line, when available.',
+      '每句歌词下方的译文字号，无译文时不显示。',
+    ),
+  ),
+  activeTranslationFontSize(
+    'activeTranslationTextStyle.fontSize',
+    StudioText('Active translation size', '当前译文大小'),
+    StudioText(
+      'Defaults to the regular translation size.',
+      '正在播放句的译文字号，未设置时沿用普通译文大小。',
+    ),
+  ),
+  translationSpacing(
+    'translationSpacing',
+    StudioText('Translation spacing', '译文间距'),
+    StudioText(
+      'Vertical gap between each line and its translation.',
+      '正文与下方译文之间的垂直距离。',
+    ),
+  ),
+
+  displayMode(
+    'displayMode',
+    StudioText('Display mode', '显示方式'),
+    StudioText(
+      'Show a scrollable list or just the active line. Both support wrapping and translations.',
+      '可浏览多行歌词或仅显示当前句。两种模式都支持换行和译文。',
+    ),
+  ),
+  layoutMode(
+    'layoutMode',
+    StudioText('Line wrapping', '长句换行方式'),
+    StudioText(
+      'Choose whether line breaks change when the active font size takes effect.',
+      '决定切换到当前句时，换行位置是否随字号变化。',
+    ),
+  ),
+  textAlign(
+    'textAlign',
+    StudioText('Text alignment', '文字对齐'),
+    StudioText(
+      'Align each row of wrapped text within the lyric block.',
+      '控制同一句歌词换行后每行文字的对齐方式。',
+    ),
+  ),
+  contentAlignment(
+    'contentAlignment',
+    StudioText('Content alignment', '内容对齐'),
+    StudioText(
+      'Position the entire lyric block within the available width.',
+      '控制整块歌词在可用宽度内的位置，短句更容易看出区别。',
+    ),
+  ),
+  lineSpacing(
+    'lineSpacing',
+    StudioText('Line spacing', '行间留白'),
+    StudioText(
+      'Space between lyric entries. Wrapped rows keep their line height.',
+      '调整两句歌词之间的距离，同一句换行后的行高保持不变。',
+    ),
+  ),
+  horizontalPadding(
+    'padding',
+    StudioText('Horizontal padding', '水平边距'),
+    StudioText(
+      'Padding on both sides reduces the width available for text.',
+      '左右两侧的留白越大，每行能容纳的文字越少。',
+    ),
+  ),
+  activeAnchorUnit(
+    'activeAnchor',
+    StudioText('Active anchor units', '当前句定位方式'),
+    _anchorUnitHelp,
+  ),
+  activeAnchorPosition(
+    'activeAnchor.position',
+    StudioText('Active line position', '当前句位置'),
+    StudioText(
+      'Vertical position of the active line while following playback.',
+      '自动跟随播放时，当前句停留的垂直位置。',
+    ),
+  ),
+  activeAnchorTarget(
+    'activeAnchor.target',
+    StudioText('Active anchor target', '当前句对齐基准'),
+    _anchorTargetHelp,
+  ),
+  selectionAnchorUnit(
+    'selectionAnchor',
+    StudioText('Selection anchor units', '选择句定位方式'),
+    _anchorUnitHelp,
+  ),
+  selectionAnchorPosition(
+    'selectionAnchor.position',
+    StudioText('Selection position', '选择句位置'),
+    StudioText(
+      'Vertical position for selecting and snapping lines while browsing.',
+      '手动浏览时用于选句和吸附的垂直位置。',
+    ),
+  ),
+  selectionAnchorTarget(
+    'selectionAnchor.target',
+    StudioText('Selection anchor target', '选择句对齐基准'),
+    _anchorTargetHelp,
+  ),
+
+  lineTransition(
+    'lineTransition',
+    StudioText('Line transition', '切句动画'),
+    StudioText(
+      'Animate the incoming and outgoing lines as playback advances.',
+      '控制切换当前句时，新旧两句的缩放、位移和明暗变化。',
+    ),
+  ),
+  lineMotion(
+    'lineMotion',
+    StudioText('Row motion', '行间运动'),
+    StudioText(
+      'Move rows together, stagger their starts or add a vertical wave.',
+      '同步移动整列歌词，或让相邻句延迟跟进。波浪模式会叠加上下起伏。',
+    ),
+  ),
+  lineDelay(
+    'lineMotion.delay',
+    StudioText('Row delay', '行间延迟'),
+    StudioText(
+      'Delay between adjacent rows starting to scroll.',
+      '相邻两句开始跟随滚动的时间差。',
+    ),
+  ),
+  maxDelay(
+    'lineMotion.maxDelay',
+    StudioText('Maximum delay', '最大延迟'),
+    StudioText(
+      'Caps the delay for rows far from the active line.',
+      '限制远离当前句的歌词最多延迟多久开始移动。',
+    ),
+  ),
+  maxLag(
+    'lineMotion.maxLag',
+    StudioText('Maximum lag', '行间错位'),
+    StudioText(
+      'Maximum distance a row can lag behind the scrolling list.',
+      '单句歌词相对整体滚动轨迹的最大偏移距离。',
+    ),
+  ),
+  waveAmplitude(
+    'lineMotion.waveAmplitude',
+    StudioText('Wave amplitude', '波浪幅度'),
+    StudioText(
+      'Extra vertical movement during scrolling. Set to 0 to disable.',
+      '滚动时额外上下起伏的距离，设为 0 关闭。',
+    ),
+  ),
+  waveDuration(
+    'lineMotion.waveDuration',
+    StudioText('Wave duration', '波浪时长'),
+    StudioText(
+      'Time for each row to settle after a wave.',
+      '每句歌词的波浪起伏恢复平稳所需的时间。',
+    ),
+  ),
+  jumpScrollThreshold(
+    'jumpScrollThreshold',
+    StudioText('Jump over long gaps', '超过一屏直接定位'),
+    StudioText(
+      'Skip the scroll animation when the target is more than one view height away.',
+      '目标距离超过一个歌词区域高度时直接跳转，跳过滚动动画。',
+    ),
+  ),
+  distanceBlur(
+    'distanceBlur.maxSigma',
+    StudioText('Distance blur', '远处模糊'),
+    StudioText(
+      'Blur increases with distance from the active line up to this limit. Set to 0 to disable.',
+      '离当前句越远越模糊。此值为模糊上限，设为 0 关闭。',
+    ),
+  ),
+  clearWhenBrowsing(
+    'distanceBlur.whenBrowsing',
+    StudioText('Keep text sharp while browsing', '滑动选择时保持清晰'),
+    StudioText(
+      'Temporarily disable distance blur while browsing by setting whenBrowsing to false.',
+      '开启后将 whenBrowsing 设为 false，手动浏览时暂时取消距离模糊。',
+    ),
+  ),
+  lift(
+    'wordEffects.lift',
+    StudioText('Word lift', '逐字上弹'),
+    StudioText(
+      'How far each word rises as it plays. Set to 0 to disable.',
+      '唱到一个字时向上抬起的距离，设为 0 关闭。',
+    ),
+  ),
+  liftDuration(
+    'wordEffects.liftDuration',
+    StudioText('Lift duration', '上弹时长'),
+    StudioText(
+      'Time for a word to rise and return to its baseline.',
+      '一个字从抬起到回落的动画时长。',
+    ),
+  ),
+  floatAmplitude(
+    'wordEffects.floatAmplitude',
+    StudioText('Float amplitude', '逐字悬浮'),
+    StudioText(
+      'How far characters float up and down. Set to 0 to disable.',
+      '文字持续上下浮动的距离，设为 0 关闭。',
+    ),
+  ),
+  floatMode(
+    'wordEffects.floatMode',
+    StudioText('Float mode', '悬浮模式'),
+    StudioText(
+      'By default only highlighted characters float. Select the entire active line to keep floating with highlights off.',
+      '默认仅高亮文字悬浮。关闭高亮后，只有选择当前句全部文字才会继续悬浮。',
+    ),
+  ),
+  floatPeriod(
+    'wordEffects.floatPeriod',
+    StudioText('Float period', '悬浮周期'),
+    StudioText(
+      'Time for one full cycle. Longer periods slow the motion.',
+      '完成一次上下浮动所需的时间，周期越长浮动越慢。',
+    ),
+  ),
+  floatStagger(
+    'wordEffects.floatStagger',
+    StudioText('Character delay', '相邻字符延迟'),
+    StudioText(
+      'Offset the float cycle of each character relative to its neighbor.',
+      '错开相邻字符的悬浮时间，避免同时起伏。',
+    ),
+  ),
+  simulateTiming(
+    'wordEffects.simulateTiming',
+    StudioText('Estimate word timing for LRC', 'LRC 模拟逐字时间'),
+    StudioText(
+      'Estimate word timing from the line duration. A final line with no end time highlights all at once.',
+      '普通 LRC 按句子时长估算逐字时间。末句无结束时间时整句点亮。',
+    ),
+  ),
+  highlight(
+    'highlight',
+    StudioText('Highlight style', '高亮方式'),
+    StudioText(
+      'Overlay the played text with a color or gradient. Turn off to keep the base color.',
+      '给已唱文字叠加纯色或渐变，关闭后保留基础文字颜色。',
+    ),
+  ),
+  highlightColor(
+    'highlight.color',
+    StudioText('Highlight color', '高亮颜色'),
+    StudioText(
+      'Color of the played text, independent of the active text opacity.',
+      '已唱部分的文字颜色，独立于当前句文字透明度。',
+    ),
+  ),
+  gradientStart(
+    'highlight.gradient.colors',
+    StudioText('Gradient start', '渐变起点'),
+    StudioText(
+      'First highlight color. The gradient runs left to right by default.',
+      '高亮渐变的起始颜色，默认从左向右过渡。',
+    ),
+  ),
+  gradientEnd(
+    'highlight.gradient.colors',
+    StudioText('Gradient end', '渐变终点'),
+    StudioText('Last color in the highlight gradient.', '高亮渐变的结束颜色。'),
+  ),
+  tailFadeWidth(
+    'highlight.tailFadeWidth',
+    StudioText('Highlight fade width', '高亮尾部柔化'),
+    StudioText(
+      'Width of the fade at the highlight boundary. Set to 0 for a sharp edge.',
+      '已唱与未唱文字交界处的渐隐宽度，设为 0 显示清晰分界。',
+    ),
+  ),
+  scrollDuration(
+    'scrollAnimation',
+    StudioText('Scroll time · 100 px', '滚动时长 · 100px'),
+    StudioText(
+      'Time to scroll 100 logical pixels. Distance-based durations scale proportionally. Set to 0 to jump.',
+      '滚动 100 逻辑像素的参考时长，按距离计时的配置会同比缩放。设为 0 立即定位。',
+    ),
+  ),
+  scrollCurve(
+    'scrollAnimation.curve',
+    StudioText('Scroll curve', '滚动曲线'),
+    StudioText(
+      'Controls how scrolling accelerates, slows down or bounces.',
+      '控制滚动过程中的加速、减速或回弹。',
+    ),
+  ),
+  enterDuration(
+    'lineTransition.enterDuration',
+    StudioText('Enter duration', '进入时长'),
+    StudioText(
+      'Time for the next line to become active, independent of scrolling.',
+      '下一句变为当前句的动画时长，与列表滚动时长独立。',
+    ),
+  ),
+  exitDuration(
+    'lineTransition.exitDuration',
+    StudioText('Exit duration', '退出时长'),
+    StudioText(
+      'Time for the previous line to return to its inactive style.',
+      '上一句恢复普通样式的动画时长。',
+    ),
+  ),
+  edgeFade(
+    'edgeFade',
+    StudioText('Edge fade', '边缘淡出'),
+    StudioText(
+      'Fade lyrics near the top and bottom of the view.',
+      '文字靠近歌词区域顶部和底部时逐渐透明。',
+    ),
+  ),
+  edgeFadeUnit(
+    'edgeFade',
+    StudioText('Fade units', '淡出单位'),
+    StudioText(
+      'Use a fraction of the view height or a fixed distance in logical pixels.',
+      '按歌词区域高度的比例计算，或使用固定的逻辑像素距离。',
+    ),
+  ),
+  edgeFadeTop(
+    'edgeFade.top',
+    StudioText('Top fade', '顶部淡出'),
+    StudioText(
+      'Distance the fade extends down from the top edge.',
+      '从歌词区域顶部向下的渐隐范围。',
+    ),
+  ),
+  edgeFadeBottom(
+    'edgeFade.bottom',
+    StudioText('Bottom fade', '底部淡出'),
+    StudioText(
+      'Distance the fade extends up from the bottom edge.',
+      '从歌词区域底部向上的渐隐范围。',
+    ),
+  ),
+  countdownEnabled(
+    'countdown.enabled',
+    StudioText('Show countdown dots', '显示圆点倒计时'),
+    StudioText(
+      'Dots appear during intros and breaks, freeze on pause and disappear when the next line starts.',
+      '在前奏或间奏期间显示。暂停时保持，下一句开始时消失。',
+    ),
+  ),
+  dotCount(
+    'countdown.dotCount',
+    StudioText('Dot count', '小圆点数量'),
+    StudioText(
+      'Dots fade in sequence and share the same total duration equally.',
+      '圆点依次消退，均分总时长。改变数量不会改变总时长。',
+    ),
+  ),
+  dotDuration(
+    'countdown.dotDuration',
+    StudioText('Total fade duration', '小圆点时长'),
+    StudioText(
+      'The last dot fades as the next line starts. Shorter gaps skip the countdown. A known startTs lets intro credits count toward the gap.',
+      '整组圆点在下一句开始时完成消退。空白不足时不显示。已知 startTs 时可计入开唱前的署名时间。',
+    ),
+  ),
+  breathDuration(
+    'countdown.breathDuration',
+    StudioText('Breathing duration', '小圆点呼吸时长'),
+    StudioText(
+      'Maximum pulse time before fading. Uses only spare time in the gap. Set to 0 to skip pulsing.',
+      '消退前最多呼吸等待多久。只使用空白段多余的时间，设为 0 关闭呼吸。',
+    ),
+  ),
+
+  interactive(
+    'interactive',
+    StudioText('Enable gestures', '允许手势交互'),
+    StudioText(
+      'Allow dragging to browse and tapping to select lyrics.',
+      '允许拖动浏览和点按歌词，关闭后只展示播放效果。',
+    ),
+  ),
+  selectionSnapMode(
+    'selectionSnapMode',
+    StudioText('Selection snapping', '选句吸附'),
+    StudioText(
+      'Align the selected line to its anchor without seeking the player.',
+      '将选中句对齐到选句锚点，播放进度保持不变。',
+    ),
+  ),
+  selectionSnapDelay(
+    'selectionSnapDelay',
+    StudioText('Snap delay', '吸附等待'),
+    StudioText(
+      'Wait this long after scrolling stops or dragging pauses before snapping.',
+      '停止滚动或拖动停顿后，等待多久再将选中句对齐。',
+    ),
+  ),
+  autoResume(
+    'resumeDelay',
+    StudioText('Resume following automatically', '自动恢复跟随'),
+    StudioText(
+      'Return to the active line after browsing. Set resumeDelay to null for manual return.',
+      '手动浏览后自动回到当前播放句。将 resumeDelay 设为 null 时需手动返回。',
+    ),
+  ),
+  resumeDelay(
+    'resumeDelay',
+    StudioText('Resume delay', '恢复等待'),
+    StudioText(
+      'Time to wait after browsing before following playback again.',
+      '停止浏览后等待多久，再让歌词自动跟随播放。',
+    ),
+  ),
+  resumeOnTap(
+    'resumeOnTap',
+    StudioText('Resume following on tap', '点按后恢复跟随'),
+    StudioText(
+      'Resume following playback after a tap. Handle seeking in onLineTap.',
+      '点按歌词后恢复跟随。播放跳转需在 onLineTap 中实现。',
+    ),
+  );
+
+  const PresetControl(this.api, this.label, this.description);
+
+  final String api;
+  final StudioText label;
+  final StudioText description;
 }
