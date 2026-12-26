@@ -175,6 +175,7 @@ class _LyricStudioState extends State<LyricStudio> {
               return SpatialPlayer(
                 controller: _controller,
                 preset: _state.preset,
+                coverAsset: widget.song?.coverAsset,
                 playback: widget.playback,
                 onLineTap: widget.onLineTap,
                 onExit: () => setState(() => _focus = false),
@@ -517,10 +518,10 @@ class _LyricStudioState extends State<LyricStudio> {
     bool showHeader = true,
     VoidCallback? onExitComparison,
   }) => ShowLyric(
-    song:
-        (original ? _state.selected.preset.hasPerspective : _state.showArtwork)
-        ? widget.song
-        : null,
+    song: widget.song,
+    showArtwork: original
+        ? _state.selected.preset.hasPerspective
+        : _state.showArtwork,
     showHeader: showHeader,
     onExitComparison: onExitComparison,
     key: original ? const ValueKey('original') : _draftKey,

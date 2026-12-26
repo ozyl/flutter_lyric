@@ -125,19 +125,22 @@ The library includes nine presets. The default is `LyricPresets.aurora`. All use
 
 ### Immersive playback
 
-In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player](example/lib/spatial_player.dart). The lines span the screen while the lyrics stay between the header and playback controls.
+In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player](example/lib/spatial_player.dart). Both modes tint the sky with the current cover. Lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls.
 
-By default, the lines stay inside the lyric viewport. To extend them across the screen, use `LyricView` as the body of your `Scaffold`. Place the supplied `lyrics` widget once inside `sceneBuilder` and give it a bounded width and height.
+Use `LyricView` as the body of your `Scaffold`. Overlay the controls in `sceneBuilder` and reserve reading space with vertical preset padding. To extend only the lines across the screen, constrain the supplied `lyrics` widget separately.
 
 ```dart
 LyricView(
   controller: controller,
-  preset: LyricPresets.spatial,
-  sceneBuilder: (context, lyrics) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.only(top: 56, bottom: 144),
-      child: lyrics,
-    ),
+  preset: LyricPresets.spatial.copyWith(
+    padding: const EdgeInsets.fromLTRB(28, 56, 28, 144),
+  ),
+  sceneBuilder: (context, lyrics) => Stack(
+    fit: StackFit.expand,
+    children: [
+      lyrics,
+      SafeArea(child: Align(alignment: Alignment.bottomCenter, child: controls)),
+    ],
   ),
 )
 ```

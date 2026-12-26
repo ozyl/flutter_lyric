@@ -146,6 +146,23 @@ class LyricViewSession extends ChangeNotifier {
               _outgoing.isEmpty));
   bool get hasCountdown => _countdownGap != null;
 
+  // Vertical padding reserves reading space for overlaid player controls.
+  // Keep the actual viewport intact so a travelling lyric can cross it.
+  EdgeInsets get _cameraInsets {
+    final padding = _style!.padding;
+    return preset.hasCamera &&
+            padding.isNonNegative &&
+            padding.vertical < size.height
+        ? padding
+        : EdgeInsets.zero;
+  }
+
+  double get _activeAnchorY {
+    final insets = _cameraInsets;
+    return insets.top +
+        preset.activeAnchor.resolve(size.height - insets.vertical);
+  }
+
   LyricGap? _countdownAtPosition() {
     if (_style == null || !preset.countdown.enabled) return null;
     // Preserve the existing load path for views that do not opt in.
@@ -161,7 +178,7 @@ class LyricViewSession extends ChangeNotifier {
     // A countdown is the row immediately before the next lyric. Share that
     // row's travel, wave and reflow offsets during both following and browsing.
     final y = activeOnly
-        ? preset.activeAnchor.resolve(size.height) - config.height / 2
+        ? _activeAnchorY - config.height / 2
         : current == null
             ? null
             : lineTop(gap.nextIndex) +
@@ -1475,7 +1492,7 @@ class LyricViewSession extends ChangeNotifier {
   double lineTop(int index) {
     final current = layoutFor(index)!;
     return activeOnly
-        ? preset.activeAnchor.resolve(size.height) -
+        ? _activeAnchorY -
             current.anchorOffsetY(index, true, preset.activeAnchor.target)
         : current.lineTop(index, _active) - scrollY + displacement(index);
   }
@@ -1578,11 +1595,8 @@ class LyricViewSession extends ChangeNotifier {
   Matrix4? localLineProjection(int index, Rect rect) {
     final camera = _cameraFrame;
     if (camera != null && !rect.isEmpty) {
-      return camera.projection(
-          index,
-          size,
-          Offset(size.width / 2, preset.activeAnchor.resolve(size.height)),
-          rect);
+      return camera.projection(index, size,
+          Offset(size.width / 2, _activeAnchorY), rect, _cameraInsets);
     }
     if (!_hasLineTransform || rect.isEmpty) return null;
     final anchor = following ? preset.activeAnchor : preset.selectionAnchor;

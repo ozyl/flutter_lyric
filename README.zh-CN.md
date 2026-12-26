@@ -125,19 +125,22 @@ LyricView(
 
 ### 沉浸播放
 
-在 Lyric Studio 选择「空间」→「沉浸播放」，即可体验[全屏播放器](example/lib/spatial_player.dart)。线条铺满屏幕，歌词只在顶栏与底部播放控件之间移动。
+在 Lyric Studio 选择「空间」→「沉浸播放」，即可体验[全屏播放器](example/lib/spatial_player.dart)。预览和沉浸播放都用当前封面为星空着色。歌词与线条共用整个屏幕，切句时可移到屏幕边缘，阅读时避开顶栏和播放控件。
 
-默认情况下，线条与歌词共用同一块区域。要让线条铺满屏幕，将 `LyricView` 放在 `Scaffold.body`，再用 `sceneBuilder` 为歌词划出宽高有限的区域。传入的 `lyrics` 只放一次。
+将 `LyricView` 放在 `Scaffold.body`，在 `sceneBuilder` 中用 `Stack` 把控件叠在歌词上。用预设的上下内边距给控件留出空间。若只想让线条铺满屏幕，可以单独约束传入的 `lyrics`。
 
 ```dart
 LyricView(
   controller: controller,
-  preset: LyricPresets.spatial,
-  sceneBuilder: (context, lyrics) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.only(top: 56, bottom: 144),
-      child: lyrics,
-    ),
+  preset: LyricPresets.spatial.copyWith(
+    padding: const EdgeInsets.fromLTRB(28, 56, 28, 144),
+  ),
+  sceneBuilder: (context, lyrics) => Stack(
+    fit: StackFit.expand,
+    children: [
+      lyrics,
+      SafeArea(child: Align(alignment: Alignment.bottomCenter, child: controls)),
+    ],
   ),
 )
 ```

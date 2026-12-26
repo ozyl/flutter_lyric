@@ -11,6 +11,7 @@ import 'package:flutter_lyric_example/demo_songs.dart';
 import 'package:flutter_lyric_example/main.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
+import 'package:flutter_lyric_example/spatial_player.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/studio_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -243,6 +244,9 @@ void main() {
           .state;
       state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
       await tester.pumpAndSettle();
+      String? skyCover() =>
+          tester.widget<SpatialSky>(find.byType(SpatialSky)).coverAsset;
+      expect(skyCover(), beWhatYouWannaBe.coverAsset);
       await tester.tap(find.byKey(const ValueKey('timing-mode')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Plain LRC').last);
@@ -255,23 +259,54 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
       await tester.pump(const Duration(milliseconds: 300));
+      expect(skyCover(), beWhatYouWannaBe.coverAsset);
       expect(current(), same(preview));
       expect(player.playing, isTrue);
       expect(controls(tester).playing, isTrue);
       expect(controls(tester).position, const Duration(seconds: 25));
       await select(tester, stay);
       expect(controls(tester).song, stay);
+      expect(skyCover(), stay.coverAsset);
       expect(current().document!.lines.first.words, isNull);
       expect(controls(tester).playing, isTrue);
       await tester.tap(find.byKey(const ValueKey('exit-spatial-player')));
       await tester.pump(const Duration(milliseconds: 300));
       expect(controls(tester).playing, isTrue);
       expect(controls(tester).song, stay);
+      expect(skyCover(), stay.coverAsset);
       expect(current(), same(preview));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('both spatial previews share the sky without a cover column', (
+    tester,
+  ) async {
+    await _mount(tester, const Size(1600, 1000));
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Compare with original'));
+    await tester.pumpAndSettle();
+    void expectCovers(DemoSong song) {
+      expect(find.byKey(const ValueKey('preview-cover')), findsNothing);
+      expect(find.byKey(const ValueKey('preview-divider')), findsNothing);
+      final skies = tester.widgetList<SpatialSky>(find.byType(SpatialSky));
+      expect(skies.map((sky) => sky.coverAsset), [
+        song.coverAsset,
+        song.coverAsset,
+      ]);
+    }
+
+    expectCovers(beWhatYouWannaBe);
+    await select(tester, stay);
+    await tester.pumpAndSettle();
+    expectCovers(stay);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   for (final (song, previousTs, startTs) in const [(stay, 7916, 11438)]) {
     test(

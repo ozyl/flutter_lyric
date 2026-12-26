@@ -31,6 +31,10 @@ class PlaybackControls extends StatefulWidget {
   final DemoSong song;
   final List<DemoSong> songs;
   final ValueChanged<DemoSong>? onSongSelected;
+
+  static bool singleRow(double width, {required bool compact}) =>
+      width >= (compact ? 330 : 480);
+
   @override
   State<PlaybackControls> createState() => _PlaybackControlsState();
 }
@@ -58,11 +62,10 @@ class _PlaybackControlsState extends State<PlaybackControls> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 600;
-        final singleRow =
-            constraints.maxWidth >= 480 ||
-            (dark &&
-                MediaQuery.sizeOf(context).height < 480 &&
-                constraints.maxWidth >= 330);
+        final singleRow = PlaybackControls.singleRow(
+          constraints.maxWidth,
+          compact: dark && MediaQuery.sizeOf(context).height < 480,
+        );
         final stacked = dark && !singleRow;
         final coverSize = stacked ? 50.0 : 42.0;
         final transport = Row(

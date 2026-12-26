@@ -191,6 +191,36 @@ void main() {
     }
   });
 
+  testWidgets('vertical padding reserves reading space without clipping travel',
+      (tester) async {
+    final controller = LyricController()..load(lyrics);
+    addTearDown(controller.dispose);
+    const size = Size(320, 560);
+    const padding = EdgeInsets.fromLTRB(28, 72, 28, 204);
+    final screen = Offset.zero & size;
+    final reading =
+        Rect.fromLTRB(0, padding.top, size.width, size.height - padding.bottom);
+    await tester.pumpWidget(host(controller,
+        size: size, preset: spatial.copyWith(padding: padding)));
+    final s = session(tester);
+    var crossedTop = false, crossedBottom = false;
+    for (var ms = 2520; ms < 3500; ms += 20) {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      final active = s.cameraTextBounds(s.activeIndex);
+      expect(active.intersect(reading), active, reason: '$ms ms');
+      final peer = s.cameraTextBounds(1 - s.activeIndex);
+      if (peer.overlaps(screen) && !peer.overlaps(reading)) {
+        final painter = s.painter!;
+        painter.paint(_RecordingCanvas(), size);
+        expect(painter.debugPaintedLines, 2);
+        if (peer.bottom <= reading.top) crossedTop = true;
+        if (peer.top >= reading.bottom) crossedBottom = true;
+      }
+    }
+    expect(crossedTop && crossedBottom, isTrue);
+  });
+
   testWidgets('the camera can pull back and drift in either direction',
       (tester) async {
     final controller = LyricController(

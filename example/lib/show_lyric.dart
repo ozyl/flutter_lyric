@@ -17,6 +17,7 @@ class ShowLyric extends StatelessWidget {
     required this.demo,
     required this.preset,
     this.song,
+    this.showArtwork = false,
     this.onLineTap,
     this.onExitComparison,
     this.original = false,
@@ -27,6 +28,7 @@ class ShowLyric extends StatelessWidget {
   final DemoPreset demo;
   final LyricPreset preset;
   final DemoSong? song;
+  final bool showArtwork;
   final ValueChanged<LyricLineDetails>? onLineTap;
   final VoidCallback? onExitComparison;
   final bool original;
@@ -35,7 +37,7 @@ class ShowLyric extends StatelessWidget {
 
   String _interactionHint(BuildContext context) {
     if (preset.hasCamera && !original && !preset.interactive) {
-      return context.tr('Toggle spatial lines in Motion', '在「动效」中开关空间线条');
+      return context.tr('Style spatial lines in Motion', '在「动效」中调整空间线条');
     }
     if (!preset.interactive) return context.tr('Gestures off', '已禁用手势');
     return [
@@ -59,9 +61,10 @@ class ShowLyric extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          if (preset.hasCamera)
-            const Positioned.fill(child: SpatialSky())
-          else ...[
+          if (preset.hasCamera) ...[
+            Positioned.fill(child: SpatialSky(coverAsset: song?.coverAsset)),
+            const Positioned.fill(child: SpatialSky.shade),
+          ] else ...[
             Positioned(
               right: -120,
               top: -120,
@@ -172,7 +175,7 @@ class ShowLyric extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) => _PreviewRow(
                     presetId: demo.id,
-                    song: song,
+                    song: showArtwork ? song : null,
                     size: constraints.biggest,
                     lyricsBuilder: (mirrored) => Stack(
                       fit: StackFit.expand,

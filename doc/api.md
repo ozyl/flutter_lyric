@@ -295,7 +295,9 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 );
 ```
 
-在 builder 中只放一次传入的 `lyrics`，并给它有限的宽高。歌词、译文、倒计时和手势都在这个区域内，`activeAnchor` 也相对于这个区域计算。完整示例见[沉浸播放器](../example/lib/spatial_player.dart)。
+在 builder 中只放一次传入的 `lyrics`，并给它有限的宽高。上例用 `Column` 将歌词、译文、倒计时和手势都限制在控件上方。
+
+要让歌词与线条一起移到屏幕边缘，可像[沉浸播放器](../example/lib/spatial_player.dart)一样用 `StackFit.expand` 将控件叠在歌词之上。空间模式下，`LyricPreset.padding` 的上下内边距为控件预留阅读空间，`activeAnchor` 相对于剩余高度计算。切句时，相邻歌词仍可穿过内边距，直到视口边缘才被裁剪。
 
 ### 独立切句预设
 

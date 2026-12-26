@@ -182,7 +182,9 @@ class LyricCameraFrame {
   int get first => _from.index;
   int? get second => _to?.index;
 
-  Matrix4 projection(int i, Size size, Offset anchor, Rect paragraph) {
+  Matrix4 projection(
+      int i, Size viewport, Offset anchor, Rect paragraph, EdgeInsets insets) {
+    final size = Size(viewport.width, viewport.height - insets.vertical);
     final p = _view.local((i == first ? _from : _to!).origin);
     final r = _view.right, d = _view.down, f = _view.forward;
     final unit = size.width / 1000;
@@ -241,6 +243,12 @@ class LyricCameraFrame {
         final compact = half * split + .54 * limit * _smooth(2 * away - 1);
         position = position * (1 - split) +
             side * (compact + (full - compact) * _travel);
+        // Only the departing or approaching neighbor crosses the controls.
+        // At the timestamp both paragraphs still fit in the reading area.
+        if (!x) {
+          final inset = side < 0 ? insets.top : insets.bottom;
+          position += side * inset * _smooth(2 * away - 1);
+        }
       } else if (sideways && x) {
         // Keep the diagonal heading as the paragraph crosses the edge.
         final edge = side * (.54 * limit + span * zoom / 2);
@@ -253,7 +261,11 @@ class LyricCameraFrame {
       ..setEntry(
           0, 3, place(true, anchor.dx, center.dx, bounds.width, size.width))
       ..setEntry(
-          1, 3, place(false, anchor.dy, center.dy, bounds.height, size.height))
+          1,
+          3,
+          insets.top +
+              place(false, anchor.dy - insets.top, center.dy, bounds.height,
+                  size.height))
       ..multiply(plane)
       ..multiply(Matrix4.translationValues(-anchor.dx, -anchor.dy, 0));
   }

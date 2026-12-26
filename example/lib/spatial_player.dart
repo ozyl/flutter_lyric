@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'playback_controls.dart';
 import 'studio_localizations.dart';
 
-/// The player owns the screen. LyricView supplies one synchronized scene
-/// with a small, independently clipped lyric viewport inside it.
+/// Lyrics and lines travel edge to edge behind the player controls.
 class SpatialPlayer extends StatelessWidget {
   const SpatialPlayer({
     super.key,
@@ -16,6 +16,7 @@ class SpatialPlayer extends StatelessWidget {
     required this.playback,
     required this.onExit,
     required this.onToggleLines,
+    this.coverAsset,
     this.onLineTap,
   });
 
@@ -24,12 +25,79 @@ class SpatialPlayer extends StatelessWidget {
   final Widget playback;
   final VoidCallback onExit;
   final VoidCallback onToggleLines;
+  final String? coverAsset;
   final ValueChanged<LyricLineDetails>? onLineTap;
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).height < 480;
+    final size = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    final compact = size.height < 480;
+    final margin = compact ? 4.0 : 16.0;
+    final bottom = compact ? 4.0 : 20.0;
+    final singleRow = PlaybackControls.singleRow(
+      size.width - safe.horizontal - 48,
+      compact: compact,
+    );
+    // Reserve the header and transport with 8px breathing room. In-flight
+    // lyrics still pass behind the controls to the screen edges.
+    final padding = preset.padding
+        .resolve(Directionality.of(context))
+        .copyWith(
+          top: math.max(safe.top, margin) + 56,
+          bottom:
+              math.max(safe.bottom, margin) + bottom + (singleRow ? 90 : 168),
+        );
     final lines = preset.camera.showLines;
+    final controls = SafeArea(
+      minimum: EdgeInsets.symmetric(vertical: margin),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  key: const ValueKey('exit-spatial-player'),
+                  tooltip: context.tr('Back to Studio', '返回工作室'),
+                  onPressed: onExit,
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+                ),
+                Text(
+                  context.tr('SPATIAL LYRICS', '空间歌词'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 2.2,
+                    color: Colors.white70,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('player-spatial-lines'),
+                  tooltip: lines
+                      ? context.tr('Hide spatial lines', '隐藏空间线条')
+                      : context.tr('Show spatial lines', '显示空间线条'),
+                  isSelected: lines,
+                  color: lines ? const Color(0xFFB3F5EF) : Colors.white54,
+                  onPressed: onToggleLines,
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  selectedIcon: const Icon(Icons.auto_awesome_rounded),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: playback,
+            ),
+          ),
+        ],
+      ),
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
@@ -45,94 +113,14 @@ class SpatialPlayer extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              const SpatialSky(),
+              SpatialSky(coverAsset: coverAsset),
               LyricView(
                 controller: controller,
-                preset: preset,
+                preset: preset.copyWith(padding: padding),
                 onLineTap: onLineTap,
-                sceneBuilder: (context, lyrics) => DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x75061122),
-                        Colors.transparent,
-                        Colors.transparent,
-                        Color(0xD9061122),
-                      ],
-                      stops: [0, .2, .62, 1],
-                    ),
-                  ),
-                  child: SafeArea(
-                    minimum: EdgeInsets.symmetric(vertical: compact ? 4 : 16),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              IconButton(
-                                key: const ValueKey('exit-spatial-player'),
-                                tooltip: context.tr('Back to Studio', '返回工作室'),
-                                onPressed: onExit,
-                                icon: const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 30,
-                                ),
-                              ),
-                              Text(
-                                context.tr('SPATIAL LYRICS', '空间歌词'),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 2.2,
-                                  color: Colors.white70,
-                                ),
-                              ),
-                              IconButton(
-                                key: const ValueKey('player-spatial-lines'),
-                                tooltip: lines
-                                    ? context.tr('Hide spatial lines', '隐藏空间线条')
-                                    : context.tr(
-                                        'Show spatial lines',
-                                        '显示空间线条',
-                                      ),
-                                isSelected: lines,
-                                color: lines
-                                    ? const Color(0xFFB3F5EF)
-                                    : Colors.white54,
-                                onPressed: onToggleLines,
-                                icon: const Icon(Icons.auto_awesome_outlined),
-                                selectedIcon: const Icon(
-                                  Icons.auto_awesome_rounded,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 840),
-                            child: lyrics,
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            24,
-                            0,
-                            24,
-                            compact ? 4 : 20,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 720),
-                            child: playback,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                sceneBuilder: (context, lyrics) => Stack(
+                  fit: StackFit.expand,
+                  children: [lyrics, SpatialSky.shade, controls],
                 ),
               ),
             ],
@@ -143,13 +131,76 @@ class SpatialPlayer extends StatelessWidget {
   }
 }
 
-/// Paint the stationary sky once, independently of the camera and transport.
+/// Keep the sky and artwork independent of camera and transport repaints.
 class SpatialSky extends StatelessWidget {
-  const SpatialSky({super.key});
+  const SpatialSky({super.key, this.coverAsset});
+  final String? coverAsset;
+
+  // Apply the same contrast gradient in Studio and behind the player controls.
+  static const shade = IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0x75061122),
+            Colors.transparent,
+            Colors.transparent,
+            Color(0xD9061122),
+          ],
+          stops: [0, .2, .62, 1],
+        ),
+      ),
+    ),
+  );
+
+  // Boost the cover's chroma, compress whites and tint the shadows indigo.
+  // dart format off
+  static const _tint = ColorFilter.matrix([
+     2.3, -1.5,  -.3, 0,  0,
+    -.72, 1.25, -.17, 0,  0,
+     -.1, -.85, 1.46, 0, 20,
+       0,    0,    0, 1,  0,
+  ]);
+  // dart format on
 
   @override
-  Widget build(BuildContext context) =>
-      const RepaintBoundary(child: CustomPaint(painter: _SkyPainter()));
+  Widget build(BuildContext context) {
+    final asset = coverAsset;
+    final light = asset == null
+        ? null
+        : DecoratedBox(
+            key: ValueKey(asset),
+            decoration: BoxDecoration(
+              image: DecorationImage(
+                // Interpolate a few broad patches of cover color directly
+                // on the canvas, without a full-screen blur or pixel readback.
+                image: ResizeImage(AssetImage(asset), width: 4, height: 4),
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.high,
+                colorFilter: _tint,
+                opacity: .7,
+                onError: (_, _) {}, // Leave the default sky visible.
+              ),
+            ),
+            child: const SizedBox.expand(),
+          );
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: const _SkyPainter(),
+        foregroundPainter: const _StarsPainter(),
+        child: MediaQuery.disableAnimationsOf(context)
+            ? light
+            : AnimatedSwitcher(
+                duration: const Duration(milliseconds: 650),
+                switchInCurve: Curves.easeInOut,
+                switchOutCurve: Curves.easeInOut,
+                child: light,
+              ),
+      ),
+    );
+  }
 }
 
 class _SkyPainter extends CustomPainter {
@@ -174,8 +225,19 @@ class _SkyPainter extends CustomPainter {
     ]) {
       canvas.drawRect(bounds, paint..shader = light.createShader(bounds));
     }
+  }
+
+  @override
+  bool shouldRepaint(_SkyPainter oldDelegate) => false;
+}
+
+class _StarsPainter extends CustomPainter {
+  const _StarsPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
     final random = math.Random(43);
-    paint.shader = null;
+    final paint = Paint();
     for (var i = 0; i < size.width * size.height / 3400; i++) {
       final point = Offset(
         random.nextDouble() * size.width,
@@ -188,5 +250,5 @@ class _SkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkyPainter oldDelegate) => false;
+  bool shouldRepaint(_StarsPainter oldDelegate) => false;
 }

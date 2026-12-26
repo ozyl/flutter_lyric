@@ -44,6 +44,12 @@ playback controls into [`sceneBuilder`](api.md#lyriccamera). Place the supplied
 `lyrics` widget once in a bounded area. Keep the background behind `LyricView`
 so it leaves the lines visible.
 
+For edge-to-edge lyric motion, let `lyrics` fill the scene and overlay the
+controls in a `Stack`. In camera mode, vertical `LyricPreset.padding` now
+reserves space for controls when positioning the active lyric and countdown.
+It does not clip entering or departing lyrics. Leave vertical padding at zero
+if the viewport already excludes the controls.
+
 **3D drafts from early 4.2 development builds only.** Apps upgrading from
 4.1 have no 3D settings to migrate. In draft code, replace the mode and
 strength arguments with [`edgeTransform`](api.md#3d-变换). The old strengths

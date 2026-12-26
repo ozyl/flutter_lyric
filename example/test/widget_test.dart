@@ -172,10 +172,16 @@ void main() {
       expect(find.byType(PresetGallery), findsNothing);
       expect(tester.getRect(find.byType(LyricView)), Offset.zero & size);
       expect(controller.attachedViewIds, hasLength(1));
-      final lyrics = tester.getRect(find.byType(LyricViewport));
+      final viewport = tester.renderObject<RenderLyricViewport>(
+        find.byType(LyricViewport),
+      );
+      expect(tester.getRect(find.byType(LyricViewport)), Offset.zero & size);
       final back = find.byKey(const ValueKey('exit-spatial-player'));
+      controller.setPosition(const Duration(milliseconds: 1500));
+      await tester.pump();
+      final lyrics = viewport.session.cameraTextBounds(0);
       expect(lyrics.top, greaterThanOrEqualTo(tester.getRect(back).bottom));
-      expect(lyrics.height, greaterThan(100));
+      expect(lyrics.height, greaterThan(0));
       expect(
         lyrics.bottom,
         lessThanOrEqualTo(tester.getRect(find.byType(PlaybackControls)).top),

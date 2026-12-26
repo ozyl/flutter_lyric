@@ -31,11 +31,14 @@ translations come from the song files and stay in their original languages.
 - Apple Music is the first gallery entry and is selected when Studio opens.
 - Nine styles use the library's `LyricPresets` directly. Editorial, Neon, Letter
   and Terminal are custom Studio styles.
-- Select **Spatial → Immersive** (空间 → 沉浸播放) and press Play. Lines move
-  across the screen behind the lyrics, which stay between the header and
-  playback controls. Use the bottom controls to pause or seek. Tap the track
-  info to switch songs. Return to Studio with the top-left down arrow, Esc
-  or system Back.
+- Select **Spatial → Immersive** (空间 → 沉浸播放) and press Play. Lyrics and
+  lines travel to the screen edges behind the controls. The active lyric
+  settles between the header and transport. Use the bottom controls to pause
+  or seek. Switch songs in either preview or immersive playback to watch the
+  sky blend into the new cover's colors.
+  With Reduce Motion on, the colors change immediately. Tracks without
+  artwork keep the blue star field. Return to Studio with the top-left down
+  arrow, Esc or system Back.
 - Tap the sparkles at the top right to toggle the lines while keeping the
   camera motion. This updates **Motion → Spatial lines** (动效 → 空间线条)
   in the draft. In **Motion**, choose a line color or match the active lyric,
