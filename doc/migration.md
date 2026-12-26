@@ -2,6 +2,14 @@
 
 ## Upgrading to 4.2.0
 
+Existing calls to `LyricPreset(...)`, `preset.copyWith(...)` and
+`LyricView(...)` need no changes. **Some custom implementations will fail
+to compile.** If you override `LyricPreset.copyWith` or use
+`implements LyricPreset` or `implements LyricView`, see
+[Custom implementations](#custom-implementations).
+
+### Format detection
+
 `LyricController.load` and `LyricDocument.parse` now detect nine formats by
 default. Existing LRC, QRC and YRC calls need no changes. If your input may
 also include TTML, pass `parser: LyricParser.withTtml()` on each call. For
@@ -17,8 +25,11 @@ in an SPL file, select `parser: SplParser()`. For LYL without the standard
 `LyricParser.autoDetect(parsers: ...)` list still replaces the defaults and
 uses the first match. See [supported formats](api.md#文档与解析).
 
-Apple Music now uses a gentler word lift and less stagger between characters.
-To keep the 4.1 motion, set the previous values explicitly.
+### Motion and highlighting
+
+**Apple Music** now lifts words by 2 logical pixels and floats characters
+by ±0.5 pixels with a 40 ms stagger. To keep the 4.1 motion, set the
+previous values explicitly.
 
 ```dart
 final preset = LyricPresets.appleMusic.copyWith(
@@ -33,6 +44,103 @@ final preset = LyricPresets.appleMusic.copyWith(
 
 For `AppleMusicLyricStyle`, use `wordLift: 2.5`, `characterFloatAmplitude: 1.4`
 and `characterFloatStagger: const Duration(milliseconds: 180)`.
+
+**Cinema** and other presets using `LyricLineTransitions.cinematic` now
+start the incoming line at 96% of its full size, down from 104% in 4.1.
+It grows into focus as the previous line recedes. The vertical shift drops
+from 8 to 2 logical pixels and blur sigma from 4 to 3. Entry takes 440 ms
+and exit takes 400 ms. To restore just the 4.1 durations while keeping the
+new motion and easing, override both durations.
+
+```dart
+final cinema = LyricPresets.cinema.copyWith(
+  lineTransition: LyricLineTransitions.cinematic.copyWith(
+    enterDuration: const Duration(milliseconds: 800),
+    exitDuration: const Duration(milliseconds: 650),
+  ),
+);
+```
+
+**Custom transitions** in `activeLine` mode now track each outgoing line
+independently. During a rapid 0 → 1 → 2 change, line 0's resolver keeps
+`previousActiveIndex == 0` and `activeIndex == 1`. The next switch preserves
+its `from` state and lets `progress` continue without restarting. Use
+`controller.activeLineIndex` for the current playback index.
+
+**Word highlighting** in `dualStyle` layouts with word effects off now
+uses the next word's start when you omit `LyricWord.end`. The last word
+uses the line end or the next later line's start if available.
+For an instant highlight, set the word's `end` equal to its `start`.
+If every word then has an end time, set `LyricLine.end` explicitly to
+control when the interlude countdown can begin.
+
+### Custom implementations
+
+Subclasses using `extends LyricPreset` or `extends LyricView` inherit the new
+members. If you rely on the inherited implementations, no changes are needed.
+
+#### Overriding `LyricPreset.copyWith`
+
+Dart requires an override to accept every named parameter that callers can
+pass to the base method, even optional ones. A 4.1 override will report
+`invalid_override`. Keep all existing parameters and add these two to the
+named parameter list.
+
+```diff
+   LyricCountdown? countdown,
++  LyricEdgeTransform? edgeTransform,
++  LyricCamera? camera,
+   LyricScrollAnimation? scrollAnimation,
+```
+
+Pass `edgeTransform: edgeTransform` and `camera: camera` to `super.copyWith`.
+If you construct the result yourself, preserve the current values when the
+caller omits them.
+
+```diff
+   countdown: countdown ?? this.countdown,
++  edgeTransform: edgeTransform ?? this.edgeTransform,
++  camera: camera ?? this.camera,
+   scrollAnimation: scrollAnimation ?? this.scrollAnimation,
+```
+
+#### `implements LyricPreset`
+
+Update `copyWith` as above and provide four new getters. A class using
+`implements` must supply even the getters that `LyricPreset` computes.
+For a preset that starts with both effects off, use these defaults.
+
+```dart
+@override
+LyricEdgeTransform get edgeTransform => const LyricEdgeTransform();
+
+@override
+LyricCamera get camera => const LyricCamera.none();
+
+@override
+bool get hasPerspective =>
+    displayMode == LyricDisplayMode.scrollable && !edgeTransform.isIdentity;
+
+@override
+bool get hasCamera =>
+    displayMode == LyricDisplayMode.activeLine && camera.enabled;
+```
+
+If your class stores custom effects, return those values from `edgeTransform`
+and `camera` so later copies retain them.
+
+#### `implements LyricView`
+
+`LyricView` now exposes `sceneBuilder` as a public getter. The constructor
+argument is optional, but the interface requires the getter. Forward it to
+your delegate or return `null` to keep the standard 4.1 viewport.
+
+```dart
+@override
+Widget Function(BuildContext context, Widget lyrics)? get sceneBuilder => null;
+```
+
+### Camera and 3D effects
 
 The seven built-in presets from 4.1 are still available. **Curved 3D** and
 **Spatial** are [Studio styles](../example/lib/demo_presets.dart). If you
