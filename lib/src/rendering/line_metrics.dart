@@ -7,6 +7,9 @@ import 'lyric_word_layout.dart';
 // 单行测量结果
 class LineMetrics {
   final LyricLine line;
+  // Single-style camera rows own just one pair of paragraphs. Do not add
+  // aliases to _initializedPainters, which also drives disposal.
+  final bool activeOnly;
   final TextPainter textPainter;
   final TextPainter translationTextPainter;
   TextPainter? _activeTextPainter;
@@ -59,6 +62,7 @@ class LineMetrics {
   double get activeHeight => _activeHeight ??= activeTextPainter.height;
   TextPainter get activeTranslationTextPainter {
     assert(!_disposed);
+    if (activeOnly) return translationTextPainter;
     return _activeTranslationTextPainter ??= (TextPainter(
       text: line.translation == null
           ? null
@@ -79,11 +83,13 @@ class LineMetrics {
       translationTextPainter.text == null ? 0 : translationTextPainter.height;
   List<ui.LineMetrics> get metrics =>
       _metrics ??= textPainter.computeLineMetrics();
-  List<ui.LineMetrics> get activeMetrics =>
-      _activeMetrics ??= activeTextPainter.computeLineMetrics();
+  List<ui.LineMetrics> get activeMetrics => activeOnly
+      ? metrics
+      : _activeMetrics ??= activeTextPainter.computeLineMetrics();
 
   TextPainter get activeTextPainter {
     assert(!_disposed);
+    if (activeOnly) return textPainter;
     return _activeTextPainter ??= (TextPainter(
       text: TextSpan(text: line.text, style: _activeStyle),
       textAlign: textPainter.textAlign,
@@ -136,6 +142,7 @@ class LineMetrics {
   /// first access, so offscreen lines need no active/mask paragraphs or boxes.
   LineMetrics.lazy({
     required this.line,
+    this.activeOnly = false,
     required this.textPainter,
     required this.translationTextPainter,
     required TextStyle activeStyle,
@@ -273,12 +280,14 @@ class LineMetrics {
       }
 
       final normal = wordSize(textPainter);
-      final active = wordSize(activeTextPainter);
+      final active = activeOnly ? normal : wordSize(activeTextPainter);
+      final gapWidth = gap == null ? 0.0 : _gapWidth(textPainter, metrics, gap);
       return WordMetrics(
         word: word,
-        gapWidth: gap == null ? 0 : _gapWidth(textPainter, metrics, gap),
-        highlightGapWidth:
-            gap == null ? 0 : _gapWidth(activeTextPainter, activeMetrics, gap),
+        gapWidth: gapWidth,
+        highlightGapWidth: gap == null || activeOnly
+            ? gapWidth
+            : _gapWidth(activeTextPainter, activeMetrics, gap),
         width: normal.width,
         height: normal.height,
         highlightWidth: active.width,

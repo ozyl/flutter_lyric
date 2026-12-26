@@ -119,8 +119,14 @@ class ResolvedPreset {
     }
   }
 
+  // Both spatial paragraphs use the active style. Blurred rows still use
+  // the normal font's preferred line height to size their isolation layer.
+  bool get spatialActiveOnly =>
+      preset.hasCamera && preset.distanceBlur.maxSigma == 0;
+
   bool needsTextLayout(ResolvedPreset old) {
-    if (preset.layoutMode != old.preset.layoutMode ||
+    if (spatialActiveOnly != old.spatialActiveOnly ||
+        preset.layoutMode != old.preset.layoutMode ||
         preset.wordEffects.lift != old.preset.wordEffects.lift ||
         preset.wordEffects.floatAmplitude !=
             old.preset.wordEffects.floatAmplitude ||

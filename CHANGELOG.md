@@ -38,6 +38,7 @@
 
 ### Performance
 
+* Measure spatial lyrics, translations and word gaps once in the active style when distance blur is off.
 * Stop character float when the last spatial lyric leaves the screen and detach the full-screen line painter when its retraction finishes.
 * Reuse glyph atlases and line positions when only the lyric view height changes, including while dragging a bottom sheet.
 * Scan QRC word timestamps once to avoid repeatedly searching long lines or trailing text without timing markers.

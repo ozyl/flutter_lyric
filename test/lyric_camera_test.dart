@@ -279,6 +279,62 @@ void main() {
     expect(s.layoutFor(1), isNot(same(second)));
   });
 
+  testWidgets('spatial turns measure only the painted text and translation',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+          for (var i = 0; i < 2; i++)
+            LyricLine(
+                start: Duration(seconds: 3 * i),
+                text: 'one two three',
+                translation: 'Translation $i',
+                words: [
+                  for (var j = 0; j < 3; j++)
+                    LyricWord(
+                        text: const ['one', 'two', 'three'][j],
+                        start: Duration(seconds: 3 * i + j),
+                        end: Duration(seconds: 3 * i + j + 1)),
+                ]),
+        ]),
+        initialPosition: const Duration(milliseconds: 2900));
+    addTearDown(controller.dispose);
+    Future<void> show(LyricPreset preset) => tester.pumpWidget(
+        host(controller, preset: preset, size: const Size(300, 400)));
+
+    // The blur layer uses the normal font for padding. Its separate active
+    // paragraphs provide a reference for wrapping and timed word gaps.
+    await show(
+        spatial.copyWith(distanceBlur: const LyricDistanceBlur(maxSigma: 2)));
+    final s = session(tester);
+    final width = s.highlightWidth;
+    final bounds = [s.cameraTextBounds(0), s.cameraTextBounds(1)];
+    await show(spatial);
+    expect(s.highlightWidth, width);
+    expect([s.cameraTextBounds(0), s.cameraTextBounds(1)], bounds);
+    final current = s.layoutFor(0)!.metric(0);
+    final peer = s.layoutFor(1)!.metric(1);
+    for (final row in [current, peer]) {
+      expect(row.activeTextPainter, same(row.textPainter));
+      expect(
+          row.activeTranslationTextPainter, same(row.translationTextPainter));
+      expect(row.debugPainterCount, lessThanOrEqualTo(3)); // Includes the mask.
+    }
+    const color = Color(0xFF12ABCD);
+    final tinted = spatial.copyWith(
+        activeTextStyle: spatial.activeTextStyle.copyWith(color: color),
+        activeTranslationTextStyle: const TextStyle(color: color));
+    await show(tinted);
+    expect(s.layoutFor(0)!.metric(0), same(current));
+    expect(current.activeTextPainter.text!.style!.color, color);
+    expect(current.activeTranslationTextPainter.text!.style!.color, color);
+    expect(s.highlightWidth, width);
+    await show(tinted.copyWith(camera: const LyricCamera.none()));
+    final normal = s.layoutFor(0)!.metric(0);
+    expect(normal.textPainter, isNot(same(normal.activeTextPainter)));
+    expect(
+        normal.textPainter.text!.style!.fontSize, spatial.textStyle.fontSize);
+  });
+
   testWidgets('pause holds the line entrance and resume finishes it in place',
       (tester) async {
     final source = _Player();
