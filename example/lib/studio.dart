@@ -35,7 +35,10 @@ class _LyricStudioState extends State<LyricStudio> {
   bool _guide = false;
   bool _focus = false;
   bool _sheetOpen = false;
-  double _sheetExtent = .52;
+  final _sheetExtent = ValueNotifier<double>(.52);
+  // Move the live stage between the gallery and the editor without dropping
+  // the lyric session, its paragraphs or its prepared glyphs.
+  final _draftKey = GlobalKey();
   bool _plainLrc = false;
   StudioPreview? _preview;
 
@@ -54,6 +57,7 @@ class _LyricStudioState extends State<LyricStudio> {
 
   @override
   void dispose() {
+    _sheetExtent.dispose();
     _preview?.dispose();
     if (widget.state == null) _state.dispose();
     super.dispose();
@@ -62,7 +66,7 @@ class _LyricStudioState extends State<LyricStudio> {
   Future<void> _openEditor() async {
     setState(() {
       _sheetOpen = true;
-      _sheetExtent = .52;
+      _sheetExtent.value = .52;
       _compare = false;
     });
     await showModalBottomSheet<void>(
@@ -78,9 +82,7 @@ class _LyricStudioState extends State<LyricStudio> {
       builder: (context) =>
           NotificationListener<DraggableScrollableNotification>(
             onNotification: (notification) {
-              if (mounted && _sheetExtent != notification.extent) {
-                setState(() => _sheetExtent = notification.extent);
-              }
+              if (mounted) _sheetExtent.value = notification.extent;
               return false;
             },
             child: DraggableScrollableSheet(
@@ -161,12 +163,21 @@ class _LyricStudioState extends State<LyricStudio> {
                 if (_sheetOpen) {
                   return Align(
                     alignment: Alignment.topCenter,
-                    child: SizedBox(
-                      height: (constraints.maxHeight * (1 - _sheetExtent))
-                          .clamp(260.0, double.infinity),
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _sheetExtent,
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: _stages(constraints.maxWidth),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: _stage(false),
+                      ),
+                      builder: (_, extent, stage) => SizedBox(
+                        height: (constraints.maxHeight * (1 - extent)).clamp(
+                          260.0,
+                          double.infinity,
+                        ),
+                        child: stage,
                       ),
                     ),
                   );
@@ -213,9 +224,7 @@ class _LyricStudioState extends State<LyricStudio> {
                                     constraints.maxWidth,
                                   ),
                                   const SizedBox(height: 10),
-                                  Expanded(
-                                    child: _stages(constraints.maxWidth),
-                                  ),
+                                  Expanded(child: _stages()),
                                   const SizedBox(height: 12),
                                   widget.playback,
                                 ],
@@ -452,23 +461,24 @@ class _LyricStudioState extends State<LyricStudio> {
     icon: Icon(icon, size: 18),
   );
 
-  Widget _stages(double width) => LayoutBuilder(
+  Widget _stage(bool original) => ShowLyric(
+    key: original ? const ValueKey('original') : _draftKey,
+    controller: _controller,
+    demo: _state.selected,
+    preset: original ? _state.selected.preset : _state.preset,
+    onLineTap: widget.onLineTap,
+    original: original,
+    showGuide: _guide,
+  );
+
+  Widget _stages() => LayoutBuilder(
     builder: (context, constraints) {
-      Widget stage(bool original) => ShowLyric(
-        key: ValueKey(original ? 'original' : 'draft'),
-        controller: _controller,
-        demo: _state.selected,
-        preset: original ? _state.selected.preset : _state.preset,
-        onLineTap: widget.onLineTap,
-        original: original,
-        showGuide: _guide,
-      );
-      if (!_compare) return stage(false);
+      if (!_compare) return _stage(false);
       // A/B uses the full mobile stage; desktop can show both simultaneously.
       if (constraints.maxWidth < 720) {
         return Stack(
           children: [
-            Positioned.fill(child: stage(true)),
+            Positioned.fill(child: _stage(true)),
             Positioned(
               top: 18,
               right: 48,
@@ -482,9 +492,9 @@ class _LyricStudioState extends State<LyricStudio> {
       }
       return Row(
         children: [
-          Expanded(child: stage(false)),
+          Expanded(child: _stage(false)),
           const SizedBox(width: 12),
-          Expanded(child: stage(true)),
+          Expanded(child: _stage(true)),
         ],
       );
     },

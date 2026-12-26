@@ -307,6 +307,54 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('phone keeps the lyric session while resizing the editor', (
+    tester,
+  ) async {
+    final (state, _) = await mount(tester, const Size(390, 844));
+    RenderLyricViewport viewport() =>
+        tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
+    final session = viewport().session;
+    final initial = session.size;
+    final layout = session.layout!;
+
+    await tester.tap(find.text('调节'));
+    await pumpStudio(tester);
+    expect(viewport().session, same(session));
+    expect(session.layout, same(layout));
+    expect(session.size.width, initial.width);
+    final list = find.descendant(
+      of: find.byType(EditPreset),
+      matching: find.byType(ListView),
+    );
+    final drag = await tester.startGesture(
+      tester.getRect(list).centerLeft + const Offset(8, 0),
+    );
+    await drag.moveBy(const Offset(0, -30)); // Cross the drag threshold.
+    await tester.pump();
+    for (var step = 0; step < 3; step++) {
+      final height = session.size.height;
+      await drag.moveBy(const Offset(0, -30));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(viewport().session, same(session));
+      expect(session.size.width, initial.width);
+      expect(session.size.height, lessThan(height));
+    }
+    await drag.up();
+
+    final spacing = state.preset.lineSpacing + 4;
+    state.update(state.preset.copyWith(lineSpacing: spacing));
+    await tester.pump();
+    expect(session.preset.lineSpacing, spacing);
+    final edited = session.layout!;
+    expect(edited, isNot(same(layout)));
+    await tester.tap(find.byTooltip('关闭调节面板'));
+    await pumpStudio(tester);
+    expect(viewport().session, same(session));
+    expect(session.layout, same(edited));
+    expect(session.size, initial);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'phone can adjust every category, close sheet and switch presets',
     (tester) async {
