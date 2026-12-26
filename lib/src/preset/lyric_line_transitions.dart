@@ -117,28 +117,28 @@ abstract class LyricLineTransitions {
     exitCurve: Curves.linear,
   );
 
-  /// Single-line dissolve: focus arrives before the new line becomes opaque.
+  /// The new line grows into focus as the old line recedes and fades away.
   /// Do not use in a list unless invisible inactive lines are intentional.
   static const cinematic = LyricLineTransition.custom(
     _cinematic,
     effects: [
-      LyricLineEffect.scale(1.04),
-      LyricLineEffect.slide(Offset(0, 8)),
+      LyricLineEffect.scale(.96),
+      // Compensate for scaling from the top of the line and its subtitle.
+      LyricLineEffect.slide(Offset(0, 2)),
       LyricLineEffect.fade(0),
-      LyricLineEffect.blur(4),
+      LyricLineEffect.blur(3),
     ],
-    maxDisplacement: 8,
-    maxBlurSigma: 4,
-    maxScale: 1.04,
-    enterDuration: Duration(milliseconds: 800),
-    exitDuration: Duration(milliseconds: 650),
-    enterCurve: Curves.linear,
-    exitCurve: Curves.linear,
+    maxDisplacement: 2,
+    maxBlurSigma: 3,
+    enterDuration: Duration(milliseconds: 440),
+    exitDuration: Duration(milliseconds: 400),
+    enterCurve: Curves.easeInOut,
+    exitCurve: Curves.easeInOut,
   );
 
-  /// The same focus dissolve as [cinematic], keeping neighboring rows readable.
+  /// Slightly enlarged neighboring rows stay readable and shrink into focus.
   static const focus = LyricLineTransition.custom(
-    _cinematic,
+    _focus,
     effects: [
       LyricLineEffect.scale(1.04),
       LyricLineEffect.slide(Offset(0, 8)),
@@ -240,6 +240,22 @@ LyricLineVisualState _drift(LyricLineTransitionContext c) {
 }
 
 LyricLineVisualState _cinematic(LyricLineTransitionContext c) {
+  final endpoint = _endpoint(c);
+  if (endpoint != null) return endpoint;
+  final base = LyricLineVisualState.lerp(c.from, c.to, c.progress);
+  // Let focus lead the fade so the two lines never compete at full sharpness.
+  final remaining = 1 - c.progress;
+  return LyricLineVisualState(
+    offset: base.offset,
+    scale: base.scale,
+    opacity: base.opacity,
+    blurSigma: c.to.blurSigma +
+        (c.from.blurSigma - c.to.blurSigma) * remaining * remaining * remaining,
+    activity: base.activity,
+  );
+}
+
+LyricLineVisualState _focus(LyricLineTransitionContext c) {
   final endpoint = _endpoint(c);
   if (endpoint != null) return endpoint;
   final reveal = Curves.easeInOut.transform(c.progress);

@@ -301,6 +301,36 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Cinema grows the incoming line and shrinks the outgoing line',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: LyricPresets.cinema));
+    final s = session(tester);
+    final center = s.lineRect(0).center.dy;
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    final start = s.scaleFor(1);
+    expect(start, lessThan(1));
+    await tester.pump(const Duration(milliseconds: 200));
+    final outgoing = s.visualState(0);
+    final incoming = s.visualState(1);
+    expect(outgoing.scale, inExclusiveRange(start, 1));
+    expect(incoming.scale, inExclusiveRange(start, 1));
+    expect(s.lineRect(0).center.dy, closeTo(center, 1));
+    expect(s.lineRect(1).center.dy, closeTo(center, 1));
+
+    controller.setPosition(Duration.zero);
+    await tester.pump();
+    expect(s.visualState(0), outgoing);
+    expect(s.visualState(1), incoming);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(s.scaleFor(0), greaterThan(outgoing.scale));
+    expect(s.scaleFor(1), lessThan(incoming.scale));
+    await tester.pumpAndSettle();
+    expect(s.scaleFor(0), 1);
+  });
+
   testWidgets('Cinema releases each exit during uninterrupted rapid seeks',
       (tester) async {
     final controller = LyricController(document: lines(count: 45));

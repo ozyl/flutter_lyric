@@ -217,7 +217,8 @@ final preset = LyricPresets.appleMusic.copyWith(
 | `zoom` | 镜头推进 | 略大、虚焦的文字收进清晰平面 |
 | `step` | 分段跃迁 | 水平方向三次短移动与停顿，保持上下行距，段间位置连续 |
 | `drift` | 余韵漂移 | 缓慢斜向运动，退出方向反转 |
-| `focus` / `cinematic` | 雾化交叠 | 先对焦后显现；前者保留邻行，后者完全淡出 |
+| `focus` | 雾化交叠（列表） | 略大的邻行缩小至正常尺寸并对焦，其他行保持可读 |
+| `cinematic` | 雾化交叠（单行） | 新句由远及近，旧句缩小淡出。焦点先于淡入淡出完成交接，默认入场 440 毫秒、退场 400 毫秒 |
 
 基础选项为 `none`、`classic`、`fade`、`scale`、`slide`、`blur`、`slideFade` 和
 `appleMusic`。Studio 共展示 17 个选项；雾化交叠根据当前显示模式选择 `focus`
