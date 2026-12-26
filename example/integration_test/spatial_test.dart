@@ -6,6 +6,7 @@ import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/just_audio_progress_source.dart';
 import 'package:flutter_lyric_example/main.dart' as app;
 import 'package:flutter_lyric_example/playback_controls.dart';
+import 'package:flutter_lyric_example/spatial_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -52,16 +53,39 @@ void main() {
     await waitFor(() => controls().playing);
     await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
     await tester.pump();
-    expect(view().sceneBuilder, isNotNull);
+    expect(
+      tester.getRect(find.byType(LyricView)),
+      tester.getRect(find.byType(SpatialPlayer)),
+    );
     expect(view().controller, same(controller));
     await waitFor(
       () => controls().playing && controller.activeLineIndex != before,
     );
     controls().onPlay();
     await waitFor(() => !controls().playing);
+    bool completed() =>
+        tester.widget<SpatialSky>(find.byType(SpatialSky)).completed;
+    expect(completed(), isFalse, reason: 'Pause should hold the scene');
+    final outro = controls().duration - const Duration(seconds: 2);
+    controls().onSeek(outro);
+    await waitFor(
+      () => controller.position >= outro - const Duration(milliseconds: 250),
+    );
+    controls().onPlay();
+    await waitFor(completed);
+    expect(controls().playing, isFalse);
+    controls().onPlay();
+    await waitFor(
+      () =>
+          !completed() &&
+          controls().playing &&
+          controller.position < const Duration(seconds: 3),
+    );
+    controls().onPlay();
+    await waitFor(() => !controls().playing);
     await tester.tap(find.byKey(const ValueKey('exit-spatial-player')));
     await tester.pumpAndSettle();
-    expect(view().sceneBuilder, isNull);
+    expect(find.byType(SpatialPlayer), findsNothing);
     expect(view().controller, same(controller));
     if (find.byType(EditPreset).evaluate().isEmpty) {
       await tester.tap(find.byIcon(Icons.tune_rounded));

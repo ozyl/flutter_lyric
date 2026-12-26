@@ -11,6 +11,7 @@ import 'package:flutter_lyric_example/demo_songs.dart';
 import 'package:flutter_lyric_example/main.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
+import 'package:flutter_lyric_example/show_lyric.dart';
 import 'package:flutter_lyric_example/spatial_player.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/studio_localizations.dart';
@@ -89,6 +90,12 @@ class _Player implements AudioPlayer {
   @override
   Future<void> pause() async {
     playing = false;
+    _emit();
+  }
+
+  void complete(Duration duration) {
+    position = duration;
+    processingState = ProcessingState.completed;
     _emit();
   }
 
@@ -279,6 +286,90 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'both spatial modes react to completion, replay and song changes',
+    (tester) async {
+      final player = await _mount(tester, const Size(390, 844));
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
+      await tester.pumpAndSettle();
+      bool completed() =>
+          tester.widget<SpatialSky>(find.byType(SpatialSky)).completed;
+
+      controls(tester).onPlay();
+      await tester.pump();
+      controls(tester).onPlay();
+      await tester.pump();
+      expect(player.playing, isFalse);
+      expect(completed(), isFalse);
+
+      controls(tester).onPlay();
+      await tester.pump();
+      player.complete(controls(tester).duration);
+      await tester.pump();
+      expect(player.playing, isTrue);
+      expect(controls(tester).playing, isFalse);
+      expect(completed(), isTrue);
+      await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
+      await tester.pump();
+      expect(find.byType(SpatialPlayer), findsOneWidget);
+      expect(completed(), isTrue);
+
+      controls(tester).onPlay();
+      await tester.pump();
+      expect(player.position, Duration.zero);
+      expect(player.assets, [
+        beWhatYouWannaBe.audioAsset,
+        beWhatYouWannaBe.audioAsset,
+      ]);
+      expect(controls(tester).playing, isTrue);
+      expect(completed(), isFalse);
+
+      player.complete(controls(tester).duration);
+      await tester.pump();
+      expect(completed(), isTrue);
+      await select(tester, stay);
+      expect(controls(tester).song, stay);
+      expect(controls(tester).playing, isFalse);
+      expect(completed(), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  for (final size in const [Size(320, 568), Size(390, 844), Size(1600, 1000)]) {
+    testWidgets('spatial lines cover the entire preview at $size', (
+      tester,
+    ) async {
+      await _mount(tester, size);
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      final view = find.byType(LyricView);
+      final stage = tester.getRect(find.byType(ShowLyric));
+      // Ordinary presets keep the header and footer outside the viewport.
+      expect(tester.getRect(view).top, greaterThan(stage.top));
+      expect(tester.getRect(view).bottom, lessThan(stage.bottom));
+
+      state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
+      await tester.pumpAndSettle();
+      controls(tester).onSeek(const Duration(seconds: 2));
+      controls(tester).onPlay();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final sky = tester.getRect(find.byType(SpatialSky));
+      expect(tester.getRect(view), sky);
+      expect(
+        view,
+        paints
+          ..clipRect(rect: Offset.zero & sky.size)
+          ..line(),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('both spatial previews share the sky without a cover column', (
     tester,

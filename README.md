@@ -127,6 +127,8 @@ The library includes nine presets. The default is `LyricPresets.aurora`. All use
 
 In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player](example/lib/spatial_player.dart). Both modes tint the sky with the current cover. Lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls.
 
+The first lyric enters from the right and the last one leaves to the left. The lines continue moving through the outro and fade into a drifting star field when playback finishes. Pausing holds the current frame.
+
 Use `LyricView` as the body of your `Scaffold`. Overlay the controls in `sceneBuilder` and reserve reading space with vertical preset padding. To extend only the lines across the screen, constrain the supplied `lyrics` widget separately.
 
 ```dart

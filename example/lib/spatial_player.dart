@@ -17,6 +17,7 @@ class SpatialPlayer extends StatelessWidget {
     required this.playback,
     required this.onExit,
     required this.onToggleLines,
+    this.completed = false,
     this.coverAsset,
     this.onLineTap,
   });
@@ -26,6 +27,7 @@ class SpatialPlayer extends StatelessWidget {
   final Widget playback;
   final VoidCallback onExit;
   final VoidCallback onToggleLines;
+  final bool completed;
   final String? coverAsset;
   final ValueChanged<LyricLineDetails>? onLineTap;
 
@@ -115,19 +117,20 @@ class SpatialPlayer extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              SpatialSky(coverAsset: coverAsset),
-              LyricView(
-                controller: controller,
-                preset: fitLyricText(
-                  preset,
-                  readingSize,
-                ).copyWith(padding: padding),
-                onLineTap: onLineTap,
-                sceneBuilder: (context, lyrics) => Stack(
-                  fit: StackFit.expand,
-                  children: [lyrics, SpatialSky.shade, controls],
+              SpatialSky(coverAsset: coverAsset, completed: completed),
+              SpatialOutro(
+                completed: completed,
+                child: LyricView(
+                  controller: controller,
+                  preset: fitLyricText(
+                    preset,
+                    readingSize,
+                  ).copyWith(padding: padding),
+                  onLineTap: onLineTap,
                 ),
               ),
+              SpatialSky.shade,
+              controls,
             ],
           ),
         ),
@@ -136,10 +139,32 @@ class SpatialPlayer extends StatelessWidget {
   }
 }
 
+/// Some tracks end before the last timed word has had time to leave.
+/// Fade the remaining scene on completion, keeping the controls available.
+class SpatialOutro extends StatelessWidget {
+  const SpatialOutro({super.key, required this.completed, required this.child});
+  final bool completed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: completed,
+    child: AnimatedOpacity(
+      opacity: completed ? 0 : 1,
+      duration: completed && !MediaQuery.disableAnimationsOf(context)
+          ? const Duration(milliseconds: 900)
+          : Duration.zero,
+      curve: Curves.easeInOut,
+      child: child,
+    ),
+  );
+}
+
 /// Keep the sky and artwork independent of camera and transport repaints.
 class SpatialSky extends StatelessWidget {
-  const SpatialSky({super.key, this.coverAsset});
+  const SpatialSky({super.key, this.coverAsset, this.completed = false});
   final String? coverAsset;
+  final bool completed;
 
   // Apply the same contrast gradient in Studio and behind the player controls.
   static const shade = IgnorePointer(
@@ -191,20 +216,71 @@ class SpatialSky extends StatelessWidget {
             ),
             child: const SizedBox.expand(),
           );
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    const stars = RepaintBoundary(child: CustomPaint(painter: _StarsPainter()));
     return RepaintBoundary(
-      child: CustomPaint(
-        painter: const _SkyPainter(),
-        foregroundPainter: const _StarsPainter(),
-        child: MediaQuery.disableAnimationsOf(context)
-            ? light
-            : AnimatedSwitcher(
-                duration: const Duration(milliseconds: 650),
-                switchInCurve: Curves.easeInOut,
-                switchOutCurve: Curves.easeInOut,
-                child: light,
-              ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: const _SkyPainter(),
+            child: reduced
+                ? light
+                : AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 650),
+                    switchInCurve: Curves.easeInOut,
+                    switchOutCurve: Curves.easeInOut,
+                    child: light,
+                  ),
+          ),
+          Positioned.fill(
+            left: -20,
+            right: -20,
+            top: -20,
+            bottom: -20,
+            child: completed && !reduced
+                ? const _StarDrift(child: stars)
+                : stars,
+          ),
+        ],
       ),
     );
+  }
+}
+
+/// Move a cached star layer without repainting the sky or sampling the player.
+class _StarDrift extends StatefulWidget {
+  const _StarDrift({required this.child});
+  final Widget child;
+
+  @override
+  State<_StarDrift> createState() => _StarDriftState();
+}
+
+class _StarDriftState extends State<_StarDrift>
+    with SingleTickerProviderStateMixin {
+  late final _orbit = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 22),
+  )..repeat();
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _orbit,
+    child: widget.child,
+    builder: (_, child) {
+      final angle = _orbit.value * 2 * math.pi;
+      return Transform.translate(
+        offset: Offset(16 * math.sin(angle), 9 * (math.cos(angle) - 1)),
+        child: child,
+      );
+    },
+  );
+
+  @override
+  void dispose() {
+    _orbit.dispose();
+    super.dispose();
   }
 }
 

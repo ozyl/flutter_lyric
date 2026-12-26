@@ -31,6 +31,8 @@ translations come from the song files and stay in their original languages.
 - Apple Music is the first gallery entry and is selected when Studio opens.
 - Nine styles use the library's `LyricPresets` directly. Editorial, Neon, Letter
   and Terminal are custom Studio styles.
+- In the Spatial preview, lines extend behind the header and footer to the
+  edges of the card. The lyrics stay between the labels.
 - Select **Spatial → Immersive** (空间 → 沉浸播放) and press Play. Lyrics and
   lines travel to the screen edges behind the controls. The active lyric
   settles between the header and transport. Use the bottom controls to pause
@@ -39,6 +41,10 @@ translations come from the song files and stay in their original languages.
   With Reduce Motion on, the colors change immediately. Tracks without
   artwork keep the blue star field. Return to Studio with the top-left down
   arrow, Esc or system Back.
+- The first lyric enters from the right. The last lyric leaves to the left
+  after the final word, and lines keep moving during the instrumental outro.
+  When the audio finishes, the scene fades to drifting stars. Pausing holds
+  the current frame. Reduce Motion skips the fade and star movement.
 - Tap the sparkles at the top right to toggle the lines while keeping the
   camera motion. This updates **Motion → Spatial lines** (动效 → 空间线条)
   in the draft. In **Motion**, choose a line color or match the active lyric,
@@ -130,8 +136,8 @@ translations come from the song files and stay in their original languages.
 - `studio_state.dart`: independent drafts and bounded undo/redo histories.
 - `preset_gallery.dart`: one gallery with desktop cards and a mobile strip.
 - `show_lyric.dart`: live stage, anchor guide and lyric selection overlays.
-- [`spatial_player.dart`](lib/spatial_player.dart) uses `LyricView.sceneBuilder`
-  to place the lyric viewport and playback controls over full-screen lines.
+- [`spatial_player.dart`](lib/spatial_player.dart) overlays the controls on a
+  full-screen `LyricView` and shares the sky and outro with the preview.
 - `edit_preset.dart`: grouped configuration controls.
 - `preset_help.dart`: effect descriptions and public API field references.
 - `preset_export.dart`: standalone Dart configuration snippets for integration.
@@ -142,6 +148,9 @@ translations come from the song files and stay in their original languages.
 
 Run `flutter pub get`, then `flutter run -d macos` or `flutter run -d chrome`.
 Run `flutter test` for preset/history, responsive layout and interaction tests.
+Run `flutter test integration_test/spatial_test.dart -d macos` to check
+immersive playback, pause, natural completion, replay and the line toggle
+with the player muted.
 Run `flutter test integration_test/playback_test.dart -d macos` to verify real
 audio playback, pause, seeking and a minute of continuous lyric effect changes.
 Run `flutter test integration_test/playback_start_test.dart -d macos` to check

@@ -8,6 +8,63 @@ import 'package:flutter_lyric_example/spatial_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('only completion fades the scene and drifts the star layer', (
+    tester,
+  ) async {
+    Future<void> show({required bool completed, bool reduced = false}) =>
+        tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SpatialSky(completed: completed),
+                  SpatialOutro(
+                    completed: completed,
+                    child: const SizedBox.expand(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+    double opacity() => tester
+        .widget<FadeTransition>(
+          find.descendant(
+            of: find.byType(SpatialOutro),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+    final drift = find.descendant(
+      of: find.byType(SpatialSky),
+      matching: find.byType(Transform),
+    );
+
+    await show(completed: false);
+    expect(opacity(), 1);
+    expect(drift, findsNothing);
+    await show(completed: true);
+    final start = tester.widget<Transform>(drift).transform;
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(opacity(), 0);
+    expect(tester.widget<Transform>(drift).transform, isNot(start));
+    await show(completed: false);
+    await tester.pump();
+    expect(opacity(), 1);
+    expect(drift, findsNothing);
+    await show(completed: true, reduced: true);
+    await tester.pump();
+    expect(opacity(), 0);
+    expect(drift, findsNothing);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
   testWidgets('spatial sky blends covers and respects reduced motion', (
     tester,
   ) async {

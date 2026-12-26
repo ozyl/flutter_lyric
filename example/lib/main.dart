@@ -66,9 +66,13 @@ class _MyAppState extends State<MyApp> {
     unawaited(_load(_song));
   }
 
-  Future<void> _load(DemoSong song) async {
+  Future<void> _load(
+    DemoSong song, {
+    Duration initialPosition = Duration.zero,
+  }) async {
     final resume =
         _player.playing && _player.processingState != ProcessingState.completed;
+    final existing = song == _song ? _controller.document : null;
     setState(() {
       _song = song;
       _loading = true;
@@ -80,11 +84,11 @@ class _MyAppState extends State<MyApp> {
       // Replacing a playlist in just_audio_web can reuse the first source's
       // cached player. Release that backend before loading the selected song.
       await _player.stop();
-      final document = await song.loadLyrics();
+      final document = existing ?? await song.loadLyrics();
       if (!mounted) return;
       final duration = await _player.setAsset(
         song.audioAsset,
-        initialPosition: Duration.zero,
+        initialPosition: initialPosition,
       );
       if (!mounted) return;
       _controller.loadDocument(document);
@@ -126,8 +130,14 @@ class _MyAppState extends State<MyApp> {
   Future<void> _seek(Duration position, {bool play = false}) async {
     if (_loading || _error != null) return;
     try {
-      await _player.seek(position);
-      if (play && mounted) unawaited(_play());
+      if (_player.processingState == ProcessingState.completed) {
+        // The macOS media_kit backend can stay completed after seeking.
+        // Reopen the same asset so the player clock can advance again.
+        await _load(_song, initialPosition: position);
+      } else {
+        await _player.seek(position);
+      }
+      if (play && mounted && _error == null) unawaited(_play());
     } catch (_) {
       if (mounted) {
         setState(
@@ -140,13 +150,11 @@ class _MyAppState extends State<MyApp> {
   Future<void> _toggle() async {
     if (_loading || _error != null) return;
     try {
-      if (_player.playing &&
-          _player.processingState != ProcessingState.completed) {
+      if (_player.processingState == ProcessingState.completed) {
+        await _seek(Duration.zero, play: true);
+      } else if (_player.playing) {
         await _player.pause();
       } else {
-        if (_player.processingState == ProcessingState.completed) {
-          await _seek(Duration.zero);
-        }
         unawaited(_play());
       }
     } catch (_) {
@@ -177,40 +185,44 @@ class _MyAppState extends State<MyApp> {
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
-      child: LyricStudio(
-        song: _song,
-        language: _language,
-        onLanguageChanged: (language) {
-          setState(() => _language = language);
-          unawaited(language.save());
-        },
-        controller: _controller,
-        onLineTap: (details) =>
-            unawaited(_seek(details.seekPosition, play: true)),
-        onTogglePlayback: () => unawaited(_toggle()),
-        playback: StreamBuilder<PlayerState>(
-          stream: _player.playerStateStream,
-          builder: (context, state) => StreamBuilder<Duration>(
-            stream: _player.positionStream,
-            builder: (context, _) => PlaybackControls(
-              key: ValueKey(_song.id),
-              song: _song,
-              onSongSelected: _selectSong,
-              position: _loading ? Duration.zero : _controller.position,
-              duration: _duration,
-              // Remounting the controls can precede the next player event.
-              playing:
-                  (state.data?.playing ?? _player.playing) &&
-                  (state.data?.processingState ?? _player.processingState) !=
-                      ProcessingState.completed,
-              loading: _loading,
-              error: _error?.of(context),
-              onRetry: () => unawaited(_load(_song)),
-              onPlay: () => unawaited(_toggle()),
-              onSeek: (value) => unawaited(_seek(value)),
+      child: StreamBuilder<PlayerState>(
+        stream: _player.playerStateStream,
+        builder: (context, snapshot) {
+          final state =
+              snapshot.data ??
+              PlayerState(_player.playing, _player.processingState);
+          // just_audio can keep playing true after reaching the end.
+          final completed = state.processingState == ProcessingState.completed;
+          return LyricStudio(
+            song: _song,
+            completed: !_loading && completed,
+            language: _language,
+            onLanguageChanged: (language) {
+              setState(() => _language = language);
+              unawaited(language.save());
+            },
+            controller: _controller,
+            onLineTap: (details) =>
+                unawaited(_seek(details.seekPosition, play: true)),
+            onTogglePlayback: () => unawaited(_toggle()),
+            playback: StreamBuilder<Duration>(
+              stream: _player.positionStream,
+              builder: (context, _) => PlaybackControls(
+                key: ValueKey(_song.id),
+                song: _song,
+                onSongSelected: _selectSong,
+                position: _loading ? Duration.zero : _controller.position,
+                duration: _duration,
+                playing: state.playing && !completed,
+                loading: _loading,
+                error: _error?.of(context),
+                onRetry: () => unawaited(_load(_song)),
+                onPlay: () => unawaited(_toggle()),
+                onSeek: (value) => unawaited(_seek(value)),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     ),
   );

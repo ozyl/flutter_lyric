@@ -19,6 +19,7 @@ class ShowLyric extends StatelessWidget {
     required this.preset,
     this.song,
     this.showArtwork = false,
+    this.completed = false,
     this.onLineTap,
     this.onExitComparison,
     this.original = false,
@@ -30,6 +31,7 @@ class ShowLyric extends StatelessWidget {
   final LyricPreset preset;
   final DemoSong? song;
   final bool showArtwork;
+  final bool completed;
   final ValueChanged<LyricLineDetails>? onLineTap;
   final VoidCallback? onExitComparison;
   final bool original;
@@ -63,8 +65,12 @@ class ShowLyric extends StatelessWidget {
       child: Stack(
         children: [
           if (preset.hasCamera) ...[
-            Positioned.fill(child: SpatialSky(coverAsset: song?.coverAsset)),
-            const Positioned.fill(child: SpatialSky.shade),
+            Positioned.fill(
+              child: SpatialSky(
+                coverAsset: song?.coverAsset,
+                completed: completed,
+              ),
+            ),
           ] else ...[
             Positioned(
               right: -120,
@@ -103,168 +109,191 @@ class ShowLyric extends StatelessWidget {
               ),
             ),
           ],
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (showHeader)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 18, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            StudioLabel(
-                              original
-                                  ? context.tr('Original', '原始配置')
-                                  : context.tr('Preview', '实时预览'),
-                              color: Colors.white54,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              demo.name.of(context),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (onExitComparison != null)
-                        Tooltip(
-                          message: context.tr('Back to preview', '返回预览'),
-                          child: TextButton.icon(
-                            onPressed: onExitComparison,
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              backgroundColor: Colors.black26,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                            ),
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              size: 16,
-                            ),
-                            label: Text(context.tr('Back', '返回')),
-                          ),
-                        )
-                      else
-                        Tooltip(
-                          message:
-                              preset.displayMode == LyricDisplayMode.activeLine
-                              ? context.tr('Single line', '单行模式')
-                              : context.tr('Multiple lines', '多行模式'),
-                          child: Icon(
-                            preset.displayMode == LyricDisplayMode.activeLine
-                                ? Icons.short_text_rounded
-                                : Icons.notes_rounded,
-                            color: demo.accent,
-                            size: 24,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => _PreviewRow(
-                    presetId: demo.id,
-                    song: showArtwork ? song : null,
-                    size: constraints.biggest,
-                    lyricsBuilder: (mirrored, size) => Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        LyricView(
-                          controller: controller,
-                          preset: fitLyricText(preset, size).copyWith(
-                            edgeTransform: mirrored
-                                ? preset.edgeTransform.mirrored()
-                                : preset.edgeTransform,
-                            selectionBackgroundBuilder: selectionBackground,
-                            selectionForegroundBuilder: selectionForeground,
-                          ),
-                          onLineTap: onLineTap,
-                        ),
-                        if (showGuide)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            top: preset.activeAnchor
-                                .resolve(constraints.maxHeight)
-                                .clamp(0, constraints.maxHeight - 1),
-                            child: IgnorePointer(
-                              child: Container(
-                                height: 1,
-                                color: demo.accent.withValues(alpha: .55),
-                              ),
-                            ),
-                          ),
-                        if (showGuide)
-                          Positioned(
-                            right: 10,
-                            top:
-                                (preset.activeAnchor.resolve(
-                                          constraints.maxHeight,
-                                        ) -
-                                        20)
-                                    .clamp(0, constraints.maxHeight - 20),
-                            child: IgnorePointer(
-                              child: Text(
-                                context.tr('Anchor', '锚点'),
-                                style: TextStyle(
-                                  fontSize: 8,
-                                  letterSpacing: 1.5,
-                                  color: demo.accent,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+          _frame(
+            context,
+            labels: !preset.hasCamera,
+            child: LayoutBuilder(
+              builder: (context, constraints) => _PreviewRow(
+                presetId: demo.id,
+                song: showArtwork ? song : null,
+                size: constraints.biggest,
+                lyricsBuilder: _lyrics,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _interactionHint(context),
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ValueListenableBuilder<int?>(
-                      valueListenable: controller.activeLineIndexListenable,
-                      builder: (_, index, _) => Text(
-                        '${((index ?? -1) + 1).toString().padLeft(2, '0')} / ${controller.document?.lines.length ?? 0}',
-                        style: const TextStyle(
-                          color: Colors.white38,
-                          fontSize: 10,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
     ),
   );
+
+  Widget _lyrics(bool mirrored, Size size) {
+    final view = LyricView(
+      controller: controller,
+      preset: fitLyricText(preset, size).copyWith(
+        edgeTransform: mirrored
+            ? preset.edgeTransform.mirrored()
+            : preset.edgeTransform,
+        selectionBackgroundBuilder: selectionBackground,
+        selectionForegroundBuilder: selectionForeground,
+      ),
+      onLineTap: onLineTap,
+      sceneBuilder: preset.hasCamera
+          ? (context, lyrics) => Stack(
+              fit: StackFit.expand,
+              children: [
+                SpatialSky.shade,
+                _frame(
+                  context,
+                  child: _withGuide(
+                    SpatialOutro(completed: completed, child: lyrics),
+                  ),
+                ),
+              ],
+            )
+          : null,
+    );
+    return preset.hasCamera ? view : _withGuide(view);
+  }
+
+  // Spatial lines fill the card behind the labels. Only the supplied lyric
+  // viewport lives between them. Keep the cover split mounted in either mode.
+  Widget _frame(
+    BuildContext context, {
+    required Widget child,
+    bool labels = true,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (labels && showHeader)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 18, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    StudioLabel(
+                      original
+                          ? context.tr('Original', '原始配置')
+                          : context.tr('Preview', '实时预览'),
+                      color: Colors.white54,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      demo.name.of(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onExitComparison != null)
+                Tooltip(
+                  message: context.tr('Back to preview', '返回预览'),
+                  child: TextButton.icon(
+                    onPressed: onExitComparison,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.black26,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                    label: Text(context.tr('Back', '返回')),
+                  ),
+                )
+              else
+                Tooltip(
+                  message: preset.displayMode == LyricDisplayMode.activeLine
+                      ? context.tr('Single line', '单行模式')
+                      : context.tr('Multiple lines', '多行模式'),
+                  child: Icon(
+                    preset.displayMode == LyricDisplayMode.activeLine
+                        ? Icons.short_text_rounded
+                        : Icons.notes_rounded,
+                    color: demo.accent,
+                    size: 24,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      if (labels) const SizedBox(height: 12),
+      Expanded(key: const ValueKey('preview-content'), child: child),
+      if (labels)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _interactionHint(context),
+                  style: const TextStyle(color: Colors.white54, fontSize: 10),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ValueListenableBuilder<int?>(
+                valueListenable: controller.activeLineIndexListenable,
+                builder: (_, index, _) => Text(
+                  '${((index ?? -1) + 1).toString().padLeft(2, '0')} / ${controller.document?.lines.length ?? 0}',
+                  style: const TextStyle(
+                    color: Colors.white38,
+                    fontSize: 10,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+
+  Widget _withGuide(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        fit: StackFit.expand,
+        children: [
+          child,
+          if (showGuide)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: preset.activeAnchor
+                  .resolve(constraints.maxHeight)
+                  .clamp(0, constraints.maxHeight - 1),
+              child: IgnorePointer(
+                child: Container(
+                  height: 1,
+                  color: demo.accent.withValues(alpha: .55),
+                ),
+              ),
+            ),
+          if (showGuide)
+            Positioned(
+              right: 10,
+              top: (preset.activeAnchor.resolve(constraints.maxHeight) - 20)
+                  .clamp(0, constraints.maxHeight - 20),
+              child: IgnorePointer(
+                child: Text(
+                  context.tr('Anchor', '锚点'),
+                  style: TextStyle(
+                    fontSize: 8,
+                    letterSpacing: 1.5,
+                    color: demo.accent,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Keep the lyric view mounted when switching songs, orientation or sides.

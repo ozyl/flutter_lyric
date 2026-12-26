@@ -20,6 +20,7 @@ class LyricStudio extends StatefulWidget {
     required this.controller,
     required this.playback,
     this.song,
+    this.completed = false,
     this.language = StudioLanguage.system,
     this.onLanguageChanged,
     this.onLineTap,
@@ -29,6 +30,7 @@ class LyricStudio extends StatefulWidget {
   final LyricController controller;
   final Widget playback;
   final DemoSong? song;
+  final bool completed;
   final StudioLanguage language;
   final ValueChanged<StudioLanguage>? onLanguageChanged;
   final ValueChanged<LyricLineDetails>? onLineTap;
@@ -176,6 +178,7 @@ class _LyricStudioState extends State<LyricStudio> {
                 controller: _controller,
                 preset: _state.preset,
                 coverAsset: widget.song?.coverAsset,
+                completed: widget.completed,
                 playback: widget.playback,
                 onLineTap: widget.onLineTap,
                 onExit: () => setState(() => _focus = false),
@@ -519,6 +522,7 @@ class _LyricStudioState extends State<LyricStudio> {
     VoidCallback? onExitComparison,
   }) => ShowLyric(
     song: widget.song,
+    completed: widget.completed,
     showArtwork: original
         ? _state.selected.preset.hasPerspective
         : _state.showArtwork,
