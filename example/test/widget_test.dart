@@ -2,6 +2,7 @@
 
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
@@ -151,6 +152,56 @@ void main() {
     );
     await pumpStudio(tester);
     return (state, controller);
+  }
+
+  for (final size in [
+    const Size(320, 568),
+    const Size(844, 390),
+    const Size(1440, 900),
+  ]) {
+    testWidgets('immersive Spatial player keeps controls clear at $size', (
+      tester,
+    ) async {
+      final (state, controller) = await mount(tester, size);
+      state.select(demoPresets.singleWhere((item) => item.id == 'spatial'));
+      await tester.pumpAndSettle();
+      final open = find.byKey(const ValueKey('open-spatial-player'));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.byType(PresetGallery), findsNothing);
+      expect(tester.getRect(find.byType(LyricView)), Offset.zero & size);
+      expect(controller.attachedViewIds, hasLength(1));
+      final lyrics = tester.getRect(find.byType(LyricViewport));
+      final back = find.byKey(const ValueKey('exit-spatial-player'));
+      expect(lyrics.top, greaterThanOrEqualTo(tester.getRect(back).bottom));
+      expect(lyrics.height, greaterThan(100));
+      expect(
+        lyrics.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(PlaybackControls)).top),
+      );
+      await tester.tap(find.byIcon(Icons.forward_10_rounded));
+      await tester.pumpAndSettle();
+      expect(controller.position, const Duration(seconds: 10));
+      await tester.tap(find.byKey(const ValueKey('player-spatial-lines')));
+      await tester.pumpAndSettle();
+      final view = tester.widget<LyricView>(find.byType(LyricView));
+      expect(view.preset!.camera.showLines, isFalse);
+      expect(view.preset!.hasCamera, isTrue);
+      expect(view.controller, same(controller));
+      if (size.width > 1000) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      } else if (size.width < 400) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.tap(back);
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(PresetGallery), findsOneWidget);
+      expect(state.preset.camera.showLines, isFalse);
+      expect(controller.position, const Duration(seconds: 10));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final name in [

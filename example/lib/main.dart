@@ -198,9 +198,11 @@ class _MyAppState extends State<MyApp> {
               onSongSelected: _selectSong,
               position: _loading ? Duration.zero : _controller.position,
               duration: _duration,
+              // Remounting the controls can precede the next player event.
               playing:
-                  (state.data?.playing ?? false) &&
-                  state.data?.processingState != ProcessingState.completed,
+                  (state.data?.playing ?? _player.playing) &&
+                  (state.data?.processingState ?? _player.processingState) !=
+                      ProcessingState.completed,
               loading: _loading,
               error: _error?.of(context),
               onRetry: () => unawaited(_load(_song)),

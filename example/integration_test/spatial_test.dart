@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
+import 'package:flutter_lyric_example/just_audio_progress_source.dart';
 import 'package:flutter_lyric_example/main.dart' as app;
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,14 +19,18 @@ void main() {
     await tester.pump();
     PlaybackControls controls() =>
         tester.widget<PlaybackControls>(find.byType(PlaybackControls));
-    final deadline = DateTime.now().add(const Duration(seconds: 20));
-    while (controls().loading && DateTime.now().isBefore(deadline)) {
-      await tester.pump(const Duration(milliseconds: 50));
+    Future<void> waitFor(bool Function() condition) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      while (!condition() && DateTime.now().isBefore(deadline)) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(condition(), isTrue);
+      expect(controls().error, isNull);
     }
-    expect(controls().loading, isFalse);
-    expect(controls().error, isNull);
-    LyricPreset preset() =>
-        tester.widget<LyricView>(find.byType(LyricView)).preset!;
+
+    await waitFor(() => !controls().loading);
+    LyricView view() => tester.widget<LyricView>(find.byType(LyricView));
+    LyricPreset preset() => view().preset!;
 
     final card = find.byKey(const ValueKey('preset-spatial'));
     await tester.ensureVisible(card);
@@ -35,6 +40,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(preset().hasCamera, isTrue);
     expect(preset().camera.showLines, isTrue);
+    final controller = view().controller;
+    final source = controller.progressSource! as JustAudioProgressSource;
+    await source.player.setVolume(0);
+    controls().onSeek(const Duration(seconds: 3));
+    await waitFor(
+      () => controller.position >= const Duration(milliseconds: 2900),
+    );
+    final before = controller.activeLineIndex;
+    controls().onPlay();
+    await waitFor(() => controls().playing);
+    await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
+    await tester.pump();
+    expect(view().sceneBuilder, isNotNull);
+    expect(view().controller, same(controller));
+    await waitFor(
+      () => controls().playing && controller.activeLineIndex != before,
+    );
+    controls().onPlay();
+    await waitFor(() => !controls().playing);
+    await tester.tap(find.byKey(const ValueKey('exit-spatial-player')));
+    await tester.pumpAndSettle();
+    expect(view().sceneBuilder, isNull);
+    expect(view().controller, same(controller));
     if (find.byType(EditPreset).evaluate().isEmpty) {
       await tester.tap(find.byIcon(Icons.tune_rounded));
       await tester.pumpAndSettle();

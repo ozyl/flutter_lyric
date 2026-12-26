@@ -1,6 +1,7 @@
 import 'dart:ui' show ClipOp;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
 import 'package:flutter_lyric/src/view/lyric_view_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support.dart';
@@ -65,6 +66,68 @@ void main() {
     expect(s.visibleIndices, [1, 0]);
     s.painter!.paint(timed, s.size);
     expect(timed.layers, 2, reason: 'Only the two timed word masks');
+  });
+
+  testWidgets('a single camera fills the scene outside the lyric viewport',
+      (tester) async {
+    final controller = LyricController()..load(lyrics);
+    addTearDown(controller.dispose);
+    var builds = 0;
+    int? tapped;
+    Future<void> show({bool lines = true, bool reduced = false}) =>
+        tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: LyricView(
+              controller: controller,
+              preset: spatial.copyWith(
+                  interactive: true,
+                  camera: LyricCamera.spatial(showLines: lines)),
+              onLineTap: (details) => tapped = details.index,
+              sceneBuilder: (context, lyrics) {
+                builds++;
+                return Padding(
+                    padding: const EdgeInsets.fromLTRB(60, 100, 120, 200),
+                    child: lyrics);
+              },
+            ),
+          ),
+        ));
+
+    await show();
+    final s = session(tester);
+    final scene = tester.getSize(find.byType(LyricView));
+    expect(controller.attachedViewIds, hasLength(1));
+    expect(s.size, Size(scene.width - 180, scene.height - 300));
+    expect(_strokes(s), isEmpty, reason: 'No duplicate strokes inside lyrics');
+    final background =
+        find.byWidgetPredicate((w) => w is CustomPaint && w.painter != null);
+    List<Offset> lines() {
+      final canvas = _RecordingCanvas();
+      final painter = tester.widget<CustomPaint>(background).painter!;
+      painter.paint(canvas, tester.getSize(background));
+      expect(canvas.clips, [Offset.zero & scene]);
+      return canvas.lines;
+    }
+
+    final before = lines();
+    expect(before, isNotEmpty);
+    final initialBuilds = builds;
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    expect(lines(), isNot(before));
+    expect(builds, initialBuilds);
+    final viewport = tester.getRect(find.byType(LyricViewport));
+    await tester.tapAt(const Offset(10, 10));
+    expect(tapped, isNull);
+    await tester.tapAt(viewport.topLeft + s.cameraTextBounds(0).center);
+    expect(tapped, 0);
+    await show(reduced: true);
+    expect(lines(), isEmpty);
+    await show(lines: false);
+    expect(background, findsNothing);
+    expect(session(tester).cameraFrame, isNotNull);
   });
 
   testWidgets('credits a few frames apart keep one viewpoint', (tester) async {

@@ -7,6 +7,7 @@ import 'demo_songs.dart';
 import 'edit_preset.dart';
 import 'preset_gallery.dart';
 import 'show_lyric.dart';
+import 'spatial_player.dart';
 import 'studio_localizations.dart';
 import 'studio_state.dart';
 import 'studio_theme.dart';
@@ -167,112 +168,135 @@ class _LyricStudioState extends State<LyricStudio> {
     child: Focus(
       autofocus: true,
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _state,
-            builder: (context, _) => LayoutBuilder(
-              builder: (context, constraints) {
-                if (_sheetOpen) {
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: _sheetExtent,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: _stage(false),
-                      ),
-                      builder: (_, extent, stage) => SizedBox(
-                        height: (constraints.maxHeight * (1 - extent)).clamp(
-                          260.0,
-                          double.infinity,
-                        ),
-                        child: stage,
-                      ),
+        body: ListenableBuilder(
+          listenable: _state,
+          builder: (context, _) {
+            if (_focus && _state.preset.hasCamera) {
+              return SpatialPlayer(
+                controller: _controller,
+                preset: _state.preset,
+                playback: widget.playback,
+                onLineTap: widget.onLineTap,
+                onExit: () => setState(() => _focus = false),
+                onToggleLines: () {
+                  final camera = _state.preset.camera;
+                  _state.update(
+                    _state.preset.copyWith(
+                      camera: camera.copyWith(showLines: !camera.showLines),
                     ),
                   );
-                }
-                // Preserve useful preview space on landscape phones and split windows.
-                final desktop =
-                    constraints.maxWidth >= 1180 &&
-                    constraints.maxHeight >= 620;
-                final rail =
-                    constraints.maxWidth >= 860 && constraints.maxHeight >= 580;
-                final content = Column(
-                  children: [
-                    _header(constraints.maxWidth),
-                    if (!_focus && !rail)
-                      SizedBox(
-                        height: 88,
+                },
+              );
+            }
+            return SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (_sheetOpen) {
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _sheetExtent,
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: PresetGallery(state: _state, horizontal: true),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: _stage(false),
+                        ),
+                        builder: (_, extent, stage) => SizedBox(
+                          height: (constraints.maxHeight * (1 - extent)).clamp(
+                            260.0,
+                            double.infinity,
+                          ),
+                          child: stage,
                         ),
                       ),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          rail ? 28 : 16,
-                          12,
-                          rail ? 28 : 16,
-                          16,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (!_focus && rail) ...[
-                              SizedBox(
-                                width: 224,
-                                child: PresetGallery(state: _state),
-                              ),
-                              const SizedBox(width: 22),
-                            ],
-                            Expanded(
-                              child: Column(
-                                children: [
-                                  _stageToolbar(
-                                    desktop && !_focus,
-                                    constraints.maxWidth,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Expanded(child: _stages()),
-                                  const SizedBox(height: 12),
-                                  widget.playback,
-                                ],
-                              ),
+                    );
+                  }
+                  // Preserve useful preview space on landscape phones and split windows.
+                  final desktop =
+                      constraints.maxWidth >= 1180 &&
+                      constraints.maxHeight >= 620;
+                  final rail =
+                      constraints.maxWidth >= 860 &&
+                      constraints.maxHeight >= 580;
+                  final content = Column(
+                    children: [
+                      _header(constraints.maxWidth),
+                      if (!_focus && !rail)
+                        SizedBox(
+                          height: 88,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: PresetGallery(
+                              state: _state,
+                              horizontal: true,
                             ),
-                            if (!_focus && desktop) ...[
-                              const SizedBox(width: 22),
-                              Container(
-                                width: 318,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFAFAF6),
-                                  border: Border.all(color: studioLine),
-                                  borderRadius: BorderRadius.circular(22),
+                          ),
+                        ),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            rail ? 28 : 16,
+                            12,
+                            rail ? 28 : 16,
+                            16,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (!_focus && rail) ...[
+                                SizedBox(
+                                  width: 224,
+                                  child: PresetGallery(state: _state),
                                 ),
-                                clipBehavior: Clip.antiAlias,
-                                child: EditPreset(state: _state),
+                                const SizedBox(width: 22),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    _stageToolbar(
+                                      desktop && !_focus,
+                                      constraints.maxWidth,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Expanded(child: _stages()),
+                                    const SizedBox(height: 12),
+                                    widget.playback,
+                                  ],
+                                ),
                               ),
+                              if (!_focus && desktop) ...[
+                                const SizedBox(width: 22),
+                                Container(
+                                  width: 318,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFAFAF6),
+                                    border: Border.all(color: studioLine),
+                                    borderRadius: BorderRadius.circular(22),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: EditPreset(state: _state),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-                // Keep the transport on screen on small phones. Only very short
-                // windows, such as landscape phones, need an outer scroll view.
-                const minHeight = 568.0;
-                return constraints.maxHeight < minHeight
-                    ? SingleChildScrollView(
-                        child: SizedBox(height: minHeight, child: content),
-                      )
-                    : content;
-              },
-            ),
-          ),
+                    ],
+                  );
+                  // Keep the transport on screen on small phones. Only very short
+                  // windows, such as landscape phones, need an outer scroll view.
+                  const minHeight = 568.0;
+                  return constraints.maxHeight < minHeight
+                      ? SingleChildScrollView(
+                          child: SizedBox(height: minHeight, child: content),
+                        )
+                      : content;
+                },
+              ),
+            );
+          },
         ),
       ),
     ),
@@ -418,14 +442,40 @@ class _LyricStudioState extends State<LyricStudio> {
           _guide,
           () => setState(() => _guide = !_guide),
         ),
-        _tool(
-          _focus
-              ? context.tr('Exit focus mode', '退出专注')
-              : context.tr('Focus mode', '专注模式'),
-          _focus ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-          _focus,
-          () => setState(() => _focus = !_focus),
-        ),
+        if (_state.preset.hasCamera && width < 370)
+          IconButton.filled(
+            key: const ValueKey('open-spatial-player'),
+            tooltip: context.tr('Immersive', '沉浸播放'),
+            onPressed: () => setState(() => _focus = true),
+            icon: const Icon(Icons.fullscreen_rounded, size: 20),
+          )
+        else if (_state.preset.hasCamera)
+          FilledButton.icon(
+            key: const ValueKey('open-spatial-player'),
+            onPressed: () => setState(() => _focus = true),
+            icon: const Icon(Icons.fullscreen_rounded, size: 18),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                context.tr('Immersive', '沉浸播放'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 34),
+              maximumSize: const Size(106, 36),
+            ),
+          )
+        else
+          _tool(
+            _focus
+                ? context.tr('Exit focus mode', '退出专注')
+                : context.tr('Focus mode', '专注模式'),
+            _focus ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+            _focus,
+            () => setState(() => _focus = !_focus),
+          ),
         if (!hasEditor) ...[
           const SizedBox(width: 8),
           FilledButton.tonalIcon(

@@ -41,6 +41,14 @@ class _PlaybackControlsState extends State<PlaybackControls> {
       '${value.inMinutes.toString().padLeft(2, '0')}:${(value.inSeconds % 60).toString().padLeft(2, '0')}';
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const mint = Color(0xFFB3F5EF);
+    final muted = dark ? Colors.white70 : studioMuted;
+    final timeStyle = TextStyle(
+      fontSize: dark ? 11 : 10,
+      color: muted,
+      fontFamily: 'monospace',
+    );
     final max = widget.duration.inMilliseconds.toDouble();
     final ready = !widget.loading && widget.error == null && max > 0;
     final position = (_drag ?? widget.position.inMilliseconds.toDouble()).clamp(
@@ -50,11 +58,24 @@ class _PlaybackControlsState extends State<PlaybackControls> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 600;
+        final singleRow =
+            constraints.maxWidth >= 480 ||
+            (dark &&
+                MediaQuery.sizeOf(context).height < 480 &&
+                constraints.maxWidth >= 330);
+        final stacked = dark && !singleRow;
+        final coverSize = stacked ? 50.0 : 42.0;
         final transport = Row(
           mainAxisSize: MainAxisSize.min,
+          spacing: stacked
+              ? 22
+              : dark
+              ? 8
+              : 0,
           children: [
             IconButton(
               tooltip: context.tr('Back 10 seconds', '后退 10 秒'),
+              color: dark ? Colors.white : null,
               onPressed: ready
                   ? () => widget.onSeek(
                       Duration(
@@ -62,7 +83,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                       ),
                     )
                   : null,
-              icon: const Icon(Icons.replay_10_rounded, size: 22),
+              icon: Icon(Icons.replay_10_rounded, size: dark ? 26 : 22),
             ),
             IconButton.filled(
               tooltip: widget.loading
@@ -72,14 +93,19 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   : context.tr('Play', '播放'),
               onPressed: ready ? widget.onPlay : null,
               style: IconButton.styleFrom(
-                backgroundColor: studioInk,
-                foregroundColor: Colors.white,
+                backgroundColor: dark ? mint : studioInk,
+                foregroundColor: dark ? const Color(0xFF071B2F) : Colors.white,
+                minimumSize: dark ? Size.square(stacked ? 58 : 48) : null,
+                iconSize: dark ? 30 : null,
               ),
               icon: widget.loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: dark ? Colors.white : null,
+                      ),
                     )
                   : Icon(
                       widget.playing
@@ -89,6 +115,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
             ),
             IconButton(
               tooltip: context.tr('Forward 10 seconds', '前进 10 秒'),
+              color: dark ? Colors.white : null,
               onPressed: ready
                   ? () => widget.onSeek(
                       Duration(
@@ -96,7 +123,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                       ),
                     )
                   : null,
-              icon: const Icon(Icons.forward_10_rounded, size: 22),
+              icon: Icon(Icons.forward_10_rounded, size: dark ? 26 : 22),
             ),
           ],
         );
@@ -107,14 +134,14 @@ class _PlaybackControlsState extends State<PlaybackControls> {
               child: widget.song.coverAsset != null
                   ? Image.asset(
                       widget.song.coverAsset!,
-                      width: 42,
-                      height: 42,
+                      width: coverSize,
+                      height: coverSize,
                       fit: BoxFit.cover,
                     )
                   : Container(
-                      width: 42,
-                      height: 42,
-                      color: studioInk,
+                      width: coverSize,
+                      height: coverSize,
+                      color: dark ? Colors.white12 : studioInk,
                       child: const Icon(
                         Icons.music_note_rounded,
                         color: Colors.white,
@@ -131,8 +158,9 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                     widget.song.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      color: dark ? Colors.white : null,
+                      fontSize: dark ? 16 : 12,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -141,17 +169,13 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                     widget.song.artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, color: studioMuted),
+                    style: TextStyle(fontSize: dark ? 12 : 10, color: muted),
                   ),
                 ],
               ),
             ),
             if (widget.onSongSelected != null)
-              const Icon(
-                Icons.unfold_more_rounded,
-                size: 18,
-                color: studioMuted,
-              ),
+              Icon(Icons.unfold_more_rounded, size: 18, color: muted),
           ],
         );
         final songSelector = PopupMenuButton<DemoSong>(
@@ -170,7 +194,10 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   title: Text(song.title),
                   subtitle: Text(song.artist),
                   trailing: song == widget.song
-                      ? const Icon(Icons.check_rounded, color: studioAccent)
+                      ? Icon(
+                          Icons.check_rounded,
+                          color: dark ? mint : studioAccent,
+                        )
                       : null,
                 ),
               ),
@@ -181,15 +208,11 @@ class _PlaybackControlsState extends State<PlaybackControls> {
           children: [
             Text(
               _time(Duration(milliseconds: position.round())),
-              style: const TextStyle(
-                fontSize: 10,
-                color: studioMuted,
-                fontFamily: 'monospace',
-              ),
+              style: timeStyle,
             ),
             Expanded(
               child: SizedBox(
-                height: 28,
+                height: stacked ? 40 : 28,
                 child: Slider(
                   key: const ValueKey('playback-slider'),
                   value: position,
@@ -209,16 +232,68 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                 ),
               ),
             ),
-            Text(
-              _time(widget.duration),
-              style: const TextStyle(
-                fontSize: 10,
-                color: studioMuted,
-                fontFamily: 'monospace',
-              ),
-            ),
+            Text(_time(widget.duration), style: timeStyle),
           ],
         );
+        final controls = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!singleRow) ...[
+              songSelector,
+              if (!dark) ...[
+                const SizedBox(height: 6),
+                Center(child: transport),
+              ],
+            ] else
+              Row(
+                children: [
+                  Expanded(child: songSelector),
+                  if (wide) const SizedBox(width: 16),
+                  transport,
+                ],
+              ),
+            const SizedBox(height: 6),
+            if (widget.error == null)
+              progress
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.error!,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: dark
+                            ? const Color(0xFFFFBCAB)
+                            : Colors.deepOrange,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: widget.onRetry,
+                    child: Text(context.tr('Retry', '重试')),
+                  ),
+                ],
+              ),
+            if (stacked) ...[
+              const SizedBox(height: 6),
+              Center(child: transport),
+            ],
+          ],
+        );
+        if (dark) {
+          return SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 2,
+              activeTrackColor: mint,
+              inactiveTrackColor: Colors.white24,
+              thumbColor: mint,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+              overlayColor: mint.withValues(alpha: .14),
+            ),
+            child: controls,
+          );
+        }
         return Container(
           padding: EdgeInsets.fromLTRB(wide ? 20 : 12, 12, wide ? 20 : 12, 8),
           decoration: BoxDecoration(
@@ -226,44 +301,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: studioLine),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (constraints.maxWidth < 480) ...[
-                songSelector,
-                const SizedBox(height: 6),
-                Center(child: transport),
-              ] else
-                Row(
-                  children: [
-                    Expanded(child: songSelector),
-                    if (wide) const SizedBox(width: 16),
-                    transport,
-                  ],
-                ),
-              const SizedBox(height: 6),
-              if (widget.error == null)
-                progress
-              else
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.error!,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.deepOrange,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: widget.onRetry,
-                      child: Text(context.tr('Retry', '重试')),
-                    ),
-                  ],
-                ),
-            ],
-          ),
+          child: controls,
         );
       },
     );

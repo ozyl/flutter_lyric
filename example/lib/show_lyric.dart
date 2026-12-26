@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 import 'demo_songs.dart';
+import 'spatial_player.dart';
 import 'studio_localizations.dart';
 import 'studio_theme.dart';
 
@@ -58,7 +59,9 @@ class ShowLyric extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          if (!preset.hasCamera) ...[
+          if (preset.hasCamera)
+            const Positioned.fill(child: SpatialSky())
+          else ...[
             Positioned(
               right: -120,
               top: -120,

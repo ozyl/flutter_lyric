@@ -19,6 +19,7 @@ const LyricView({
   required LyricController controller,
   LyricPreset? preset,
   Object? viewId,
+  Widget Function(BuildContext context, Widget lyrics)? sceneBuilder,
   ValueChanged<LyricLineDetails>? onLineTap,
   ValueChanged<LyricLineDetails?>? onSelectionChanged,
   ValueChanged<bool>? onFollowChanged,
@@ -26,6 +27,7 @@ const LyricView({
 ```
 
 - 使用 `SizedBox` / `Expanded` 提供有界宽高；View 本身不接收 width / height。
+- `sceneBuilder` 可将歌词放在播放器的局部区域，让[空间线条](#lyriccamera)铺满整个 `LyricView`。默认线条和歌词共用同一个视口。
 - 预设优先级：显式 preset → 最近的 Scope → `LyricPresets.aurora`。
 - 自动 viewId 在 State 生命周期内稳定；显式 ID 在同一个 Controller 内必须唯一，重复抛出 `StateError`。
 - `onSelectionChanged(null)` 表示清空选择；同一行的滚动、动画、几何更新不会重复触发此回调。
@@ -257,6 +259,28 @@ final textOnly = spatial.copyWith(
 短句切换时，两句会靠得更近。前后任一句的显示时间不足 300 毫秒，或中间有空行、倒计时时，视图会跳过这次运镜。
 
 暂停时画面停在当前位置，跳转到同一时刻会得到相同的构图。倒计时期间或系统开启「减少动态效果」时，视图会跳过运镜。
+
+要让线条铺满屏幕，把背景放在 `LyricView` 下方，再用 `sceneBuilder` 布局播放器。线条绘制在 builder 返回的内容下方，所以请让需要透出线条的区域保持透明。
+
+```dart
+Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
+  backgroundColor: const Color(0xFF081325),
+  body: LyricView(
+    controller: controller,
+    preset: LyricPresets.spatial,
+    sceneBuilder: (context, lyrics) => SafeArea(
+      child: Column(
+        children: [
+          Expanded(child: lyrics),
+          controls,
+        ],
+      ),
+    ),
+  ),
+);
+```
+
+在 builder 中只放一次传入的 `lyrics`，并给它有限的宽高。歌词、译文、倒计时和手势都在这个区域内，`activeAnchor` 也相对于这个区域计算。完整示例见[沉浸播放器](../example/lib/spatial_player.dart)。
 
 ### 独立切句预设
 

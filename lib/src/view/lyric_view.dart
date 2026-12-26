@@ -16,6 +16,12 @@ class LyricView extends StatefulWidget {
   final LyricController controller;
   final LyricPreset? preset;
   final Object? viewId;
+
+  /// Places the lyric viewport inside a larger scene, for example between
+  /// a player header and playback controls. Include the supplied child once
+  /// with bounded width and height. Spatial lines fill the entire scene,
+  /// while text, gestures and builders stay local to that child.
+  final Widget Function(BuildContext context, Widget lyrics)? sceneBuilder;
   final ValueChanged<LyricLineDetails>? onLineTap;
   final ValueChanged<LyricLineDetails?>? onSelectionChanged;
   final ValueChanged<bool>? onFollowChanged;
@@ -25,6 +31,7 @@ class LyricView extends StatefulWidget {
       required this.controller,
       this.preset,
       this.viewId,
+      this.sceneBuilder,
       this.onLineTap,
       this.onSelectionChanged,
       this.onFollowChanged})
@@ -104,7 +111,7 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
                 : builder(context, details);
           },
         );
-    return Stack(fit: StackFit.expand, children: [
+    final viewport = Stack(fit: StackFit.expand, children: [
       Positioned.fill(child: IgnorePointer(child: presentation(false))),
       Positioned.fill(
           child: Listener(
@@ -131,6 +138,20 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
       )),
       Positioned.fill(child: presentation(true)),
     ]);
+    final scene = widget.sceneBuilder;
+    _session.paintLinesInScene = scene != null;
+    if (scene == null) return viewport;
+    return Stack(fit: StackFit.expand, children: [
+      if (preset.hasCamera && preset.camera.showLines)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(painter: _SpatialLines(_session)),
+            ),
+          ),
+        ),
+      scene(context, viewport),
+    ]);
   }
 
   @override
@@ -138,4 +159,21 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
     _session.dispose();
     super.dispose();
   }
+}
+
+/// Shares the sampled camera without rebuilding the player's controls.
+class _SpatialLines extends CustomPainter {
+  final LyricViewSession session;
+  _SpatialLines(this.session) : super(repaint: session);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    session.paintCameraLines(canvas, size);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SpatialLines oldDelegate) => true;
 }

@@ -31,10 +31,15 @@ translations come from the song files and stay in their original languages.
 - Apple Music is the first gallery entry and is selected when Studio opens.
 - Nine styles use the library's `LyricPresets` directly. Editorial, Neon, Letter
   and Terminal are custom Studio styles.
-- Select **Spatial** and start playback to see the camera move between lines.
-  Turn off **Motion** → **Spatial lines** (动效 → 空间线条) to hide the
-  lines while keeping the same camera movement. **Copy config** includes this
-  setting. Keep **Layout** → **Active line only** selected for camera motion.
+- Select **Spatial → Immersive** (空间 → 沉浸播放) and press Play. Lines move
+  across the screen behind the lyrics, which stay between the header and
+  playback controls. Use the bottom controls to pause or seek. Tap the track
+  info to switch songs. Return to Studio with the top-left down arrow, Esc
+  or system Back.
+- Tap the sparkles at the top right to toggle the lines while keeping the
+  camera motion. This updates **Motion → Spatial lines** (动效 → 空间线条)
+  in the draft. **Copy config** includes this setting. Keep
+  **Layout → Active line only** selected for camera motion.
 - On any scrolling preset, open **Motion** → **3D transform** (动效 → 3D 变换).
   Combine **X-axis tilt** (±75°), **Y-axis tilt** (±60°),
   **In-plane rotation Z** (±30°), **Horizontal offset** (±80 logical pixels)
@@ -117,6 +122,8 @@ translations come from the song files and stay in their original languages.
 - `studio_state.dart`: independent drafts and bounded undo/redo histories.
 - `preset_gallery.dart`: one gallery with desktop cards and a mobile strip.
 - `show_lyric.dart`: live stage, anchor guide and lyric selection overlays.
+- [`spatial_player.dart`](lib/spatial_player.dart) uses `LyricView.sceneBuilder`
+  to place the lyric viewport and playback controls over full-screen lines.
 - `edit_preset.dart`: grouped configuration controls.
 - `preset_help.dart`: effect descriptions and public API field references.
 - `preset_export.dart`: standalone Dart configuration snippets for integration.

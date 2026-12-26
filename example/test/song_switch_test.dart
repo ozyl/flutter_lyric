@@ -234,6 +234,45 @@ void main() {
     },
   );
 
+  testWidgets(
+    'immersive player keeps the active track, timing and play state',
+    (tester) async {
+      final player = await _mount(tester, const Size(390, 844));
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('timing-mode')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Plain LRC').last);
+      await tester.pumpAndSettle();
+      LyricController current() =>
+          tester.widget<LyricView>(find.byType(LyricView)).controller;
+      final preview = current();
+      controls(tester).onSeek(const Duration(seconds: 25));
+      controls(tester).onPlay();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(current(), same(preview));
+      expect(player.playing, isTrue);
+      expect(controls(tester).playing, isTrue);
+      expect(controls(tester).position, const Duration(seconds: 25));
+      await select(tester, stay);
+      expect(controls(tester).song, stay);
+      expect(current().document!.lines.first.words, isNull);
+      expect(controls(tester).playing, isTrue);
+      await tester.tap(find.byKey(const ValueKey('exit-spatial-player')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(controls(tester).playing, isTrue);
+      expect(controls(tester).song, stay);
+      expect(current(), same(preview));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final (song, previousTs, startTs) in const [(stay, 7916, 11438)]) {
     test(
       '${song.title} has a full intro independent of credit timing',

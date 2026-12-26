@@ -98,7 +98,7 @@ class LyricPainter {
     if (listProjection != null) canvas.transform(listProjection.storage);
     // Only the glyphs cover the lines. Keep counters, spaces and the gap
     // between the main text and its translation transparent.
-    state.paintCameraLines(canvas, size);
+    if (!state.paintLinesInScene) state.paintCameraLines(canvas, size);
     final countdown = state.countdownPainter;
     var paintedCountdown = false;
     for (final index in state.visibleIndices) {

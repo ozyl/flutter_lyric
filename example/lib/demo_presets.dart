@@ -103,8 +103,8 @@ final demoPresets = <DemoPreset>[
     id: 'spatial',
     name: const StudioText('Spatial', '空间'),
     libraryName: 'spatial',
-    accent: const Color(0xFFFAFAFA),
-    background: const [Color(0xFF121317), Color(0xFF0C0D10)],
+    accent: const Color(0xFFB3F5EF),
+    background: const [Color(0xFF165564), Color(0xFF101B36), Color(0xFF38376D)],
     preset: LyricPresets.spatial,
   ),
   DemoPreset(

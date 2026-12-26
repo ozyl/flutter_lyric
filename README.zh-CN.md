@@ -123,13 +123,34 @@ LyricView(
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
 
-要保留[镜头运动](doc/api.md#lyriccamera)并隐藏空间线条，在 Lyric Studio 选择「空间」预设，关闭「动效」里的「空间线条」。接入应用时，可将下面的预设传给 `LyricView`。
+### 沉浸播放
+
+在 Lyric Studio 选择「空间」→「沉浸播放」，即可体验[全屏播放器](example/lib/spatial_player.dart)。线条铺满屏幕，歌词只在顶栏与底部播放控件之间移动。
+
+默认情况下，线条与歌词共用同一块区域。要让线条铺满屏幕，将 `LyricView` 放在 `Scaffold.body`，再用 `sceneBuilder` 为歌词划出宽高有限的区域。传入的 `lyrics` 只放一次。
+
+```dart
+LyricView(
+  controller: controller,
+  preset: LyricPresets.spatial,
+  sceneBuilder: (context, lyrics) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.only(top: 56, bottom: 144),
+      child: lyrics,
+    ),
+  ),
+)
+```
+
+要隐藏线条并保留[镜头运动](doc/api.md#lyriccamera)，点击播放器右上角的星形按钮，或在工作室的「动效」中关闭「空间线条」。应用中可使用下面的预设。
 
 ```dart
 final textOnly = LyricPresets.spatial.copyWith(
   camera: const LyricCamera.spatial(showLines: false),
 );
 ```
+
+### 调整滚动预设
 
 任意滚动预设都能用 [`edgeTransform`](doc/api.md#3d-变换) 调节整块歌词的左右透视。所有歌词行、译文和倒计时都绕视图中央的竖直轴旋转相同的角度（`rotateY`）。X、Z 轴旋转、横移和缩放随每行到锚点的距离变化。
 

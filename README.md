@@ -123,13 +123,34 @@ The library includes nine presets. The default is `LyricPresets.aurora`. All use
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
 
-To keep the [camera motion](doc/api.md#lyriccamera) and hide the lines, select **Spatial** in Lyric Studio and turn off **Motion → Spatial lines**. In your app, pass this preset to `LyricView`.
+### Immersive playback
+
+In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player](example/lib/spatial_player.dart). The lines span the screen while the lyrics stay between the header and playback controls.
+
+By default, the lines stay inside the lyric viewport. To extend them across the screen, use `LyricView` as the body of your `Scaffold`. Place the supplied `lyrics` widget once inside `sceneBuilder` and give it a bounded width and height.
+
+```dart
+LyricView(
+  controller: controller,
+  preset: LyricPresets.spatial,
+  sceneBuilder: (context, lyrics) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.only(top: 56, bottom: 144),
+      child: lyrics,
+    ),
+  ),
+)
+```
+
+To hide the lines and keep the [camera motion](doc/api.md#lyriccamera), tap the sparkles in the player’s top-right corner or turn off **Motion → Spatial lines** in Studio. In your app, use this preset.
 
 ```dart
 final textOnly = LyricPresets.spatial.copyWith(
   camera: const LyricCamera.spatial(showLines: false),
 );
 ```
+
+### Customize scrolling presets
 
 On any scrolling preset, [`edgeTransform`](doc/api.md#3d-变换) lets you tilt the entire lyric view around its vertical centerline. Every line, translation and countdown shares the same `rotateY` angle. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
 

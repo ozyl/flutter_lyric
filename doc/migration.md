@@ -38,6 +38,12 @@ Existing presets keep their camera off. To opt in, use `LyricPresets.spatial`
 or set [`camera`](api.md#lyriccamera) to `const LyricCamera.spatial()` on an
 `activeLine` preset. The camera takes over from `lineTransition`.
 
+Spatial lines stay inside the lyric viewport by default. For a full-screen
+background, let `LyricView` fill the screen and move the lyric padding or
+playback controls into [`sceneBuilder`](api.md#lyriccamera). Place the supplied
+`lyrics` widget once in a bounded area. Keep the background behind `LyricView`
+so it leaves the lines visible.
+
 **3D drafts from early 4.2 development builds only.** Apps upgrading from
 4.1 have no 3D settings to migrate. In draft code, replace the mode and
 strength arguments with [`edgeTransform`](api.md#3d-变换). The old strengths

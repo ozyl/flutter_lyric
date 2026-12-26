@@ -57,6 +57,7 @@ class LyricViewSession extends ChangeNotifier {
   LyricCameraShot? _shot;
   LyricCameraFrame? _cameraFrame;
   LyricCameraFrame? get cameraFrame => _cameraFrame;
+  bool paintLinesInScene = false;
   LyricLayout? _cameraPeer;
   ViewportOffset? _offset;
   Size size = Size.zero;
