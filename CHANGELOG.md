@@ -25,6 +25,7 @@
 
 ### Performance
 
+* Reuse glyph atlases and line positions when only the lyric view height changes, including while dragging a bottom sheet.
 * Scan QRC word timestamps once to avoid repeatedly searching long lines or trailing text without timing markers.
 * Skip redundant repaints when playback advances within a static LRC line. Controller listeners still receive progress updates.
 * Use existing character float frames to prepare the next long line once scrolling settles in eligible fixed-layout views, including the Apple Music preset.

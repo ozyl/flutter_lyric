@@ -335,6 +335,52 @@ void main() {
     expect(cache.debugEntryCount, 0);
   });
 
+  testWidgets('height changes preserve line positions and prepared glyphs',
+      (tester) async {
+    final controller = LyricController(
+        document: longLines(), initialPosition: const Duration(seconds: 6));
+    addTearDown(controller.dispose);
+    final preset = LyricPresets.appleMusic;
+    Future<void> resize(double height, {double width = 400}) =>
+        tester.pumpWidget(support.host(controller,
+            preset: preset, size: Size(width, height)));
+    await resize(440);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    final state = support.session(tester);
+    final layout = state.layout!;
+    final cache = state.wordRasterCache;
+    final supported = _syncImagesSupported();
+    if (supported) expect(cache.debugEntryCount, 2);
+    LyricWordRaster? atlas(int i) =>
+        cache.get(layout.wordLine(i, true), state.devicePixelRatio);
+    final current = supported ? atlas(1) : null;
+    final next = supported ? atlas(2) : null;
+    final anchor = preset.activeAnchor;
+    final center =
+        layout.lineTop(1, 1) + layout.anchorOffsetY(1, true, anchor.target);
+    for (final height in [360.5, 205.0, 147.25, 440.0]) {
+      await resize(height);
+      expect(state.layout, same(layout));
+      expect(layout.viewSize.height, height);
+      expect(state.following, isTrue);
+      expect(center - state.scrollY, closeTo(anchor.resolve(height), .001));
+      expect(state.scrollController.position.viewportDimension, height);
+      if (supported) {
+        expect(cache.debugEntryCount, 2);
+        expect(atlas(1), same(current));
+        expect(atlas(2), same(next));
+      }
+    }
+    await resize(300, width: 320);
+    expect(state.layout, isNot(same(layout)));
+    if (supported) {
+      _expectDisposed(current!.image);
+      _expectDisposed(next!.image);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('replacing the document between preparation frames is safe',
       (tester) async {
     if (!_syncImagesSupported()) return;

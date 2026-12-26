@@ -46,6 +46,11 @@ void main() {
           ResolvedPreset(preset),
           const Size(160, 240));
       addTearDown(layout.dispose);
+      // Both active sizes must still use the normal row positions after resize.
+      final contentHeight = layout.contentHeight(11);
+      expect(layout.restyle(ResolvedPreset(preset), const Size(160, 180)),
+          same(layout));
+      expect(layout.contentHeight(11), contentHeight);
       for (final active in [-1, 0, 11, 23, 24]) {
         var top = 0.0;
         final bottoms = <double>[];

@@ -795,15 +795,15 @@ class LyricViewSession extends ChangeNotifier {
 
   void layoutViewport(Size viewportSize) {
     if (!needsLayout && size == viewportSize) return;
-    _checkedNext = null;
     final style = _style!;
     final document = controller.document;
     final old = layout;
     final changedSize = size != viewportSize;
-    if (changedSize) {
-      wordRasterCache.clear();
-      _finishAnimations();
-    }
+    // A vertical resize changes the scroll range, not the wrapped glyphs.
+    final changedWidth = size.width != viewportSize.width;
+    if (needsLayout || changedWidth) _checkedNext = null;
+    if (changedWidth) wordRasterCache.clear();
+    if (changedSize) _finishAnimations();
     final firstLayout = old == null;
     final rebuild = _replaceLayout ||
         old == null ||
