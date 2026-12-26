@@ -111,7 +111,7 @@ preset.copyWith(
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 的 [6 种示例样式](../example/lib/demo_presets.dart)包括「3D 曲面」「空间」「字刊」「霓虹」「来信」「频率」。选中样式后点击「复制配置」，即可获得只依赖公开 API 的 Dart 代码。也可以在自己的预设中单独使用 [3D 变换](#3d-变换)或[空间运镜](#lyriccamera)。
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另有 [11 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的 X、Y、Z 轴旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
 
 ## LyricCountdown
 
@@ -333,8 +333,9 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 
 内置预设的默认切句动画为苔原 → rise，极光 → orbit，Apple Music → appleMusic，
 瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic。
-Studio 的「3D 曲面」「字刊」「霓虹」「来信」「频率」分别使用 fade、paper、zoom、pendulum、step。
-「空间」由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
+Studio 的「3D 曲面」「滚筒」「消失点」「折扇」分别使用 `fade`、`scale`、`slideFade`、`drift`。
+「字刊」「霓虹」「来信」「频率」分别使用 `paper`、`zoom`、`pendulum`、`step`。
+「空间」「暮海」「棱镜」由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
 
 效果值定义失活状态；激活目标是 offset=0、scale=1、opacity=1、blurSigma=0。组合位移相加、缩放及透明度相乘、模糊按 `sqrt(sum(sigma²))` 合并。`effects` 列表应使用 const 或不可变列表。坐标先围绕内容对齐点缩放，再位移；透明度和局部模糊作用于主句、翻译组成的整行离屏层，sigma 使用行局部像素并随行缩放。距离模糊也按方差与行过渡模糊合并。颜色和高亮权重由 `activity`（0…1）插值。默认 `LyricLineTransition()` 保留双样式的尺寸过渡；`none()` 立即切换。用 `lineTransition.copyWith(...)` 调整时长/曲线可保留已有组合和回调。
 

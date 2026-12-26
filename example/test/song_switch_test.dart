@@ -920,7 +920,14 @@ void main() {
       await tester.pump();
       controls(tester).onPlay();
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('preset-moss')));
+      final moss = find.byKey(const ValueKey('preset-moss'));
+      await tester.dragUntilVisible(
+        moss,
+        find.byType(PresetGallery),
+        const Offset(0, -240),
+      );
+      await tester.pump();
+      await tester.tap(moss);
       await pumpStudio(tester);
       final state = tester
           .widget<PresetGallery>(find.byType(PresetGallery))

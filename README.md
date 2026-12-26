@@ -121,13 +121,13 @@ The library includes seven presets. The default is `LyricPresets.aurora`. All us
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers six [additional styles](example/lib/demo_presets.dart), including **Curved 3D** and **Spatial**. Select a style and click **Copy config** to use its full settings in your app. The exported Dart code uses only public Flutter and `flutter_lyric` APIs.
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers [11 additional styles](example/lib/demo_presets.dart), bringing the gallery to 18. **Copy config** exports the lyric settings using only public Flutter and `flutter_lyric` APIs. Your app supplies the background.
 
 ### Immersive playback
 
-In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player](example/lib/spatial_player.dart). Both modes tint the sky with the current cover. In the preview, lines fill the card behind the labels. In full screen, lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls.
+Choose **Spatial**, **Afterglow** or **Prism** in Lyric Studio, then select **Immersive** to try the [full-screen player](example/lib/spatial_player.dart). Spatial tints the star field with the current cover. Afterglow sets serif lyrics over a sunset at sea with lines off by default. Prism pairs bold lyrics with refracted light and shows lines without glowing dots.
 
-Lines and lights stay hidden until playback starts. Lines extend in both directions as the first lyric enters from the right. Switching between preview and full screen preserves the animation. Pausing holds the lyrics, lines and lights in place until playback resumes. The last lyric leaves to the left. Lines keep moving through the outro, then retract to leave a drifting star field.
+In the preview, lines fill the card behind the labels. In full screen, lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls. When enabled, lines extend as the first lyric enters from the right. Pausing or switching views preserves the animation. The last lyric leaves to the left and the lines retract when the song ends.
 
 To add camera motion to Cinema, set `camera` to `const LyricCamera.spatial()`. Use `LyricView` as the body of your `Scaffold`. Overlay the controls in `sceneBuilder` and reserve reading space with vertical preset padding. To extend only the lines across the screen, constrain the supplied `lyrics` widget separately.
 
@@ -159,6 +159,8 @@ final textOnly = LyricPresets.cinema.copyWith(
 ### Customize scrolling presets
 
 On any scrolling preset, [`edgeTransform`](doc/api.md#3d-变换) lets you tilt the entire lyric view around its vertical centerline. Every line, translation and countdown shares the same `rotateY` angle. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
+
+Try three perspectives in Studio. **Reel** curves centered rows away at the top and bottom. **Vanishing Point** tilts the entire list and staggers the rows as they scroll. **Silk Fan** spreads the lyrics out from the right.
 
 This example applies Studio’s Curved 3D transform to Moss. Lines above and below the anchor tilt, shrink and shift left. The second version brings the left side closer with a 35° tilt and turns off in-plane rotation.
 

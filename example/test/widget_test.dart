@@ -9,6 +9,7 @@ import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
+import 'package:flutter_lyric_example/show_lyric.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/scroll_tuning.dart';
 import 'package:flutter_lyric_example/studio_localizations.dart';
@@ -188,70 +189,95 @@ void main() {
     const Size(844, 390),
     const Size(1440, 900),
   ]) {
-    testWidgets('immersive Spatial player keeps controls clear at $size', (
-      tester,
-    ) async {
-      final (state, controller) = await mount(tester, size);
-      state.select(demoPresets.singleWhere((item) => item.id == 'spatial'));
-      await tester.pumpAndSettle();
-      double fontSize() => tester
-          .widget<LyricView>(find.byType(LyricView))
-          .preset!
-          .activeTextStyle
-          .fontSize!;
-      final previewSize = fontSize();
-      final open = find.byKey(const ValueKey('open-spatial-player'));
-      await tester.ensureVisible(open);
-      await tester.tap(open);
-      await tester.pumpAndSettle();
-      expect(find.byType(PresetGallery), findsNothing);
-      expect(tester.getRect(find.byType(LyricView)), Offset.zero & size);
-      expect(controller.attachedViewIds, hasLength(1));
-      final viewport = tester.renderObject<RenderLyricViewport>(
-        find.byType(LyricViewport),
-      );
-      expect(tester.getRect(find.byType(LyricViewport)), Offset.zero & size);
-      if (size.width > 1000) {
-        expect(previewSize, greaterThan(32));
-        expect(fontSize(), greaterThan(previewSize));
-      } else {
-        expect(previewSize, 32);
-        expect(fontSize(), 32);
-      }
-      expect(state.preset, same(spatialPreset));
-      final back = find.byKey(const ValueKey('exit-spatial-player'));
-      controller.setPosition(const Duration(milliseconds: 1500));
-      await tester.pump();
-      final lyrics = viewport.session.cameraTextBounds(0);
-      expect(lyrics.top, greaterThanOrEqualTo(tester.getRect(back).bottom));
-      expect(lyrics.height, greaterThan(0));
-      expect(
-        lyrics.bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(PlaybackControls)).top),
-      );
-      await tester.tap(find.byIcon(Icons.forward_10_rounded));
-      await tester.pumpAndSettle();
-      expect(controller.position, const Duration(seconds: 10));
-      await tester.tap(find.byKey(const ValueKey('player-spatial-lines')));
-      await tester.pumpAndSettle();
-      final view = tester.widget<LyricView>(find.byType(LyricView));
-      expect(view.preset!.camera.showLines, isFalse);
-      expect(view.preset!.hasCamera, isTrue);
-      expect(view.controller, same(controller));
-      if (size.width > 1000) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      } else if (size.width < 400) {
-        await tester.binding.handlePopRoute();
-      } else {
-        await tester.tap(back);
-      }
-      await tester.pumpAndSettle();
-      expect(find.byType(PresetGallery), findsOneWidget);
-      expect(fontSize(), previewSize);
-      expect(state.preset.camera.showLines, isFalse);
-      expect(controller.position, const Duration(seconds: 10));
-      expect(tester.takeException(), isNull);
-    });
+    for (final demo in demoPresets.where((d) => d.preset.hasCamera)) {
+      testWidgets('immersive ${demo.id} keeps controls clear at $size', (
+        tester,
+      ) async {
+        final (state, controller) = await mount(tester, size);
+        state.select(demo);
+        await tester.pumpAndSettle();
+        double fontSize() => tester
+            .widget<LyricView>(find.byType(LyricView))
+            .preset!
+            .activeTextStyle
+            .fontSize!;
+        final baseSize = demo.preset.activeTextStyle.fontSize!;
+        final previewSize = fontSize();
+        final backdrop = demo.backdrop;
+        if (backdrop != null) {
+          expect(
+            find.descendant(
+              of: find.byType(ShowLyric),
+              matching: find.byWidget(backdrop),
+            ),
+            findsOneWidget,
+          );
+        }
+        final open = find.byKey(const ValueKey('open-spatial-player'));
+        await tester.ensureVisible(open);
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        expect(find.byType(PresetGallery), findsNothing);
+        if (backdrop != null) {
+          expect(tester.getRect(find.byWidget(backdrop)), Offset.zero & size);
+        }
+        expect(
+          Theme.of(
+            tester.element(find.byType(PlaybackControls)),
+          ).colorScheme.primary,
+          demo.accent,
+        );
+        expect(tester.getRect(find.byType(LyricView)), Offset.zero & size);
+        expect(controller.attachedViewIds, hasLength(1));
+        final viewport = tester.renderObject<RenderLyricViewport>(
+          find.byType(LyricViewport),
+        );
+        expect(tester.getRect(find.byType(LyricViewport)), Offset.zero & size);
+        if (size.width > 1000) {
+          expect(previewSize, greaterThan(baseSize));
+          expect(fontSize(), greaterThan(previewSize));
+        } else {
+          expect(previewSize, baseSize);
+          expect(fontSize(), baseSize);
+        }
+        expect(state.preset, same(demo.preset));
+        final back = find.byKey(const ValueKey('exit-spatial-player'));
+        controller.setPosition(const Duration(milliseconds: 1500));
+        await tester.pump();
+        final lyrics = viewport.session.cameraTextBounds(0);
+        expect(lyrics.top, greaterThanOrEqualTo(tester.getRect(back).bottom));
+        expect(lyrics.height, greaterThan(0));
+        expect(
+          lyrics.bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(PlaybackControls)).top),
+        );
+        await tester.tap(find.byIcon(Icons.forward_10_rounded));
+        await tester.pumpAndSettle();
+        expect(controller.position, const Duration(seconds: 10));
+        await tester.tap(find.byKey(const ValueKey('player-spatial-lines')));
+        await tester.pumpAndSettle();
+        final view = tester.widget<LyricView>(find.byType(LyricView));
+        final toggled = demo.preset.camera.copyWith(
+          showLines: !demo.preset.camera.showLines,
+        );
+        expect(view.preset!.camera, toggled);
+        expect(view.preset!.hasCamera, isTrue);
+        expect(view.controller, same(controller));
+        if (size.width > 1000) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        } else if (size.width < 400) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(back);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(PresetGallery), findsOneWidget);
+        expect(fontSize(), previewSize);
+        expect(state.preset.camera, toggled);
+        expect(controller.position, const Duration(seconds: 10));
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 
   for (final name in [
@@ -402,10 +428,18 @@ void main() {
     await pumpStudio(tester);
     final modified = state.preset;
     expect(modified, isNot(state.selected.preset));
-    await tester.tap(find.byKey(const ValueKey('preset-aurora')));
-    await pumpStudio(tester);
-    await tester.tap(find.byKey(const ValueKey('preset-apple-music')));
-    await pumpStudio(tester);
+    for (final (id, dy) in [('aurora', -240.0), ('apple-music', 240.0)]) {
+      final card = find.byKey(ValueKey('preset-$id'));
+      await tester.dragUntilVisible(
+        card,
+        find.byType(PresetGallery),
+        Offset(0, dy),
+      );
+      await tester.pump();
+      await tester.tap(card);
+      await pumpStudio(tester);
+      expect(state.selected.id, id);
+    }
     expect(state.preset, modified);
     await tester.tap(find.byTooltip('原版对照'));
     await pumpStudio(tester);

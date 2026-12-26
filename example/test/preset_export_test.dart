@@ -127,6 +127,24 @@ void main() {
     }
   });
 
+  test('Studio exports the defining 3D and camera settings', () {
+    String code(String id) {
+      final demo = demoPresets.singleWhere((item) => item.id == id);
+      return exportPreset(demo, demo.preset);
+    }
+
+    expect(code('reel'), contains('rotateX:'));
+    expect(code('vanishing-point'), contains('rotateY: -11.0'));
+    final fan = code('silk-fan');
+    expect(fan, contains('TextAlign.end'));
+    expect(fan, contains('rotateZ:'));
+    expect(fan, contains('offsetX:'));
+    expect(code('afterglow'), contains('showLines: false'));
+    final prism = code('prism');
+    expect(prism, isNot(contains('showLines: false')));
+    expect(prism, contains('showLineLights: false'));
+  });
+
   test(
     'edits retain precision, nullable clears and distance-based scrolling',
     () {

@@ -25,31 +25,29 @@ translations come from the song files and stay in their original languages.
   inactive. They share lyric scrolling and row motion, leaving no space when
   hidden. The LRC preview retains the same hint. For interludes, plain LRC
   needs a blank timestamp to mark silence. Timed words can supply their own ends.
-- Choose from **13 presets** in the gallery, including Apple Music,
-  Curved 3D (3D 曲面), Spatial (空间), Moss, Aurora, Cascade, Pulse, Editorial, Cinema,
-  Neon, Letter, Terminal and Drift (浮游).
-- Apple Music is the first gallery entry and is selected when Studio opens.
-- Seven styles use the library's `LyricPresets` directly. Studio defines
-  Curved 3D, Spatial, Editorial, Neon, Letter and Terminal in
-  [demo_presets.dart](lib/demo_presets.dart). Use **Copy config** to get
-  any of these styles as `LyricPresets.moss.copyWith(...)` for your app.
-- In the Spatial preview, lines extend behind the header and footer to the
-  edges of the card. The lyrics stay between the labels.
-- Select **Spatial → Immersive** (空间 → 沉浸播放) and press Play. Lyrics and
-  lines travel to the screen edges behind the controls. The active lyric
-  settles between the header and transport. Use the bottom controls to pause
-  or seek. Switch songs in either preview or immersive playback to watch the
-  sky blend into the new cover's colors.
+- The gallery opens on Apple Music and offers **18 presets**. Seven come from
+  `LyricPresets`. Studio defines the [other 11](lib/demo_presets.dart) using
+  public APIs. **Copy config** exports their lyric settings as
+  `LyricPresets.moss.copyWith(...)`. The stage backgrounds stay in Studio.
+- For single-line camera motion, choose **Spatial** (空间), **Afterglow** (暮海)
+  or **Prism** (棱镜). Spatial tints a star field with the current cover.
+  Afterglow sets serif lyrics over a sunset at sea and starts with lines off.
+  Prism pairs bold lyrics with refracted light and shows lines without glowing dots.
+- In the preview, lines extend behind the header and footer to the card edges.
+  The lyrics stay between the labels. Select **Immersive** (沉浸播放) and press
+  Play to let lyrics and lines travel behind the controls to the screen edges.
+  The active lyric settles between the header and transport. Use the bottom
+  controls to pause or seek. Return with the top-left down arrow, Esc or system Back.
+- In Spatial, switching songs blends the sky into the new cover's colors.
   With Reduce Motion on, the colors change immediately. Tracks without
-  artwork keep the blue star field. Return to Studio with the top-left down
-  arrow, Esc or system Back.
-- Lines stay hidden until playback starts, then extend in both directions.
+  artwork keep the blue star field.
+- When enabled, lines stay hidden until playback starts, then extend in both directions.
   Switching between preview and immersive playback preserves the animation.
   Pausing holds the lyrics, lines and lights in place. The first lyric
   enters from the right and the last one leaves to the left after the final
   word. Lines keep moving during the instrumental outro and retract when
-  the audio finishes, leaving drifting stars. Reduce Motion skips the camera
-  and star movement.
+  the audio finishes. In Spatial, the stars then drift. Reduce Motion skips
+  the camera and star movement.
 - Tap the sparkles at the top right to toggle the lines while keeping the
   camera motion. This updates **Motion → Spatial lines** (动效 → 空间线条)
   in the draft. In **Motion**, choose a line color or match the active lyric,
@@ -64,6 +62,11 @@ translations come from the song files and stay in their original languages.
   translations and countdown, by the same angle. The other four settings
   reach their slider values half a view height from the anchor.
   Reduced motion skips the transform.
+- Compare **Reel** (滚筒), **Vanishing Point** (消失点) and **Silk Fan** (折扇).
+  Reel packs centered rows around a horizontal axis and scales up the active line.
+  Vanishing Point tilts the whole list around the Y axis and staggers the
+  start-aligned rows. Silk Fan rotates end-aligned rows around Z and shifts
+  them sideways as they drift away from the active line.
 - Try **Curved 3D** and set **In-plane rotation Z** to 0° to turn off
   per-line rotation. Set **Y-axis tilt** to 35° to bring the left
   side closer or −35° to bring the right side closer. Tap a value to reset
@@ -87,8 +90,8 @@ translations come from the song files and stay in their original languages.
   final line highlights as a whole when no end is known.
 - **17 line transitions:** basic fade/scale/slide/blur plus Rise, Paper, Spring,
   Orbit, Pendulum, Zoom, Step, Drift and Focus dissolve. Each has a motion
-  description in the inspector. In single-line mode, Spatial handles transitions
-  with its camera, so the inspector hides the transition picker. Focus dissolve
+  description in the inspector. When a camera handles single-line transitions,
+  the inspector hides the transition picker. Focus dissolve
   preserves neighboring rows in lists and fully fades outgoing single entries.
 - Complete presets use distinct combinations: Moss rises, Aurora sweeps in arcs,
   Editorial slides like a page, Neon zooms into focus, Letter sways, and Terminal
@@ -141,8 +144,10 @@ translations come from the song files and stay in their original languages.
 - `studio_state.dart`: independent drafts and bounded undo/redo histories.
 - `preset_gallery.dart`: one gallery with desktop cards and a mobile strip.
 - `show_lyric.dart`: live stage, anchor guide and lyric selection overlays.
+- [`spatial_backdrops.dart`](lib/spatial_backdrops.dart) draws the five new
+  3D and camera backgrounds independently of the playback clock.
 - [`spatial_player.dart`](lib/spatial_player.dart) overlays the controls on a
-  full-screen `LyricView` and shares the sky and outro with the preview.
+  full-screen `LyricView` and shares the backgrounds and outro with the preview.
 - `edit_preset.dart`: grouped configuration controls.
 - `preset_help.dart`: effect descriptions and public API field references.
 - `preset_export.dart`: standalone Dart configuration snippets for integration.

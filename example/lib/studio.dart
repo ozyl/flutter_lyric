@@ -180,6 +180,7 @@ class _LyricStudioState extends State<LyricStudio> {
                 lyricViewKey: _spatialViewKey,
                 controller: _controller,
                 preset: _state.preset,
+                demo: _state.selected,
                 coverAsset: widget.song?.coverAsset,
                 completed: widget.completed,
                 playback: widget.playback,

@@ -46,7 +46,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    const mint = Color(0xFFB3F5EF);
+    final accent = Theme.of(context).colorScheme.primary;
     final muted = dark ? Colors.white70 : studioMuted;
     final timeStyle = TextStyle(
       fontSize: dark ? 11 : 10,
@@ -96,7 +96,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   : context.tr('Play', '播放'),
               onPressed: ready ? widget.onPlay : null,
               style: IconButton.styleFrom(
-                backgroundColor: dark ? mint : studioInk,
+                backgroundColor: dark ? accent : studioInk,
                 foregroundColor: dark ? const Color(0xFF071B2F) : Colors.white,
                 minimumSize: dark ? Size.square(stacked ? 58 : 48) : null,
                 iconSize: dark ? 30 : null,
@@ -199,7 +199,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   trailing: song == widget.song
                       ? Icon(
                           Icons.check_rounded,
-                          color: dark ? mint : studioAccent,
+                          color: dark ? accent : studioAccent,
                         )
                       : null,
                 ),
@@ -288,11 +288,11 @@ class _PlaybackControlsState extends State<PlaybackControls> {
           return SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 2,
-              activeTrackColor: mint,
+              activeTrackColor: accent,
               inactiveTrackColor: Colors.white24,
-              thumbColor: mint,
+              thumbColor: accent,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-              overlayColor: mint.withValues(alpha: .14),
+              overlayColor: accent.withValues(alpha: .14),
             ),
             child: controls,
           );

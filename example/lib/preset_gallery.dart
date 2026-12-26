@@ -86,6 +86,69 @@ class _PresetCard extends StatelessWidget {
         : context.tr('$name preset', '$name预设');
   }
 
+  Widget _thumbnail() {
+    final preset = item.preset;
+    final scrollable = preset.displayMode == LyricDisplayMode.scrollable;
+    final active = preset.textStyle.merge(preset.activeTextStyle);
+    return Container(
+      height: 68,
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(9),
+        gradient: LinearGradient(colors: item.background),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (item.backdrop case final backdrop?) backdrop,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: switch (preset.textAlign) {
+                TextAlign.center => CrossAxisAlignment.center,
+                TextAlign.end => CrossAxisAlignment.end,
+                _ => CrossAxisAlignment.start,
+              },
+              children: [
+                if (scrollable)
+                  const Text(
+                    'whatever you wanna be',
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(fontSize: 8, color: Colors.white30),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(
+                    'Be what you wanna be',
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(
+                      fontSize: item.id == 'editorial' ? 13 : 11,
+                      color: item.accent,
+                      fontWeight: active.fontWeight,
+                      fontFamily: active.fontFamily,
+                      fontStyle: active.fontStyle,
+                    ),
+                  ),
+                ),
+                if (scrollable)
+                  const Text(
+                    '成为你想成为的人',
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(fontSize: 7, color: Colors.white30),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -93,6 +156,7 @@ class _PresetCard extends StatelessWidget {
     excludeSemantics: true,
     onTap: onTap,
     label: _label(context),
+    hint: item.caption?.of(context),
     child: SizedBox(
       width: compact ? 158 : null,
       child: Material(
@@ -116,70 +180,7 @@ class _PresetCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!compact)
-                  Container(
-                    height: 68,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    alignment: item.preset.textAlign == TextAlign.center
-                        ? Alignment.center
-                        : item.preset.textAlign == TextAlign.end
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(9),
-                      gradient: LinearGradient(colors: item.background),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment:
-                          item.preset.textAlign == TextAlign.center
-                          ? CrossAxisAlignment.center
-                          : item.preset.textAlign == TextAlign.end
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.start,
-                      children: [
-                        if (item.preset.displayMode ==
-                            LyricDisplayMode.scrollable)
-                          const Text(
-                            'whatever you wanna be',
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            style: TextStyle(
-                              fontSize: 8,
-                              color: Colors.white30,
-                            ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text(
-                            'Be what you wanna be',
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            style: TextStyle(
-                              fontSize: item.id == 'editorial' ? 13 : 11,
-                              color: item.accent,
-                              fontWeight: FontWeight.w600,
-                              fontFamily: item.id == 'terminal'
-                                  ? 'monospace'
-                                  : null,
-                            ),
-                          ),
-                        ),
-                        if (item.preset.displayMode ==
-                            LyricDisplayMode.scrollable)
-                          const Text(
-                            '成为你想成为的人',
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            style: TextStyle(
-                              fontSize: 7,
-                              color: Colors.white30,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                if (!compact) _thumbnail(),
                 Row(
                   children: [
                     if (compact) ...[
@@ -222,9 +223,10 @@ class _PresetCard extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    item.libraryName == null
-                        ? context.tr('Custom preset', '自定义预设')
-                        : 'LyricPresets.${item.libraryName}',
+                    item.caption?.of(context) ??
+                        (item.libraryName == null
+                            ? context.tr('Custom preset', '自定义预设')
+                            : 'LyricPresets.${item.libraryName}'),
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11,

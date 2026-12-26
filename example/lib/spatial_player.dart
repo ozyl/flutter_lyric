@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'demo_presets.dart';
 import 'lyric_sizing.dart';
 import 'playback_controls.dart';
 import 'studio_localizations.dart';
@@ -21,6 +22,7 @@ class SpatialPlayer extends StatelessWidget {
     super.key,
     this.lyricViewKey,
     required this.controller,
+    required this.demo,
     required this.preset,
     required this.playback,
     required this.onExit,
@@ -32,6 +34,7 @@ class SpatialPlayer extends StatelessWidget {
 
   final Key? lyricViewKey;
   final LyricController controller;
+  final DemoPreset demo;
   final LyricPreset preset;
   final Widget playback;
   final VoidCallback onExit;
@@ -92,7 +95,7 @@ class SpatialPlayer extends StatelessWidget {
                       ? context.tr('Hide spatial lines', '隐藏空间线条')
                       : context.tr('Show spatial lines', '显示空间线条'),
                   isSelected: lines,
-                  color: lines ? const Color(0xFFB3F5EF) : Colors.white54,
+                  color: lines ? demo.accent : Colors.white54,
                   onPressed: onToggleLines,
                   icon: const Icon(Icons.auto_awesome_outlined),
                   selectedIcon: const Icon(Icons.auto_awesome_rounded),
@@ -111,6 +114,7 @@ class SpatialPlayer extends StatelessWidget {
         ],
       ),
     );
+    final theme = ThemeData.dark(useMaterial3: true);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
@@ -122,11 +126,14 @@ class SpatialPlayer extends StatelessWidget {
           systemNavigationBarColor: Colors.transparent,
         ),
         child: Theme(
-          data: ThemeData.dark(useMaterial3: true),
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(primary: demo.accent),
+          ),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              SpatialSky(coverAsset: coverAsset, completed: completed),
+              demo.backdrop ??
+                  SpatialSky(coverAsset: coverAsset, completed: completed),
               SpatialOutro(
                 completed: completed,
                 child: LyricView(

@@ -66,7 +66,9 @@ class ShowLyric extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          if (preset.hasCamera) ...[
+          if (demo.backdrop case final backdrop?)
+            Positioned.fill(child: backdrop)
+          else if (preset.hasCamera) ...[
             Positioned.fill(
               child: SpatialSky(
                 coverAsset: song?.coverAsset,

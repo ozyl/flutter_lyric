@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
-import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
 import 'package:flutter_lyric_example/studio.dart';
@@ -122,29 +121,30 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      for (final id in [
-        'apple-music',
-        'curved-3d',
-        'spatial',
-        'cascade',
-        'pulse',
-      ]) {
-        final card = find.byKey(ValueKey('preset-$id'));
+      for (final item in state.catalog) {
+        final card = find.byKey(ValueKey('preset-${item.id}'));
         await tester.scrollUntilVisible(card, 140, scrollable: gallery);
         await pumpMotion(tester);
         await tester.ensureVisible(card);
         await pumpMotion(tester);
         await tester.tap(card);
         await pumpMotion(tester);
-        expect(state.selected.id, id);
-        final preset = tester.widget<LyricView>(find.byType(LyricView)).preset!;
-        expect(preset.wordEffects, state.preset.wordEffects);
-        expect(preset.edgeTransform, state.preset.edgeTransform);
-        expect(preset.hasCamera, id == 'spatial');
+        expect(state.selected, same(item));
+        final view = tester.widget<LyricView>(find.byType(LyricView));
+        expect(view.controller, same(parent));
+        final preset = view.preset!;
+        expect(preset.wordEffects, item.preset.wordEffects);
+        expect(preset.edgeTransform, item.preset.edgeTransform);
+        expect(preset.camera, item.preset.camera);
+        expect(preset.displayMode, item.preset.displayMode);
+        expect(
+          find.byKey(const ValueKey('open-spatial-player')),
+          item.preset.hasCamera ? findsOneWidget : findsNothing,
+        );
         expect(find.byType(LyricStudio), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
-      state.select(demoPresets.singleWhere((item) => item.id == 'apple-music'));
+      state.select(state.catalog.first);
       await pumpMotion(tester);
       await tester.tap(find.byKey(const ValueKey('timing-mode')));
       await pumpMotion(tester);

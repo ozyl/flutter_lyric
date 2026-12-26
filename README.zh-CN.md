@@ -121,13 +121,13 @@ LyricView(
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供「3D 曲面」「空间」等 [6 种示例样式](example/lib/demo_presets.dart)。选中样式后点击「复制配置」，即可在应用中使用完整配置。导出的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供 [11 种示例样式](example/lib/demo_presets.dart)，共可预览 18 个预设。点击「复制配置」即可导出歌词设置，生成的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。舞台背景由应用自行提供。
 
 ### 沉浸播放
 
-在 Lyric Studio 选择「空间」→「沉浸播放」，即可体验[全屏播放器](example/lib/spatial_player.dart)。预览和沉浸播放都用当前封面为星空着色。预览时线条铺满卡片，歌词留在标题和底栏之间。全屏时歌词与线条共用整个屏幕，切句时可移到屏幕边缘，阅读时避开顶栏和播放控件。
+在 Lyric Studio 选择「空间」「暮海」或「棱镜」，点击「沉浸播放」即可体验[全屏播放器](example/lib/spatial_player.dart)。「空间」用当前封面为星空着色。「暮海」用衬线字搭配海上落日，默认隐藏线条。「棱镜」用粗体字搭配折射光，默认显示线条、隐藏光点。
 
-播放前隐藏线条和光点。播放时线条依次向两端展开，首句从右侧移入。切换预览和沉浸播放会保留动画进度。暂停时歌词、线条和光点一起停住，恢复播放后继续。末句唱完后向左移出，尾奏期间线条继续移动，歌曲播完后线条收起，留下缓缓移动的星空。
+预览时线条铺满卡片，歌词留在标题和底栏之间。全屏时歌词与线条可移到屏幕边缘，阅读时避开顶栏和播放控件。启用线条后，首句从右侧移入时，线条向两端展开。暂停或切换预览和沉浸播放会保留动画进度。末句唱完后向左移出，歌曲播完后线条收起。
 
 给银幕预设设置 `camera: const LyricCamera.spatial()` 即可启用运镜。将 `LyricView` 放在 `Scaffold.body`，在 `sceneBuilder` 中用 `Stack` 把控件叠在歌词上。用预设的上下内边距给控件留出空间。若只想让线条铺满屏幕，可以单独约束传入的 `lyrics`。
 
@@ -159,6 +159,8 @@ final textOnly = LyricPresets.cinema.copyWith(
 ### 调整滚动预设
 
 任意滚动预设都能用 [`edgeTransform`](doc/api.md#3d-变换) 调节整块歌词的左右透视。所有歌词行、译文和倒计时都绕视图中央的竖直轴旋转相同的角度（`rotateY`）。X、Z 轴旋转、横移和缩放随每行到锚点的距离变化。
+
+可以在 Studio 对比三种构图。「滚筒」让居中排列的歌词在上下两端向后弯曲。「消失点」让整面歌词侧倾，各行错开滚动。「折扇」让歌词从右侧呈扇形展开。
 
 下面的示例将 Studio「3D 曲面」的变换应用到苔原预设。锚点上下两侧的歌词逐渐倾斜、缩小并向左收拢。第二种写法让歌词整体倾斜 35°，左近右远，同时关闭逐行的平面旋转。
 
