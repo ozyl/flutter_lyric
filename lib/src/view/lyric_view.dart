@@ -142,7 +142,7 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
     _session.paintLinesInScene = scene != null;
     if (scene == null) return viewport;
     return Stack(fit: StackFit.expand, children: [
-      if (preset.hasCamera && preset.camera.showLines)
+      if (_session.hasLineLayer)
         Positioned.fill(
           child: IgnorePointer(
             child: RepaintBoundary(

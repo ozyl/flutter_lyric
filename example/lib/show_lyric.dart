@@ -14,6 +14,7 @@ import 'studio_theme.dart';
 class ShowLyric extends StatelessWidget {
   const ShowLyric({
     super.key,
+    this.lyricViewKey,
     required this.controller,
     required this.demo,
     required this.preset,
@@ -26,6 +27,7 @@ class ShowLyric extends StatelessWidget {
     this.showHeader = true,
     this.showGuide = false,
   });
+  final Key? lyricViewKey;
   final LyricController controller;
   final DemoPreset demo;
   final LyricPreset preset;
@@ -128,8 +130,10 @@ class ShowLyric extends StatelessWidget {
 
   Widget _lyrics(bool mirrored, Size size) {
     final view = LyricView(
+      key: preset.hasCamera ? lyricViewKey : null,
       controller: controller,
       preset: fitLyricText(preset, size).copyWith(
+        camera: playbackCamera(preset, completed),
         edgeTransform: mirrored
             ? preset.edgeTransform.mirrored()
             : preset.edgeTransform,

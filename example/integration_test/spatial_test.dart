@@ -48,9 +48,13 @@ void main() {
     await waitFor(
       () => controller.position >= const Duration(milliseconds: 2900),
     );
+    final scene = find.byType(LyricView);
+    expect(scene, isNot(paints..line()));
     final before = controller.activeLineIndex;
     controls().onPlay();
-    await waitFor(() => controls().playing);
+    await waitFor(() => controls().playing && controller.isAdvancing);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(scene, paints..line());
     await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
     await tester.pump();
     expect(
@@ -58,14 +62,17 @@ void main() {
       tester.getRect(find.byType(SpatialPlayer)),
     );
     expect(view().controller, same(controller));
+    expect(scene, paints..line());
     await waitFor(
       () => controls().playing && controller.activeLineIndex != before,
     );
     controls().onPlay();
-    await waitFor(() => !controls().playing);
+    await waitFor(() => !controls().playing && !controller.isAdvancing);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(scene, paints..line());
     bool completed() =>
         tester.widget<SpatialSky>(find.byType(SpatialSky)).completed;
-    expect(completed(), isFalse, reason: 'Pause should hold the scene');
+    expect(completed(), isFalse, reason: 'Pause should hold the lyrics');
     final outro = controls().duration - const Duration(seconds: 2);
     controls().onSeek(outro);
     await waitFor(
@@ -74,6 +81,8 @@ void main() {
     controls().onPlay();
     await waitFor(completed);
     expect(controls().playing, isFalse);
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(scene, isNot(paints..line()));
     controls().onPlay();
     await waitFor(
       () =>

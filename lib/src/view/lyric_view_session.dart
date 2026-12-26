@@ -31,6 +31,8 @@ class LyricViewSession extends ChangeNotifier {
   late final AnimationController _travel;
   late final AnimationController _wave;
   late final AnimationController _settle;
+  late final AnimationController _lineReveal;
+  bool _hasPlayed = false;
   late final Ticker _floatTicker;
   int? _checkedNext;
   Duration _floatElapsed = Duration.zero;
@@ -104,6 +106,11 @@ class LyricViewSession extends ChangeNotifier {
       ..addListener(_travelTick);
     _wave = AnimationController(vsync: vsync, value: 1)..addListener(_frame);
     _settle = AnimationController(vsync: vsync, value: 1)..addListener(_frame);
+    _lineReveal = AnimationController(
+        vsync: vsync,
+        duration: const Duration(milliseconds: 700),
+        reverseDuration: const Duration(milliseconds: 500))
+      ..addListener(_repaint);
     _floatTicker = vsync.createTicker((elapsed) {
       _floatElapsed = _floatBaseElapsed + elapsed;
       if (elapsed > Duration.zero) _prepareNextLine();
@@ -223,18 +230,59 @@ class LyricViewSession extends ChangeNotifier {
     _cameraPeer = null;
   }
 
+  // A paused player and a buffering player both stop advancing. Hold the
+  // current frame in either case. Only an explicit hide retracts the lines.
+  void _syncLineReveal({bool newDocument = false, bool reenabled = false}) {
+    final available = _enabled &&
+        !reduceMotion &&
+        _active >= 0 &&
+        _style?.preset.hasCamera == true &&
+        controller.progressSource != null;
+    if (newDocument || !available) {
+      if (!_lineReveal.isDismissed) _lineReveal.reset();
+      _hasPlayed = false;
+      if (!available) return;
+    }
+    if (controller.isAdvancing) _hasPlayed = true;
+    if (!preset.camera.showLines) {
+      if (!_lineReveal.isDismissed &&
+          _lineReveal.status != AnimationStatus.reverse) {
+        _lineReveal.reverse();
+      }
+    } else if (!controller.isAdvancing) {
+      if (_lineReveal.isAnimating) _lineReveal.stop();
+      // An explicit toggle can restore a paused scene but must not draw
+      // strokes before the first play, even after a seek.
+      if (reenabled && _hasPlayed) _lineReveal.value = 1;
+    } else if (!_lineReveal.isCompleted &&
+        (!_lineReveal.isAnimating ||
+            _lineReveal.status == AnimationStatus.reverse)) {
+      _lineReveal.forward();
+    }
+  }
+
+  bool get hasLineLayer =>
+      preset.hasCamera && (preset.camera.showLines || !_lineReveal.isDismissed);
+
   void paintCameraLines(Canvas canvas, Size bounds) {
     final frame = _cameraFrame;
     final camera = preset.camera;
-    if (frame == null ||
-        !camera.showLines ||
-        camera.lineOpacity == 0 ||
-        bounds.isEmpty) {
-      return;
-    }
+    if (frame == null || camera.lineOpacity == 0 || bounds.isEmpty) return;
+    // setPosition has no play/pause events. Sample its entrance directly
+    // from the shot so identical positions always produce identical strokes.
+    final reveal = controller.progressSource == null
+        ? (camera.showLines && controller.position > Duration.zero
+            ? frame.entrance
+            : 0.0)
+        : _lineReveal.value;
+    if (reveal == 0) return;
     final text = _style!.activeTextStyle;
-    frame.paintLines(canvas, bounds, camera,
-        text.color ?? text.foreground?.color ?? const Color(0xFFFFFFFF));
+    frame.paintLines(
+        canvas,
+        bounds,
+        camera,
+        text.color ?? text.foreground?.color ?? const Color(0xFFFFFFFF),
+        reveal);
   }
 
   // Keep the ordinary single-line layout. Only a turn needs a second
@@ -355,6 +403,9 @@ class LyricViewSession extends ChangeNotifier {
     reduceMotion = disableAnimations;
     _enabled = enabled;
     connection.enabled = enabled;
+    _syncLineReveal(
+        reenabled:
+            old?.preset.camera.showLines == false && value.camera.showLines);
     if (motionChanged ||
         old?.preset.edgeTransform != value.edgeTransform ||
         old?.preset.displayMode != value.displayMode) {
@@ -1158,6 +1209,7 @@ class LyricViewSession extends ChangeNotifier {
       _pendingFollow = following;
       _animateFollow = !activeOnly;
     }
+    _syncLineReveal(newDocument: documentChanged);
     if (documentChanged || activeChanged || countdownChanged) {
       _present();
     } else if (!needsLayout &&
@@ -1793,6 +1845,7 @@ class LyricViewSession extends ChangeNotifier {
     _travel.dispose();
     _wave.dispose();
     _settle.dispose();
+    _lineReveal.dispose();
     _floatTicker.dispose();
     scrollController.dispose();
     for (final line in _outgoing.values) {

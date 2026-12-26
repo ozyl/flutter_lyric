@@ -41,10 +41,13 @@ translations come from the song files and stay in their original languages.
   With Reduce Motion on, the colors change immediately. Tracks without
   artwork keep the blue star field. Return to Studio with the top-left down
   arrow, Esc or system Back.
-- The first lyric enters from the right. The last lyric leaves to the left
-  after the final word, and lines keep moving during the instrumental outro.
-  When the audio finishes, the scene fades to drifting stars. Pausing holds
-  the current frame. Reduce Motion skips the fade and star movement.
+- Lines stay hidden until playback starts, then extend in both directions.
+  Switching between preview and immersive playback preserves the animation.
+  Pausing holds the lyrics, lines and lights in place. The first lyric
+  enters from the right and the last one leaves to the left after the final
+  word. Lines keep moving during the instrumental outro and retract when
+  the audio finishes, leaving drifting stars. Reduce Motion skips the camera
+  and star movement.
 - Tap the sparkles at the top right to toggle the lines while keeping the
   camera motion. This updates **Motion → Spatial lines** (动效 → 空间线条)
   in the draft. In **Motion**, choose a line color or match the active lyric,

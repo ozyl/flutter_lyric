@@ -216,6 +216,7 @@ class LyricCameraFrame {
 
   int get first => _from.index;
   int? get second => _to?.index;
+  double get entrance => 1 - math.max(0.0, _flight);
 
   Matrix4 projection(
       int i, Size viewport, Offset anchor, Rect paragraph, EdgeInsets insets) {
@@ -312,8 +313,8 @@ class LyricCameraFrame {
       ..multiply(Matrix4.translationValues(-anchor.dx, -anchor.dy, 0));
   }
 
-  void paintLines(
-      Canvas canvas, Size size, LyricCamera camera, Color textColor) {
+  void paintLines(Canvas canvas, Size size, LyricCamera camera, Color textColor,
+      double reveal) {
     final color = camera.lineColor ?? textColor;
     final alpha = colorOpacity(color) * camera.lineOpacity;
     final paint = Paint();
@@ -324,8 +325,22 @@ class LyricCameraFrame {
 
     void draw(_Plane plane, double opacity) {
       if (opacity <= 0) return;
-      for (final line in plane.lines) {
+      for (var i = 0; i < plane.lines.length; i++) {
+        final line = plane.lines[i];
         var a = _view.local(line.a), b = _view.local(line.b);
+        var strength = alpha * opacity;
+        if (reveal < 1) {
+          // Lead with the lit stroke. Grow in world space from the light
+          // so it stays attached even as the camera changes perspective.
+          final delay = .08 * i;
+          final progress = (reveal - delay) / (1 - delay);
+          if (progress <= 0) continue;
+          final origin = _view.local(line.light);
+          final reach = progress * progress;
+          a = origin + (a - origin) * reach;
+          b = origin + (b - origin) * reach;
+          strength *= _smooth(progress * 1.5);
+        }
         // Clip at the near plane before dividing by depth. A long line
         // can still cross the viewport after one end passes the camera.
         const near = 85.0;
@@ -333,7 +348,7 @@ class LyricCameraFrame {
         if (a.z < near) a = a + (b - a) * ((near - a.z) / (b.z - a.z));
         if (b.z < near) b = b + (a - b) * ((near - b.z) / (a.z - b.z));
         final distance = (a.z + b.z) / 2;
-        final intensity = alpha * opacity * _smooth((distance - near) / 180);
+        final intensity = strength * _smooth((distance - near) / 180);
         final width =
             (line.width * unit * line.depth / distance).clamp(.7, 4.0) *
                 camera.lineWidthFactor;

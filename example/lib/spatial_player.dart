@@ -8,10 +8,18 @@ import 'lyric_sizing.dart';
 import 'playback_controls.dart';
 import 'studio_localizations.dart';
 
+// Only the player knows when the track has ended. Retract the strokes in
+// both layouts without changing the draft or the user's line toggle.
+LyricCamera playbackCamera(LyricPreset preset, bool completed) =>
+    completed && preset.hasCamera
+    ? preset.camera.copyWith(showLines: false)
+    : preset.camera;
+
 /// Lyrics and lines travel edge to edge behind the player controls.
 class SpatialPlayer extends StatelessWidget {
   const SpatialPlayer({
     super.key,
+    this.lyricViewKey,
     required this.controller,
     required this.preset,
     required this.playback,
@@ -22,6 +30,7 @@ class SpatialPlayer extends StatelessWidget {
     this.onLineTap,
   });
 
+  final Key? lyricViewKey;
   final LyricController controller;
   final LyricPreset preset;
   final Widget playback;
@@ -121,11 +130,12 @@ class SpatialPlayer extends StatelessWidget {
               SpatialOutro(
                 completed: completed,
                 child: LyricView(
+                  key: lyricViewKey,
                   controller: controller,
-                  preset: fitLyricText(
-                    preset,
-                    readingSize,
-                  ).copyWith(padding: padding),
+                  preset: fitLyricText(preset, readingSize).copyWith(
+                    padding: padding,
+                    camera: playbackCamera(preset, completed),
+                  ),
                   onLineTap: onLineTap,
                 ),
               ),

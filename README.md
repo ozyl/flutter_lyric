@@ -125,9 +125,9 @@ The library includes nine presets. The default is `LyricPresets.aurora`. All use
 
 ### Immersive playback
 
-In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player](example/lib/spatial_player.dart). Both modes tint the sky with the current cover. Lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls.
+In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player](example/lib/spatial_player.dart). Both modes tint the sky with the current cover. In the preview, lines fill the card behind the labels. In full screen, lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls.
 
-The first lyric enters from the right and the last one leaves to the left. The lines continue moving through the outro and fade into a drifting star field when playback finishes. Pausing holds the current frame.
+Lines and lights stay hidden until playback starts. Lines extend in both directions as the first lyric enters from the right. Switching between preview and full screen preserves the animation. Pausing holds the lyrics, lines and lights in place until playback resumes. The last lyric leaves to the left. Lines keep moving through the outro, then retract to leave a drifting star field.
 
 Use `LyricView` as the body of your `Scaffold`. Overlay the controls in `sceneBuilder` and reserve reading space with vertical preset padding. To extend only the lines across the screen, constrain the supplied `lyrics` widget separately.
 

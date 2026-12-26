@@ -105,6 +105,7 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
   set progressSource(LyricProgressSource? source) {
     _checkAlive();
     if (identical(source, _source)) return;
+    final manualChanged = _source == null || source == null;
     _subscription?.cancel();
     _subscription = null;
     _source = source;
@@ -113,14 +114,18 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
         if (!_disposed && identical(_source, source)) _sample();
       });
     }
-    _sample();
+    // A paused player and a manually sampled frame can have identical
+    // positions but different spatial line visibility.
+    _sample(force: manualChanged);
   }
 
-  void _sample() {
+  void _sample({bool force = false}) {
     if (_disposed) return;
     final source = _source;
-    _publish(_snapshot(document, source?.position ?? position, timeOffset,
-        source?.isAdvancing ?? false));
+    _publish(
+        _snapshot(document, source?.position ?? position, timeOffset,
+            source?.isAdvancing ?? false),
+        force: force);
     _sampler?.update();
   }
 

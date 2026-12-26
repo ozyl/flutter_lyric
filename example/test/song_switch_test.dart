@@ -23,6 +23,23 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 RenderLyricViewport countdownViewport(WidgetTester tester) =>
     tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
 
+class _LineCanvas implements Canvas {
+  final endpoints = <Offset>[];
+  @override
+  void drawLine(Offset a, Offset b, Paint paint) => endpoints.addAll([a, b]);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+// Compare the same projection in the two differently sized layouts.
+List<Offset> _strokes(WidgetTester tester) {
+  final canvas = _LineCanvas();
+  countdownViewport(
+    tester,
+  ).session.paintCameraLines(canvas, const Size(800, 480));
+  return canvas.endpoints;
+}
+
 class _Player implements AudioPlayer {
   final _states = StreamController<PlayerState>.broadcast(sync: true);
   final _positions = StreamController<Duration>.broadcast(sync: true);
@@ -287,6 +304,58 @@ void main() {
     },
   );
 
+  testWidgets('immersive switches preserve moving and paused strokes', (
+    tester,
+  ) async {
+    await _mount(tester, const Size(390, 844));
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
+    await tester.pumpAndSettle();
+    final view = find.byType(LyricView);
+    Future<void> switchMode(String action) async {
+      final before = _strokes(tester);
+      await tester.tap(find.byKey(ValueKey('$action-spatial-player')));
+      await tester.pump();
+      expect(
+        find.byType(SpatialPlayer),
+        action == 'open' ? findsOneWidget : findsNothing,
+      );
+      expect(_strokes(tester), before);
+      expect(view, paints..line());
+      expect(
+        tester.widget<LyricView>(view).controller.attachedViewIds,
+        hasLength(1),
+      );
+    }
+
+    controls(tester).onSeek(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    controls(tester).onPlay();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 280));
+    final entering = _strokes(tester);
+    expect(entering, isNotEmpty);
+    await switchMode('open');
+    controls(tester).onPlay();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(_strokes(tester), entering);
+    await switchMode('exit');
+    controls(tester).onPlay();
+    await tester.pump();
+    expect(_strokes(tester), entering);
+    await tester.pump(const Duration(milliseconds: 450));
+    final full = _strokes(tester);
+    expect(full, isNot(entering));
+    await switchMode('open');
+    await tester.pump(const Duration(milliseconds: 100));
+    await switchMode('exit');
+    expect(_strokes(tester), full);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'both spatial modes react to completion, replay and song changes',
     (tester) async {
@@ -299,17 +368,35 @@ void main() {
       bool completed() =>
           tester.widget<SpatialSky>(find.byType(SpatialSky)).completed;
 
+      final view = find.byType(LyricView);
+      expect(view, isNot(paints..line()));
+      controls(tester).onSeek(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(view, isNot(paints..line()));
       controls(tester).onPlay();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(view, paints..line());
       controls(tester).onPlay();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(view, paints..line());
+      await tester.pumpAndSettle();
+      expect(view, paints..line());
       expect(player.playing, isFalse);
       expect(completed(), isFalse);
 
       controls(tester).onPlay();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(view, paints..line());
       player.complete(controls(tester).duration);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(view, paints..line());
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(view, isNot(paints..line()));
+      expect(state.preset.camera.showLines, isTrue);
       expect(player.playing, isTrue);
       expect(controls(tester).playing, isFalse);
       expect(completed(), isTrue);
@@ -317,6 +404,7 @@ void main() {
       await tester.pump();
       expect(find.byType(SpatialPlayer), findsOneWidget);
       expect(completed(), isTrue);
+      expect(view, isNot(paints..line()));
 
       controls(tester).onPlay();
       await tester.pump();
@@ -327,9 +415,13 @@ void main() {
       ]);
       expect(controls(tester).playing, isTrue);
       expect(completed(), isFalse);
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(view, paints..line());
 
       player.complete(controls(tester).duration);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(view, isNot(paints..line()));
       expect(completed(), isTrue);
       await select(tester, stay);
       expect(controls(tester).song, stay);

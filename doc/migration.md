@@ -43,6 +43,13 @@ the later of the line and word end times, or after four seconds if neither is
 available. The camera follows player time through the outro. Other display
 modes and the controller's active index are unchanged.
 
+With a `LyricProgressSource`, spatial lines extend on first play and hold
+their progress during pauses and buffering. To retract them when a track
+ends, set `camera.showLines` to false on the player's completion event.
+Keep the same `LyricView` state when moving between layouts, for example
+with a `GlobalKey`. Manual `setPosition` previews hide the lines at zero and
+sample the entrance from the lyric timing.
+
 Spatial lines stay inside the lyric viewport by default. For a full-screen
 background, let `LyricView` fill the screen and move the lyric padding or
 playback controls into [`sceneBuilder`](api.md#lyriccamera). Place the supplied

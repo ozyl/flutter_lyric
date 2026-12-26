@@ -50,6 +50,8 @@ class _LyricStudioState extends State<LyricStudio> {
   // Move the live stage between the gallery and the editor without dropping
   // the lyric session, its paragraphs or its prepared glyphs.
   final _draftKey = GlobalKey();
+  // Move the same camera and its in-flight strokes into the full-screen player.
+  final _spatialViewKey = GlobalKey();
   bool _plainLrc = false;
   StudioPreview? _preview;
 
@@ -175,6 +177,7 @@ class _LyricStudioState extends State<LyricStudio> {
           builder: (context, _) {
             if (_focus && _state.preset.hasCamera) {
               return SpatialPlayer(
+                lyricViewKey: _spatialViewKey,
                 controller: _controller,
                 preset: _state.preset,
                 coverAsset: widget.song?.coverAsset,
@@ -521,6 +524,9 @@ class _LyricStudioState extends State<LyricStudio> {
     bool showHeader = true,
     VoidCallback? onExitComparison,
   }) => ShowLyric(
+    // In side-by-side comparison the original has its own camera. On a
+    // phone the original occupies the only stage until comparison closes.
+    lyricViewKey: original && onExitComparison == null ? null : _spatialViewKey,
     song: widget.song,
     completed: widget.completed,
     showArtwork: original
