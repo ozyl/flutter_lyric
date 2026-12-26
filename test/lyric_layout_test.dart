@@ -7,6 +7,26 @@ import 'test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('fractional offsets keep following the last line after a resize',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]A\n[00:01]B\n[00:02]C\n[00:03]D')
+      ..setPosition(const Duration(seconds: 3));
+    addTearDown(controller.dispose);
+    const anchor = LyricAnchor.fraction(.38);
+    final preset =
+        quietPreset.copyWith(activeAnchor: anchor, selectionAnchor: anchor);
+    // Adding the resize delta to 50.2 can land just beyond the new max of -79.
+    for (final height in [160.0, 500.0]) {
+      await tester.pumpWidget(
+          host(controller, preset: preset, size: Size(400, height)));
+      final state = session(tester);
+      expect(state.scrollY, state.scrollController.position.maxScrollExtent);
+      expect(state.following, isTrue);
+    }
+  });
+
   for (final activeSize in [10.0, 24.0]) {
     test('indexed layout equals linear geometry, active size $activeSize', () {
       final preset = quietPreset.copyWith(

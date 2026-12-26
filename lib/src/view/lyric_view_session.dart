@@ -903,6 +903,11 @@ class LyricViewSession extends ChangeNotifier {
             activity: state.activity));
       }
       offset.correctBy(correction);
+      // correctBy adds a delta. Even a rounding error past the new boundary
+      // can start a native scroll that the view interprets as browsing.
+      if (offset.pixels < min || offset.pixels > max) {
+        offset.correctBy(pixels - offset.pixels);
+      }
     }
     offset.applyContentDimensions(min, max);
     _updateSelection();

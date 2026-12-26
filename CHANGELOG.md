@@ -10,6 +10,7 @@
 
 * Use the new song’s lyrics and latest position when a song change and a seek occur in the same frame. Stop any drag or fling from the previous song.
 * Return to the initial scroll position when seeking back to a short intro or resuming automatic scrolling there.
+* Keep following the active line when rounding would otherwise put the scroll position just outside its bounds after a resize.
 * Handle leading byte order marks and CRLF or CR line endings in LRC, YRC and QRC files. Decode XML character references in QRC `LyricContent` before reading tags and timestamps.
 * Preserve repeated LRC timestamps separated by whitespace and ignore blank or padded `//` translations when matching embedded lyrics.
 * Align dual-style highlighting with spaces between TTML spans. For words with only a start time, use the next word or line boundary to time the highlight.
