@@ -25,12 +25,16 @@ translations come from the song files and stay in their original languages.
   inactive. They share lyric scrolling and row motion, leaving no space when
   hidden. The LRC preview retains the same hint. For interludes, plain LRC
   needs a blank timestamp to mark silence. Timed words can supply their own ends.
-- Choose from **12 presets** in the gallery, including Apple Music,
-  Curved 3D (3D 曲面), Moss, Aurora, Cascade, Pulse, Editorial, Cinema,
+- Choose from **13 presets** in the gallery, including Apple Music,
+  Curved 3D (3D 曲面), Spatial (空间), Moss, Aurora, Cascade, Pulse, Editorial, Cinema,
   Neon, Letter, Terminal and Drift (浮游).
 - Apple Music is the first gallery entry and is selected when Studio opens.
-- Eight styles use the library's `LyricPresets` directly. Editorial, Neon, Letter
+- Nine styles use the library's `LyricPresets` directly. Editorial, Neon, Letter
   and Terminal are custom Studio styles.
+- Select **Spatial** and start playback to see the camera move between lines.
+  Turn off **Motion** → **Spatial lines** (动效 → 空间线条) to hide the
+  lines while keeping the same camera movement. **Copy config** includes this
+  setting. Keep **Layout** → **Active line only** selected for camera motion.
 - On any scrolling preset, open **Motion** → **3D transform** (动效 → 3D 变换).
   Combine **X-axis tilt** (±75°), **Y-axis tilt** (±60°),
   **In-plane rotation Z** (±30°), **Horizontal offset** (±80 logical pixels)
@@ -62,7 +66,8 @@ translations come from the song files and stay in their original languages.
   final line highlights as a whole when no end is known.
 - **17 line transitions:** basic fade/scale/slide/blur plus Rise, Paper, Spring,
   Orbit, Pendulum, Zoom, Step, Drift and Focus dissolve. Each has a motion
-  description in the inspector and can be paired with any style. The dissolve
+  description in the inspector. In single-line mode, Spatial handles transitions
+  with its camera, so the inspector hides the transition picker. Focus dissolve
   preserves neighboring rows in lists and fully fades outgoing single entries.
 - Complete presets use distinct combinations: Moss rises, Aurora sweeps in arcs,
   Editorial slides like a page, Neon zooms into focus, Letter sways, and Terminal

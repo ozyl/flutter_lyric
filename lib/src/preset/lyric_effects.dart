@@ -4,6 +4,27 @@ import 'value.dart';
 
 enum LyricDisplayMode { scrollable, activeLine }
 
+/// Camera motion for [LyricDisplayMode.activeLine]. The lyrics and optional
+/// spatial lines share a viewpoint that follows the playback position.
+class LyricCamera extends PresetValue {
+  final bool enabled;
+  final bool showLines;
+
+  const LyricCamera.none()
+      : enabled = false,
+        showLines = false;
+
+  const LyricCamera.spatial({this.showLines = true}) : enabled = true;
+
+  /// Changes line visibility without enabling a disabled camera.
+  LyricCamera copyWith({bool? showLines}) => enabled
+      ? LyricCamera.spatial(showLines: showLines ?? this.showLines)
+      : this;
+
+  @override
+  List<Object?> get values => [enabled, showLines];
+}
+
 /// Y rotates the entire scrolling view. The other values apply progressively
 /// to each row, reaching their full effect half a viewport from the anchor.
 class LyricEdgeTransform extends PresetValue {

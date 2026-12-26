@@ -2,6 +2,7 @@
 
 ### Added
 
+* Add `LyricPresets.spatial` and `LyricPreset.camera` for single-line lyrics. The camera follows playback, including pauses and seeks. Set `LyricCamera.spatial(showLines: false)` to keep just the moving text.
 * Add `LyricPresets.curved3D` and `LyricPreset.edgeTransform`. Y-axis tilt applies to the entire scrolling view, including the current line, translations and countdown. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
 * Show the song's artwork, title and artist beside 3D lyrics in Lyric Studio's wide landscape preview. Swapping sides reverses Y and Z rotation and the horizontal offset in the preview only. Songs without artwork show lyrics only.
 * Detect and parse Enhanced LRC, ESLRC, Salt Player Lyrics, plain-text KuGou KRC, Lyricify Syllable and Lyricify Lines. Read embedded translations when available and prefer matching external LRC translations.
@@ -10,6 +11,8 @@
 
 ### Changed
 
+* Vary camera direction and depth with playback time. The next lyric enters as the previous one moves out through the opposite edge. The active lyric and its translation stay in view, with less travel on short cues.
+* Draw spatial lines continuously behind the text, reuse adjacent paragraphs across line changes and skip per-frame blur during camera turns.
 * Keep highlighted characters closer together in Apple Music with a 2px word lift, ±0.5px float and 40ms stagger. The [upgrade notes](doc/migration.md#upgrading-to-420) show how to restore the previous motion.
 
 ### Fixed

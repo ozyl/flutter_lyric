@@ -303,4 +303,37 @@ abstract class LyricPresets {
     selectionSnapMode: LyricSelectionSnapMode.none,
     resumeDelay: null,
   );
+
+  /// Spatial / 空间 moves the camera between lines at different depths.
+  /// Set [LyricCamera.showLines] to false to hide the spatial lines
+  /// while keeping the camera motion.
+  static const LyricPreset spatial = LyricPreset(
+    displayMode: LyricDisplayMode.activeLine,
+    camera: LyricCamera.spatial(),
+    countdown: LyricCountdown(
+        dotSize: 6,
+        dotSpacing: 12,
+        height: 32,
+        spacing: 0,
+        color: Color(0xFFFFFFFF),
+        breathDuration: Duration(milliseconds: 1600)),
+    textStyle: TextStyle(fontSize: 14, color: Color(0xB3FFFFFF)),
+    activeTextStyle: TextStyle(
+        fontSize: 32,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 1.2,
+        height: 1.35,
+        color: Color(0xCCFFFFFF)),
+    translationTextStyle: TextStyle(fontSize: 14, color: Color(0xB3FFFFFF)),
+    padding: EdgeInsets.symmetric(horizontal: 28),
+    lineSpacing: 0,
+    translationSpacing: 12,
+    highlight: LyricHighlight.solid(Color(0xFFFFFFFF), tailFadeWidth: 24),
+    edgeFade: LyricEdgeFade.none(),
+    scrollAnimation: LyricScrollAnimation.none(),
+    lineTransition: LyricLineTransition.none(),
+    interactive: false,
+    selectionSnapMode: LyricSelectionSnapMode.none,
+    resumeDelay: null,
+  );
 }

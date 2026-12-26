@@ -30,6 +30,7 @@ void main() {
     expect(state.selected.id, 'apple-music');
     expect(state.preset, same(LyricPresets.appleMusic));
     expect(state.catalog[1].preset, same(LyricPresets.curved3D));
+    expect(state.catalog[2].preset, same(LyricPresets.spatial));
     expect(
       demoPresets.singleWhere((e) => e.id == 'moss').preset,
       same(LyricPresets.moss),

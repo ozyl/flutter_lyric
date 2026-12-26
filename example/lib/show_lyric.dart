@@ -33,6 +33,9 @@ class ShowLyric extends StatelessWidget {
   final bool showGuide;
 
   String _interactionHint(BuildContext context) {
+    if (preset.hasCamera && !original && !preset.interactive) {
+      return context.tr('Toggle spatial lines in Motion', '在「动效」中开关空间线条');
+    }
     if (!preset.interactive) return context.tr('Gestures off', '已禁用手势');
     return [
       if (preset.displayMode == LyricDisplayMode.scrollable)
@@ -55,42 +58,44 @@ class ShowLyric extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          Positioned(
-            right: -120,
-            top: -120,
-            child: IgnorePointer(
-              child: Container(
-                width: 420,
-                height: 420,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      demo.accent.withValues(alpha: .13),
-                      demo.accent.withValues(alpha: 0),
-                    ],
+          if (!preset.hasCamera) ...[
+            Positioned(
+              right: -120,
+              top: -120,
+              child: IgnorePointer(
+                child: Container(
+                  width: 420,
+                  height: 420,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        demo.accent.withValues(alpha: .13),
+                        demo.accent.withValues(alpha: 0),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            right: -90,
-            bottom: -130,
-            child: IgnorePointer(
-              child: Container(
-                width: 340,
-                height: 340,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .05),
-                    width: 1,
+            Positioned(
+              right: -90,
+              bottom: -130,
+              child: IgnorePointer(
+                child: Container(
+                  width: 340,
+                  height: 340,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: .05),
+                      width: 1,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

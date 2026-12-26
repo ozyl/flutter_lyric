@@ -269,6 +269,47 @@ void main() {
     );
   });
 
+  testWidgets('Spatial lines toggle independently of the camera and export', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(320, 568));
+    final demo = demoPresets.singleWhere((v) => v.id == 'spatial');
+    state.select(demo);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('动效'));
+    await tester.pumpAndSettle();
+    final lines = find.byKey(const ValueKey('toggle-spatialLines'));
+    expect(find.byTooltip('LyricPreset.camera.showLines'), findsOneWidget);
+    expect(find.text('切句动画'), findsNothing);
+    expect(tester.widget<Switch>(lines).value, isTrue);
+    expect(
+      exportPreset(demo, state.preset),
+      contains('final lyricPreset = LyricPresets.spatial;'),
+    );
+
+    await tester.tap(lines);
+    await tester.pumpAndSettle();
+    expect(state.preset.hasCamera, isTrue);
+    expect(state.preset.camera.showLines, isFalse);
+    expect(
+      exportPreset(demo, state.preset),
+      contains('camera: const LyricCamera.spatial(showLines: false)'),
+    );
+    state.undo();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(lines).value, isTrue);
+    state.redo();
+    state.update(
+      state.preset.copyWith(displayMode: LyricDisplayMode.scrollable),
+    );
+    await tester.pumpAndSettle();
+    expect(lines, findsNothing);
+    expect(find.text('切句动画'), findsOneWidget);
+    state.undo();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(lines).value, isFalse);
+  });
+
   testWidgets('3D sliders combine in whole steps on a narrow phone', (
     tester,
   ) async {

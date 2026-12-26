@@ -63,6 +63,7 @@ const LyricView({
 | layoutMode | LyricLayoutMode | dualStyle；fixed 用当前样式统一测量，切句不改变折行 |
 | lineMotion | LyricLineMotion | 同步；delay/maxDelay/maxLag 控制错位，waveAmplitude/waveDuration 控制波浪 |
 | edgeTransform | [LyricEdgeTransform](#3d-变换) | 默认无变换，滚动时可分别调节绕 X、Y、Z 轴的角度、横移和缩放 |
+| camera | [LyricCamera](#lyriccamera) | 默认 `const LyricCamera.none()`，仅在 `activeLine` 模式下可启用空间运镜 |
 | wordEffects | LyricWordEffects | 默认关闭上弹、悬浮和时间模拟，可独立复用 |
 | distanceBlur | LyricDistanceBlur | maxSigma: 0；按焦点距离增加 blur，whenBrowsing 决定浏览时是否保留 |
 | jumpScrollThreshold | double? | null；大于此视口高度倍数时直接定位，Apple Music 为 1 |
@@ -94,7 +95,7 @@ preset.copyWith(
 
 吸附和恢复计时独立：afterScroll 等滚动停止后开始吸附倒计时；onDragPause 也允许拖动停顿时吸附；手指仍在拖动中时直接校正位置，以保留当前手势，松手后的吸附使用 scrollAnimation。resumeDelay 从本次浏览停止后计时。若恢复先发生，会取消尚未执行的吸附。新的手动交互重新开始计时。
 
-组件库与 Lyric Studio 共用以下八种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
+组件库与 Lyric Studio 共用以下九种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
 
 | 预设 | 文字与布局 | 高亮与动效 |
 | --- | --- | --- |
@@ -102,6 +103,7 @@ preset.copyWith(
 | `LyricPresets.aurora`（极光，默认） | 居中，正文 23 / 当前句 28，主句锚点 50% | 薄荷绿至淡紫渐变，反向弧线交接，550ms 滚动 |
 | `LyricPresets.appleMusic` | 起始侧对齐、固定折行、32px 主句、38% 锚点 | 错位、波浪、距离模糊、2px 上弹、±0.5px 悬浮 |
 | `LyricPresets.curved3D`（3D 曲面） | 中部向右凸出，上下两侧向左收拢 | 绕 X、Y 轴均为 0°、绕 Z 轴 13°、左移 28 个逻辑像素、缩至 68%，普通 LRC 整句高亮 |
+| `LyricPresets.spatial`（空间） | 单句模式，当前句 32 / 译文 14，译文间距 12 | 白色逐字高亮，镜头随播放进度改变方向和远近，可隐藏空间线条，默认不可交互 |
 | `LyricPresets.cascade`（瀑布） | 起始侧对齐、固定折行、28px 主句 | 65ms 行间延迟、三段落位，不启用字词运动 |
 | `LyricPresets.pulse`（跃动） | 居中、固定折行、30px 主句 | 180ms / 5px 逐字上弹、弹簧回落，不启用悬浮 |
 | `LyricPresets.drift`（浮游） | 居中、固定折行、26px 主句、宽松行距 | ±2px 悬浮、7.2s 周期、斜向缓慢漂移 |
@@ -237,6 +239,25 @@ final arc = tilt.copyWith(
 
 只有滚动模式且 `edgeTransform.isIdentity` 为 false 时，`preset.hasPerspective` 才为 true。`MediaQueryData.disableAnimations` 为 true 时，视图跳过变换，保留预设值。
 
+### LyricCamera
+
+`LyricPresets.spatial` 使用 `const LyricCamera.spatial()`，歌词、译文和线条共用同一个镜头。线条在文字后方连续绘制，透过字间和行间的空隙可见。将 `showLines` 设为 false 可隐藏线条并保留运镜。
+
+```dart
+final spatial = LyricPresets.spatial;
+final textOnly = spatial.copyWith(
+  camera: spatial.camera.copyWith(showLines: false),
+);
+```
+
+当 `displayMode` 为 `LyricDisplayMode.activeLine` 且 `camera.enabled` 为 true 时，`preset.hasCamera` 为 true。此时镜头围绕 `activeAnchor` 移动，切句时跳过 `lineTransition`。传入 `const LyricCamera.none()` 可关闭运镜，恢复预设的 `lineTransition`。滚动模式忽略 `camera`。
+
+镜头根据 `controller.effectivePosition` 和歌词时间戳连续推近、拉远、横移或升降。下一句从歌词区边缘进入，到达时间戳时两句同时可见，随后上一句从另一侧移出。视图只在边缘裁剪，保留整句的不透明度以及逐字高亮。当前句和译文保持完整，背景线条仍可铺满屏幕。
+
+短句切换时，两句会靠得更近。前后任一句的显示时间不足 300 毫秒，或中间有空行、倒计时时，视图会跳过这次运镜。
+
+暂停时画面停在当前位置，跳转到同一时刻会得到相同的构图。倒计时期间或系统开启「减少动态效果」时，视图会跳过运镜。
+
 ### 独立切句预设
 
 `LyricLineTransitions` 提供可直接复用的 `const LyricLineTransition`。
@@ -261,6 +282,7 @@ final arc = tilt.copyWith(
 
 各预设的默认切句动画为苔原 → rise，极光 → orbit，Apple Music → appleMusic，
 3D 曲面 → fade，瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic。
+空间预设由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
 Studio 的字刊、霓虹、来信、频率则分别使用 paper、zoom、pendulum、step。
 
 效果值定义失活状态；激活目标是 offset=0、scale=1、opacity=1、blurSigma=0。组合位移相加、缩放及透明度相乘、模糊按 `sqrt(sum(sigma²))` 合并。`effects` 列表应使用 const 或不可变列表。坐标先围绕内容对齐点缩放，再位移；透明度和局部模糊作用于主句、翻译组成的整行离屏层，sigma 使用行局部像素并随行缩放。距离模糊也按方差与行过渡模糊合并。颜色和高亮权重由 `activity`（0…1）插值。默认 `LyricLineTransition()` 保留双样式的尺寸过渡；`none()` 立即切换。用 `lineTransition.copyWith(...)` 调整时长/曲线可保留已有组合和回调。
@@ -361,7 +383,7 @@ seekPosition = max(Duration.zero, line.start - document.offset - controller.time
 
 Controller 只保留一条 source 订阅和一个帧采样器。所有视图都关闭 TickerMode、卸载或应用进入后台时停止帧采样；source 的事件更新仍然有效。不根据本地时间外推播放器进度。
 
-普通 LRC 在同一句内推进且没有逐字效果、倒计时或待处理的布局时，进度更新本身不会触发歌词重绘。Controller 仍然通知监听器，滚动和切句动画继续按帧绘制。
+普通 LRC 在同一句内推进且没有逐字效果、运镜、倒计时或待处理的布局时，进度更新本身不会触发歌词重绘。Controller 仍然通知监听器，滚动和切句动画继续按帧绘制。
 
 ## 文档与解析
 

@@ -96,6 +96,9 @@ class LyricPainter {
     canvas.clipRect(Offset.zero & size);
     final listProjection = state.listProjection;
     if (listProjection != null) canvas.transform(listProjection.storage);
+    // Only the glyphs cover the lines. Keep counters, spaces and the gap
+    // between the main text and its translation transparent.
+    state.paintCameraLines(canvas, size);
     final countdown = state.countdownPainter;
     var paintedCountdown = false;
     for (final index in state.visibleIndices) {
@@ -110,27 +113,32 @@ class LyricPainter {
       if (visual.opacity <= 0) continue;
       final sigma = state.blurFor(index);
       final rect = state.flatLineRect(index);
-      if (!rect
-          .inflate((sigma * 3 + style.preset.wordEffects.extent) * visual.scale)
-          .overlaps(state.flatViewport)) {
+      final padded = rect.inflate(
+          (sigma * 3 + style.preset.wordEffects.extent) * visual.scale);
+      final camera = state.cameraFrame != null;
+      if (!camera && !padded.overlaps(state.flatViewport)) continue;
+      final projection = state.localLineProjection(index, rect);
+      if (camera &&
+          projection != null &&
+          !MatrixUtils.transformRect(projection, padded)
+              .overlaps(state.flatViewport)) {
         continue;
       }
       debugPaintedLines++;
       canvas.save();
-      final projection = state.localLineProjection(index, rect);
       if (projection != null) canvas.transform(projection.storage);
       canvas.translate(style.padding.left + visual.offset.dx,
           state.lineTop(index) + visual.offset.dy);
       canvas.translate(state.pivotX, 0);
       canvas.scale(visual.scale);
       canvas.translate(-state.pivotX, 0);
-      final bounds = Rect.fromLTWH(0, 0, current.contentWidth,
-              current.getLineHeight(state.paintsActive(index), index))
-          .inflate(current.metric(index).textPainter.preferredLineHeight +
-              sigma * 3 +
-              current.headroom);
       final layered = visual.opacity < 1 || sigma > 0;
       if (layered) {
+        final bounds = Rect.fromLTWH(0, 0, current.contentWidth,
+                current.getLineHeight(state.paintsActive(index), index))
+            .inflate(current.metric(index).textPainter.preferredLineHeight +
+                sigma * 3 +
+                current.headroom);
         final paint = Paint()
           ..color = colorWithOpacity(const Color(0xFFFFFFFF), visual.opacity);
         if (sigma > 0) {
@@ -144,7 +152,8 @@ class LyricPainter {
           current.metric(index),
           Size(current.contentWidth, size.height),
           index,
-          selectedIndex == index);
+          selectedIndex == index,
+          isolated: layered && state.cameraFrame != null);
       if (layered) canvas.restore();
       canvas.restore();
     }
@@ -313,6 +322,7 @@ class LyricPainter {
     Color baseColor, {
     required double highlightTotalWidth,
     required double animationOpacity,
+    required bool isolated,
   }) {
     // Rasterize the glyph coverage once. Compose base/highlight colors before
     // applying that coverage, otherwise srcOver blends the AA edge twice and
@@ -322,7 +332,8 @@ class LyricPainter {
     // overhang and antialiasing beyond the typographic line metrics.
     final bounds = (Offset.zero & maskPainter.size)
         .inflate(maskPainter.preferredLineHeight);
-    canvas.saveLayer(bounds, Paint());
+    // Reuse an existing isolation layer before painting the translation.
+    if (!isolated) canvas.saveLayer(bounds, Paint());
     maskPainter.paint(canvas, Offset.zero);
     // Unusual line metrics can overlap vertically. Keep group composition in
     // that case because independently replacing overlapping color fields would
@@ -343,7 +354,7 @@ class LyricPainter {
           highlightTotalWidth: highlightTotalWidth,
           animationOpacity: animationOpacity,
           baseColor: baseColor);
-      canvas.restore();
+      if (!isolated) canvas.restore();
       return;
     }
     canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.srcIn);
@@ -352,7 +363,7 @@ class LyricPainter {
         highlightTotalWidth: highlightTotalWidth,
         animationOpacity: animationOpacity);
     canvas.restore();
-    canvas.restore();
+    if (!isolated) canvas.restore();
   }
 
   double handleSwitchAnimation(
@@ -416,8 +427,9 @@ class LyricPainter {
     LineMetrics metric,
     Size size,
     int index,
-    bool isInAnchorArea,
-  ) {
+    bool isInAnchorArea, {
+    bool isolated = false,
+  }) {
     final isActive = session?.paintsActive(index) ?? (playIndex == index);
 
     final painter = isActive ? metric.activeTextPainter : metric.textPainter;
@@ -451,7 +463,9 @@ class LyricPainter {
     final highlightWidth = !usesWordEffects &&
             (isActive || (session != null && isExiting)) &&
             metric.words?.isNotEmpty == true
-        ? session?.highlightWidthFor(index, isActive) ?? activeHighlightWidth
+        ? index == playIndex || session == null
+            ? activeHighlightWidth
+            : session!.highlightWidthFor(index, isActive)
         : double.infinity;
     final drawHighlighted = hasHighlight &&
         (isActive || isExiting) &&
@@ -481,6 +495,16 @@ class LyricPainter {
               rasterCache: session!.wordRasterCache,
               pixelRatio: session!.devicePixelRatio)
           .paint(canvas, line, index, highlightOpacity);
+    } else if (drawHighlighted &&
+        session?.cameraFrame != null &&
+        highlightWidth == double.infinity &&
+        style.preset.highlight.color != null &&
+        baseStyle.foreground == null) {
+      // The complete paragraph has one solid color throughout the shot.
+      // Reuse the paragraph rather than compositing a mask every frame.
+      _applyColor(painter, baseStyle,
+          Color.alphaBlend(style.preset.highlight.color!, targetColor));
+      painter.paint(canvas, Offset.zero);
     } else if (drawHighlighted) {
       _drawHighlightedText(
         canvas,
@@ -489,6 +513,7 @@ class LyricPainter {
         targetColor,
         highlightTotalWidth: highlightWidth,
         animationOpacity: highlightOpacity,
+        isolated: isolated,
       );
     } else {
       painter.paint(canvas, Offset.zero);

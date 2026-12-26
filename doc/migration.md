@@ -34,6 +34,10 @@ final preset = LyricPresets.appleMusic.copyWith(
 For `AppleMusicLyricStyle`, use `wordLift: 2.5`, `characterFloatAmplitude: 1.4`
 and `characterFloatStagger: const Duration(milliseconds: 180)`.
 
+Existing presets keep their camera off. To opt in, use `LyricPresets.spatial`
+or set [`camera`](api.md#lyriccamera) to `const LyricCamera.spatial()` on an
+`activeLine` preset. The camera takes over from `lineTransition`.
+
 **3D drafts from early 4.2 development builds only.** Apps upgrading from
 4.1 have no 3D settings to migrate. In draft code, replace the mode and
 strength arguments with [`edgeTransform`](api.md#3d-变换). The old strengths

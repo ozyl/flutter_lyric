@@ -24,10 +24,43 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  test('Spatial can hide foreground lines without disabling its camera', () {
+    const spatial = LyricPresets.spatial;
+    expect(spatial.displayMode, LyricDisplayMode.activeLine);
+    expect(spatial.hasCamera, isTrue);
+    expect(spatial.camera.showLines, isTrue);
+    expect(spatial.hasPerspective, isFalse);
+    expect(spatial.lineTransition.enabled, isFalse);
+    expect(spatial.interactive, isFalse);
+
+    final plain =
+        spatial.copyWith(camera: spatial.camera.copyWith(showLines: false));
+    expect(plain, isNot(spatial));
+    expect(plain.hasCamera, isTrue);
+    expect(plain.camera, const LyricCamera.spatial(showLines: false));
+    expect(plain.copyWith(), plain);
+    expect(plain.copyWith().hashCode, plain.hashCode);
+    expect(plain.copyWith(camera: plain.camera.copyWith(showLines: true)),
+        spatial);
+  });
+
+  test('Camera motion is opt-in and only applies to single-line display', () {
+    const off = LyricCamera.none();
+    expect(const LyricPreset().camera, off);
+    expect(LyricPresets.cinema.hasCamera, isFalse);
+    expect(off.copyWith(showLines: true), off);
+    expect(LyricPresets.spatial.copyWith(camera: off).hasCamera, isFalse);
+    final list =
+        LyricPresets.spatial.copyWith(displayMode: LyricDisplayMode.scrollable);
+    expect(list.hasCamera, isFalse);
+    expect(list.camera, const LyricCamera.spatial());
+  });
+
   for (final entry in const {
     'Moss': LyricPresets.moss,
     'Aurora': LyricPresets.aurora,
     'Cinema': LyricPresets.cinema,
+    'Spatial': LyricPresets.spatial,
     'Apple Music': LyricPresets.appleMusic,
     'Cascade': LyricPresets.cascade,
     'Pulse': LyricPresets.pulse,

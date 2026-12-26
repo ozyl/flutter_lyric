@@ -176,6 +176,14 @@ enum PresetControl {
       '控制切换当前句时，新旧两句的缩放、位移和明暗变化。',
     ),
   ),
+  spatialLines(
+    'camera.showLines',
+    StudioText('Spatial lines', '空间线条'),
+    StudioText(
+      'Hide the lines to see the same camera movement with lyrics alone.',
+      '隐藏线条后，镜头仍会在歌词之间移动。',
+    ),
+  ),
   rotateX(
     'edgeTransform.rotateX',
     StudioText('X-axis tilt', '上下翻转 X'),

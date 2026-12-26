@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../controller/lyric_controller.dart';
 import '../model/lyric_gap.dart';
 import '../preset/lyric_effects.dart';
+import '../rendering/lyric_camera.dart';
 import '../rendering/lyric_layout.dart';
 import '../rendering/lyric_countdown_painter.dart';
 import '../rendering/lyric_painter.dart';
@@ -53,6 +54,10 @@ class LyricViewSession extends ChangeNotifier {
   bool _enabled = true;
   ResolvedPreset? _style;
   LyricLayout? layout;
+  LyricCameraShot? _shot;
+  LyricCameraFrame? _cameraFrame;
+  LyricCameraFrame? get cameraFrame => _cameraFrame;
+  LyricLayout? _cameraPeer;
   ViewportOffset? _offset;
   Size size = Size.zero;
   Matrix4? _listProjection;
@@ -187,8 +192,50 @@ class LyricViewSession extends ChangeNotifier {
       preset.lineTransition.resolver != null ||
       preset.lineTransition.state(false).opacity < 1;
   bool get activeOnly => preset.displayMode == LyricDisplayMode.activeLine;
-  LyricLayout? layoutFor(int index) =>
-      layout?.contains(index) == true ? layout : _outgoing[index]?.layout;
+  LyricLayout? layoutFor(int index) {
+    if (layout?.contains(index) == true) return layout;
+    if (_cameraPeer?.contains(index) == true) return _cameraPeer;
+    return _outgoing[index]?.layout;
+  }
+
+  void _clearCamera() {
+    _shot = null;
+    _cameraFrame = null;
+    _cameraPeer?.dispose();
+    _cameraPeer = null;
+  }
+
+  void paintCameraLines(Canvas canvas, Size bounds) {
+    final frame = _cameraFrame;
+    if (frame == null || !preset.camera.showLines || bounds.isEmpty) return;
+    final text = _style!.activeTextStyle;
+    frame.paintLines(canvas, bounds,
+        text.color ?? text.foreground?.color ?? const Color(0xFFFFFFFF));
+  }
+
+  // Keep the ordinary single-line layout. Only a turn needs a second
+  // paragraph, even when seeking directly into the middle of that turn.
+  void _sampleCamera() {
+    if (!preset.hasCamera ||
+        !_enabled ||
+        reduceMotion ||
+        _active < 0 ||
+        size.isEmpty ||
+        layout == null) {
+      return;
+    }
+    final document = controller.document!;
+    _shot ??= LyricCameraShot(document, _active, _gaps, preset.countdown);
+    final frame = _shot!.sample(controller.effectivePosition);
+    _cameraFrame = frame;
+    _frameStates.clear();
+    final peer = frame.first == _active ? frame.second : frame.first;
+    if (peer == _cameraPeer?.firstIndex) return;
+    _cameraPeer?.dispose();
+    _cameraPeer = peer == null
+        ? null
+        : LyricLayout.compute(document, _style!, size, onlyIndex: peer);
+  }
 
   static void _checkRange(double value, String name, double min, double max) {
     if (!value.isFinite || value < min || value > max) {
@@ -210,6 +257,9 @@ class LyricViewSession extends ChangeNotifier {
     }
     _frameStates.clear();
     final value = style.preset;
+    // A scrolling layout cannot retarget a second, independently measured
+    // paragraph if switching modes also enables a countdown.
+    if (old?.preset.hasCamera == true && !value.hasCamera) _clearCamera();
     if ([
       value.selectionSnapDelay,
       value.lineTransition.enterDuration,
@@ -277,6 +327,7 @@ class LyricViewSession extends ChangeNotifier {
       _updateProjection();
     }
     if (motionChanged) {
+      if (value.hasCamera) needsLayout = true;
       if (!enabled || reduceMotion) {
         _finishAnimations();
         if (following) _pendingFollow = needsLayout = true;
@@ -481,6 +532,9 @@ class LyricViewSession extends ChangeNotifier {
       });
 
   LyricLineVisualState _resolveVisualState(int index) {
+    // The camera moves both paragraphs through the viewport. Their glyphs
+    // stay opaque until the viewport itself clips them.
+    if (_cameraFrame != null) return const LyricLineVisualState(activity: 1);
     final transition = preset.lineTransition;
     final entering = index == _active;
     final exit = entering ? null : _outgoing[index];
@@ -594,7 +648,8 @@ class LyricViewSession extends ChangeNotifier {
     _exitPositions.removeWhere((index, _) =>
         !values.containsKey(index) && !_outgoing.containsKey(index));
     final duration = _transitionDuration;
-    if (reduceMotion ||
+    if (preset.hasCamera ||
+        reduceMotion ||
         !_enabled ||
         !preset.lineTransition.enabled ||
         duration == Duration.zero) {
@@ -626,7 +681,8 @@ class LyricViewSession extends ChangeNotifier {
     _focusTo = target;
     // Browsing moves the blur focus without restarting playback transitions.
     final duration = _transitionDuration;
-    if (reduceMotion ||
+    if (preset.hasCamera ||
+        reduceMotion ||
         !_enabled ||
         !preset.lineTransition.enabled ||
         duration == Duration.zero ||
@@ -681,6 +737,12 @@ class LyricViewSession extends ChangeNotifier {
   Iterable<int> get visibleIndices sync* {
     if (activeOnly) {
       if (hasCountdown) return;
+      final camera = _cameraFrame;
+      if (camera != null) {
+        if (camera.second != null) yield camera.second!;
+        yield camera.first;
+        return;
+      }
       yield* _outgoing.keys;
       if (layout?.contains(_active) == true) yield _active;
       return;
@@ -823,6 +885,19 @@ class LyricViewSession extends ChangeNotifier {
     if (!needsLayout && size == viewportSize) return;
     final style = _style!;
     final document = controller.document;
+    // At a timestamp the two visible paragraphs trade roles. Keep both
+    // layouts (including their word metrics) until the camera ends the turn.
+    if (!_replaceLayout &&
+        viewportSize == size &&
+        _cameraPeer?.firstIndex == _active &&
+        identical(_cameraPeer!.style, style)) {
+      final incoming = _cameraPeer;
+      _cameraPeer = layout;
+      layout = incoming;
+      _shot = null;
+    } else {
+      _clearCamera();
+    }
     final old = layout;
     final changedSize = size != viewportSize;
     // A vertical resize changes the scroll range, not the wrapped glyphs.
@@ -833,6 +908,7 @@ class LyricViewSession extends ChangeNotifier {
     final firstLayout = old == null;
     final rebuild = _replaceLayout ||
         old == null ||
+        (activeOnly && !old.contains(_active)) ||
         old.contentWidth !=
             math.max(0, viewportSize.width - style.padding.horizontal);
     final reflowTops =
@@ -883,6 +959,7 @@ class LyricViewSession extends ChangeNotifier {
     _replaceLayout = false;
     _awaitingDocumentLayout = false;
     needsLayout = false;
+    _sampleCamera();
     final offset = _offset!;
     offset.applyViewportDimension(size.height);
     var min = 0.0;
@@ -979,6 +1056,7 @@ class LyricViewSession extends ChangeNotifier {
       _present();
     }
     if (documentChanged) {
+      _clearCamera();
       wordRasterCache.clear();
       _documentRevision = connection.documentRevision;
       _cancelTimers();
@@ -1022,6 +1100,7 @@ class LyricViewSession extends ChangeNotifier {
         _exitPositions[_active] = previousPosition;
       }
       if (activeOnly &&
+          !preset.hasCamera &&
           layout?.contains(_active) == true &&
           retainsOutgoing &&
           preset.lineTransition.enabled &&
@@ -1035,7 +1114,6 @@ class LyricViewSession extends ChangeNotifier {
       _retarget(active: next);
       if (activeOnly || preset.layoutMode == LyricLayoutMode.dualStyle) {
         needsLayout = true;
-        _replaceLayout = _replaceLayout || activeOnly;
         _pendingFollow = following;
         _animateFollow = !activeOnly;
       }
@@ -1050,12 +1128,14 @@ class LyricViewSession extends ChangeNotifier {
       _present();
     } else if (!needsLayout &&
         !hasCountdown &&
+        _cameraFrame == null &&
         !preset.wordEffects.enabled &&
         controller.activeLine?.words?.isNotEmpty != true) {
       // Position alone cannot change a plain line. Scroll and transition
       // animations still schedule their own frames.
       return;
     }
+    if (!needsLayout) _sampleCamera();
     _syncFloatTicker();
     _repaint();
   }
@@ -1393,13 +1473,17 @@ class LyricViewSession extends ChangeNotifier {
         current.getLineHeight(paintsActive(index), index));
   }
 
-  Rect contentRect(int index) =>
-      _projectRect(index, _transformRect(index, baseRect(index)));
+  Rect contentRect(int index) => _cameraFrame != null
+      ? cameraTextBounds(index)
+      : _projectRect(index, _transformRect(index, baseRect(index)));
 
   Rect lineRect(int index) => _projectRect(index, flatLineRect(index));
 
   Rect flatLineRect(int index) {
     final rect = baseRect(index);
+    // During a turn the text can leave the viewport before the full-width
+    // row. Use the same paragraph for projection, culling and hit testing.
+    if (_cameraFrame != null) return _cameraParagraph(index, rect);
     return _transformRect(
         index,
         preset.layoutMode == LyricLayoutMode.dualStyle
@@ -1473,8 +1557,16 @@ class LyricViewSession extends ChangeNotifier {
     return Matrix4.copy(list)..multiply(line);
   }
 
-  /// Only these row effects depend on the distance to the current anchor.
+  /// The camera and scrolling row transforms are mutually exclusive.
   Matrix4? localLineProjection(int index, Rect rect) {
+    final camera = _cameraFrame;
+    if (camera != null && !rect.isEmpty) {
+      return camera.projection(
+          index,
+          size,
+          Offset(size.width / 2, preset.activeAnchor.resolve(size.height)),
+          rect);
+    }
     if (!_hasLineTransform || rect.isEmpty) return null;
     final anchor = following ? preset.activeAnchor : preset.selectionAnchor;
     final state = visualState(index);
@@ -1506,6 +1598,21 @@ class LyricViewSession extends ChangeNotifier {
       ..multiply(plane)
       ..multiply(Matrix4.translationValues(-x, -y, 0));
   }
+
+  Rect _cameraParagraph(int index, Rect rect) {
+    if (rect.isEmpty) return rect;
+    final metric = layoutFor(index)!.metric(index);
+    final width = math.max(
+        metric.activeWidth,
+        metric.line.translation?.isNotEmpty == true
+            ? metric.activeTranslationTextPainter.width
+            : 0.0);
+    return Rect.fromLTWH(
+        rect.left + contentX(width), rect.top, width, rect.height);
+  }
+
+  Rect cameraTextBounds(int index) =>
+      _projectRect(index, _cameraParagraph(index, baseRect(index)));
 
   double blurFor(int index) {
     final blur = preset.distanceBlur;
@@ -1563,6 +1670,9 @@ class LyricViewSession extends ChangeNotifier {
 
   void tapAt(Offset position) {
     if (!preset.interactive || (layout == null && _outgoing.isEmpty)) return;
+    if (_cameraFrame != null && !(Offset.zero & size).contains(position)) {
+      return;
+    }
     final inverse = _inverseListProjection;
     if (inverse != null) {
       position = MatrixUtils.transformPoint(inverse, position);
@@ -1571,7 +1681,8 @@ class LyricViewSession extends ChangeNotifier {
     for (final index in visibleIndices.toList().reversed) {
       if (visualState(index).opacity <= 0) continue;
       final rect = flatLineRect(index);
-      if (preset.edgeTransform.rotateZ == 0 &&
+      if (_cameraFrame == null &&
+          preset.edgeTransform.rotateZ == 0 &&
           (position.dy < rect.top || position.dy >= rect.bottom)) {
         continue;
       }
@@ -1657,6 +1768,7 @@ class LyricViewSession extends ChangeNotifier {
       line.layout.dispose();
     }
     _outgoing.clear();
+    _clearCamera();
     layout?.dispose();
     layout = null;
     presentation.dispose();

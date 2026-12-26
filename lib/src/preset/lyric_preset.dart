@@ -39,6 +39,14 @@ class LyricPreset extends PresetValue {
   /// Whole-list yaw and independent row rotation, horizontal shift and scale.
   final LyricEdgeTransform edgeTransform;
 
+  /// Playback-driven viewpoint for single-line display.
+  final LyricCamera camera;
+
+  /// Whether this preset requests camera motion. The view also respects
+  /// the platform's reduced motion setting.
+  bool get hasCamera =>
+      displayMode == LyricDisplayMode.activeLine && camera.enabled;
+
   /// Whether the scrolling preset requests a nonzero 3D effect.
   /// The view also respects the platform's reduced motion setting.
   bool get hasPerspective =>
@@ -88,6 +96,7 @@ class LyricPreset extends PresetValue {
     this.edgeFade = const LyricEdgeFade.pixels(top: 32, bottom: 32),
     this.countdown = const LyricCountdown(),
     this.edgeTransform = const LyricEdgeTransform(),
+    this.camera = const LyricCamera.none(),
     this.scrollAnimation = const LyricScrollAnimation.fixed(),
     this.lineTransition = const LyricLineTransition(),
     this.layoutMode = LyricLayoutMode.dualStyle,
@@ -128,6 +137,7 @@ class LyricPreset extends PresetValue {
     LyricEdgeFade? edgeFade,
     LyricCountdown? countdown,
     LyricEdgeTransform? edgeTransform,
+    LyricCamera? camera,
     LyricScrollAnimation? scrollAnimation,
     LyricLineTransition? lineTransition,
     LyricLayoutMode? layoutMode,
@@ -202,6 +212,7 @@ class LyricPreset extends PresetValue {
       edgeFade: edgeFade ?? this.edgeFade,
       countdown: countdown ?? this.countdown,
       edgeTransform: edgeTransform ?? this.edgeTransform,
+      camera: camera ?? this.camera,
       scrollAnimation: scrollAnimation ?? this.scrollAnimation,
       lineTransition: lineTransition ?? this.lineTransition,
       layoutMode: layoutMode ?? this.layoutMode,
@@ -248,6 +259,7 @@ class LyricPreset extends PresetValue {
         edgeFade,
         countdown,
         edgeTransform,
+        camera,
         scrollAnimation,
         lineTransition,
         layoutMode,

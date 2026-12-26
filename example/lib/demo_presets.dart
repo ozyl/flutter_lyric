@@ -100,6 +100,14 @@ final demoPresets = <DemoPreset>[
     preset: LyricPresets.curved3D,
   ),
   DemoPreset(
+    id: 'spatial',
+    name: const StudioText('Spatial', '空间'),
+    libraryName: 'spatial',
+    accent: const Color(0xFFFAFAFA),
+    background: const [Color(0xFF121317), Color(0xFF0C0D10)],
+    preset: LyricPresets.spatial,
+  ),
+  DemoPreset(
     id: 'moss',
     name: const StudioText('Moss', '苔原'),
     libraryName: 'moss',

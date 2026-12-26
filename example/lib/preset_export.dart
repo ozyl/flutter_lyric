@@ -182,6 +182,14 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
   );
   add('layoutMode', preset.layoutMode, base.layoutMode, literal);
   add(
+    'camera',
+    preset.camera,
+    base.camera,
+    (v) => v.enabled
+        ? 'const LyricCamera.spatial(showLines: ${v.showLines})'
+        : 'const LyricCamera.none()',
+  );
+  add(
     'edgeTransform',
     preset.edgeTransform,
     base.edgeTransform,

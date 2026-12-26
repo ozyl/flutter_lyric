@@ -109,18 +109,27 @@ LyricView(
 
 ## 选择样式
 
-组件库内置 8 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
+组件库内置 9 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
 
 | 预设 | 显示效果 |
 | --- | --- |
 | `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色 |
 | `LyricPresets.appleMusic` · Apple Music | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
 | `LyricPresets.curved3D` · 3D 曲面 | 歌词中部向右凸出。上下两侧的歌词越远离中心，就越往左收，逐渐倾斜、缩小并淡出 |
+| `LyricPresets.spatial` · 空间 | 镜头随播放进度改变方向和远近。下一句从边缘进入，上一句从另一侧移出。文字后方的线条可单独关闭 |
 | `LyricPresets.cinema` · 银幕 | 只显示当前句和译文，切句时交叉淡入淡出，默认关闭交互 |
 | `LyricPresets.moss` · 苔原 | 中文歌词左对齐，当前句向上浮入，配浅绿色高亮 |
 | `LyricPresets.cascade` · 瀑布 | 相邻行依次移动，分三步停稳 |
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
+
+要保留[镜头运动](doc/api.md#lyriccamera)并隐藏空间线条，在 Lyric Studio 选择「空间」预设，关闭「动效」里的「空间线条」。接入应用时，可将下面的预设传给 `LyricView`。
+
+```dart
+final textOnly = LyricPresets.spatial.copyWith(
+  camera: const LyricCamera.spatial(showLines: false),
+);
+```
 
 任意滚动预设都能用 [`edgeTransform`](doc/api.md#3d-变换) 调节整块歌词的左右透视。所有歌词行、译文和倒计时都绕视图中央的竖直轴旋转相同的角度（`rotateY`）。X、Z 轴旋转、横移和缩放随每行到锚点的距离变化。
 
@@ -133,9 +142,9 @@ final tilted = curve.copyWith(
 );
 ```
 
-传入 `const LyricEdgeTransform()` 即可清除这五项调整。单行模式或系统开启「减少动态效果」时，视图会跳过 3D 变换。
+传入 `const LyricEdgeTransform()` 即可清除这五项调整。单句模式会忽略 `edgeTransform`。系统开启「减少动态效果」时，视图会跳过滚动列表的 3D 变换和单句模式的镜头运动。
 
-启用 3D 变换后，若 Lyric Studio 横屏预览空间足够，默认左侧显示封面、歌名和歌手，右侧显示歌词。交换左右只在双栏预览中反转 `rotateY`、`rotateZ` 和 `offsetX` 的符号，草稿和导出代码保持原样。歌曲没有封面时只显示歌词。接入项目时，封面和背景由应用提供。
+启用 `edgeTransform` 后，若 Lyric Studio 横屏预览空间足够，默认左侧显示封面、歌名和歌手，右侧显示歌词。交换左右只在双栏预览中反转 `rotateY`、`rotateZ` 和 `offsetX` 的符号，草稿和导出代码保持原样。歌曲没有封面时只显示歌词。接入项目时，封面和背景由应用提供。
 
 还可以用 `copyWith` 给极光加上切句回弹效果，让当前句停在距顶部 40% 的位置，并在用户停止浏览 5 秒后恢复跟随。
 

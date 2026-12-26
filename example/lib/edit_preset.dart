@@ -218,7 +218,7 @@ class _EditPresetState extends State<EditPreset> {
           const SizedBox(height: 6),
           Expanded(
             child: ListView(
-              // Motion starts with different controls on the 3D preset.
+              // Motion starts with different controls for each preset.
               key: PageStorageKey(
                 _tab == 2
                     ? 'motion-${widget.state.selected.id}'
@@ -745,8 +745,36 @@ class _EditPresetState extends State<EditPreset> {
     ];
   }
 
-  List<Widget> _motion() {
-    final scroll = p.scrollAnimation.resolve(100);
+  List<Widget> _motion() => [
+    if (p.hasCamera) ...[
+      _section(
+        context.tr('Camera movement', '空间运镜'),
+        context.tr(
+          'The camera pans, rises and falls as it moves in and out. It travels less between short lines.',
+          '镜头随播放进度缓慢推近、拉远、横移或升降。遇到短句时，移动幅度会减小。',
+        ),
+      ),
+      _toggle(
+        PresetControl.spatialLines,
+        p.camera.showLines,
+        (v) => update(p.copyWith(camera: p.camera.copyWith(showLines: v))),
+      ),
+      if (MediaQuery.disableAnimationsOf(context))
+        _note(
+          context.tr(
+            'Reduce Motion is on. The preview skips camera movement.',
+            '系统已开启「减少动态效果」，预览中镜头保持静止。',
+          ),
+        ),
+      _section(context.tr('Word motion', '逐字运动')),
+    ] else
+      ..._rowMotion(),
+    ..._wordsAndHighlight(),
+    if (!p.hasCamera) ..._timingAndFade(),
+    ..._countdown(),
+  ];
+
+  List<Widget> _rowMotion() {
     // Keep controls in place even when the last nonzero value is reset.
     final showTransform = p.displayMode == LyricDisplayMode.scrollable;
     final transformFirst = widget.state.selected.preset.hasPerspective;
@@ -891,6 +919,11 @@ class _EditPresetState extends State<EditPreset> {
             ),
           ),
         ),
+    ];
+  }
+
+  List<Widget> _wordsAndHighlight() {
+    return [
       _slider(
         PresetControl.lift,
         p.wordEffects.lift,
@@ -1020,6 +1053,12 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'px',
         ),
       ],
+    ];
+  }
+
+  List<Widget> _timingAndFade() {
+    final scroll = p.scrollAnimation.resolve(100);
+    return [
       _section(
         context.tr('Scroll and transition timing', '滚动与切句时间'),
         p.scrollAnimation.resolver != null
@@ -1158,7 +1197,6 @@ class _EditPresetState extends State<EditPreset> {
           unit: p.edgeFade.isFraction ? '' : 'px',
         ),
       ],
-      ..._countdown(),
     ];
   }
 

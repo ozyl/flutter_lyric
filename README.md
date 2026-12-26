@@ -109,18 +109,27 @@ A full-screen view and a mini player can share one `LyricController`. Each `Lyri
 
 ## Choose a style
 
-The library includes eight presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
+The library includes nine presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
 
 | Preset | Appearance and motion |
 | --- | --- |
 | `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight |
 | `LyricPresets.appleMusic` | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
 | `LyricPresets.curved3D` | The center of the list curves to the right. Lines above and below recede to the left, tilting, shrinking and fading as they go. |
+| `LyricPresets.spatial` | The camera changes direction and depth. The next lyric moves in as the previous one passes through the opposite edge. Optional lines pass behind the text. |
 | `LyricPresets.cinema` | Crossfades between lines, showing only the current line and its translation. Interaction is off by default. |
 | `LyricPresets.moss` | Text aligned to the start of the line, with a gentle rise and pale green highlights |
 | `LyricPresets.cascade` | Rows move in sequence and settle in three steps |
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
+
+To keep the [camera motion](doc/api.md#lyriccamera) and hide the lines, select **Spatial** in Lyric Studio and turn off **Motion → Spatial lines**. In your app, pass this preset to `LyricView`.
+
+```dart
+final textOnly = LyricPresets.spatial.copyWith(
+  camera: const LyricCamera.spatial(showLines: false),
+);
+```
 
 On any scrolling preset, [`edgeTransform`](doc/api.md#3d-变换) lets you tilt the entire lyric view around its vertical centerline. Every line, translation and countdown shares the same `rotateY` angle. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
 
@@ -133,9 +142,9 @@ final tilted = curve.copyWith(
 );
 ```
 
-Use `const LyricEdgeTransform()` to clear all five adjustments. Single-line mode and reduced motion skip the transform.
+Use `const LyricEdgeTransform()` to clear all five adjustments. Single-line mode ignores `edgeTransform`. Reduced motion disables both the scrolling transform and the camera.
 
-In a wide landscape preview with 3D enabled, Lyric Studio starts with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork show lyrics only. In your app, supply your own artwork and background.
+In a wide landscape preview with `edgeTransform` enabled, Lyric Studio starts with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork show lyrics only. In your app, supply your own artwork and background.
 
 You can also use `copyWith` to add a spring transition to Aurora, place the current line 40% down the view and resume following five seconds after scrolling stops.
 

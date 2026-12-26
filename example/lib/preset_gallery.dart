@@ -1,6 +1,7 @@
 // @dart=3.8
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 import 'studio_localizations.dart';
 import 'studio_state.dart';
@@ -138,7 +139,8 @@ class _PresetCard extends StatelessWidget {
                           ? CrossAxisAlignment.end
                           : CrossAxisAlignment.start,
                       children: [
-                        if (item.id != 'cinema')
+                        if (item.preset.displayMode ==
+                            LyricDisplayMode.scrollable)
                           const Text(
                             'whatever you wanna be',
                             maxLines: 1,
@@ -164,7 +166,8 @@ class _PresetCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (item.id != 'cinema')
+                        if (item.preset.displayMode ==
+                            LyricDisplayMode.scrollable)
                           const Text(
                             '成为你想成为的人',
                             maxLines: 1,
