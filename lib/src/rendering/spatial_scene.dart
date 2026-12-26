@@ -117,14 +117,14 @@ class SpatialScene extends ChangeNotifier {
       }
       if (manual) return;
     }
-    // An explicit toggle while paused also applies to a hidden route or
-    // countdown. There may be no new play event when the view returns.
+    // An explicit toggle while paused also applies to a hidden route.
+    // There may be no new play event when the view returns.
     if (reenabled && _hasPlayed && !advancing) {
       (_reveal ??= _createReveal()).value = 1;
     }
     final reveal = _reveal;
     if (!enabled || !hasActive) {
-      // TickerMode and countdowns temporarily hide the scene. Stop the clock
+      // TickerMode and empty views temporarily hide the scene. Stop the clock
       // explicitly so reattaching it cannot skip ahead by the hidden duration.
       if (reveal != null) {
         if (!_showLines && !reveal.isDismissed) {

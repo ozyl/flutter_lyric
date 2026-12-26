@@ -189,9 +189,11 @@ final spatial = LyricPresets.cinema.copyWith(
 );
 ```
 
-The first spatial lyric enters from the right. The camera follows player
-time through the outro. Other display modes and the controller's active
-index are unchanged.
+During a spatial countdown, the next lyric appears below the dots with
+the lines still visible. Highlighting starts in place at the lyric timestamp.
+Without a countdown, the first lyric enters from the right. The camera
+follows player time through the outro. Other display modes and the
+controller's active index are unchanged.
 
 With a `LyricProgressSource`, spatial lines extend on first play and hold
 their progress during pauses and buffering. To retract them when a track

@@ -99,17 +99,20 @@ class LyricCameraShot {
     // A single short lyric at the start still gets its own entrance.
     final credits =
         lines.length > 2 && lines[2].start.inMicroseconds < _minShot;
+    final previewed = followsCountdown(start);
     final current = _Plane(
         index, start.inMicroseconds, end, const _Point(0, 0, 0),
-        intro: credits && index + 1 < lines.length && end < _minShot);
-    // A missing neighbor can also mean rapid syllables in mid-song. Only
-    // open from the edge at the beginning or when singing resumes from silence.
+        intro: !previewed &&
+            credits &&
+            index + 1 < lines.length &&
+            end < _minShot);
+    // A countdown has already brought the next lyric into view.
     final opening = !current.intro &&
         enter == 0 &&
+        !previewed &&
         (start == lines.first.start ||
             (credits && current.start < _minShot) ||
-            lines[index - 1].text.trim().isEmpty ||
-            followsCountdown(start));
+            lines[index - 1].text.trim().isEmpty);
     return LyricCameraShot._(
         current,
         neighbor(index - 1, enter),
@@ -126,9 +129,13 @@ class LyricCameraShot {
     // one opening composition until the first sustained line flies in.
     if (_current.intro) return LyricCameraFrame._(_current, null, 0, 0, 0, 1);
     final start = _current.start, end = _current.end;
-    // Keep the camera clock running through the instrumental outro.
-    final time = math.max(start, position.inMicroseconds);
+    // Preview the next plane and its strokes on the playback clock. The
+    // upcoming line's turn and word timings still begin at their timestamps.
+    final time = position.inMicroseconds;
     final seconds = time / Duration.microsecondsPerSecond;
+    if (time < start) {
+      return LyricCameraFrame._(_current, null, 0, seconds, 0);
+    }
     if (time < start + _enter) {
       return LyricCameraFrame._(_previous!, _current,
           .5 + .5 * (time - start) / _enter, seconds, _enter / _maxHalfTurn);

@@ -16,7 +16,8 @@
 ### Changed
 
 * Vary camera direction and depth with playback time. The next lyric enters as the previous one moves out through the opposite edge. The active lyric and its translation stay in view, with less travel on short cues.
-* Bring the first spatial lyric in from the right and move the last one off to the left after the final word. Keep the lines moving throughout the instrumental outro.
+* Bring the first spatial lyric in from the right when there is no countdown. Move the last lyric off to the left after the final word and keep the lines moving throughout the instrumental outro.
+* Preview the next spatial lyric beneath glowing countdown dots during intros and interludes. The lines keep moving and highlighting starts in place at the lyric timestamp.
 * Extend spatial lines across the Studio preview card. Preserve their progress when pausing or switching between preview and immersive playback. Retract the lines when the song finishes.
 * Draw spatial lines continuously behind the text, reuse adjacent paragraphs across line changes and skip per-frame blur during camera turns.
 * Keep highlighted characters closer together in Apple Music with a 2px word lift, ±0.5px float and 40ms stagger. The [upgrade notes](doc/migration.md#upgrading-to-420) show how to restore the previous motion.

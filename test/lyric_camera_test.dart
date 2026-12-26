@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' show ClipOp;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
@@ -12,6 +13,9 @@ class _RecordingCanvas implements Canvas {
   final widths = <double>[];
   final colors = <Color>[];
   final lights = <Color>[];
+  final glows = <Color>[];
+  final dots = <PaintedDot>[];
+  Matrix4? _projection;
   final clips = <Rect>[];
   int layers = 0;
 
@@ -37,8 +41,23 @@ class _RecordingCanvas implements Canvas {
   }
 
   @override
-  void drawCircle(Offset center, double radius, Paint paint) =>
-      lights.add(paint.color);
+  void transform(Float64List matrix4) =>
+      _projection = Matrix4.fromFloat64List(matrix4);
+
+  @override
+  void drawCircle(Offset center, double radius, Paint paint) {
+    lights.add(paint.color);
+    final projection = _projection;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final bounds =
+        projection == null ? rect : MatrixUtils.transformRect(projection, rect);
+    dots.add(PaintedDot(bounds.center, bounds.height / 2, paint.color));
+  }
+
+  @override
+  void drawRect(Rect rect, Paint paint) {
+    if (paint.shader != null) glows.add(paint.color);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -48,6 +67,13 @@ List<Offset> _strokes(LyricViewSession state) {
   final canvas = _RecordingCanvas();
   state.painter!.paint(canvas, state.size);
   return canvas.lines;
+}
+
+// These previews switch off stroke lights so only countdown circles remain.
+List<PaintedDot> _dots(LyricViewSession state) {
+  final canvas = _RecordingCanvas();
+  state.painter!.paint(canvas, state.size);
+  return canvas.dots;
 }
 
 class _Player implements LyricProgressSource {
@@ -123,7 +149,8 @@ void main() {
     source.play(false);
     await tester.pump();
     expect(s.hasCountdown, isTrue);
-    expect(s.cameraFrame, isNull);
+    expect(s.cameraFrame!.first, 0);
+    expect(_strokes(s), isNotEmpty);
     source.position = const Duration(seconds: 7);
     source.play(false);
     await tester.pump();
@@ -402,7 +429,172 @@ void main() {
     expect(paint().lines, isEmpty);
   });
 
-  testWidgets('countdown waits to reveal the lines and toggles can reverse',
+  testWidgets('spatial dots share the next lyric and lines through each gap',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:06]Here\n[00:08]\n[00:14]There');
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(
+            interactive: true,
+            camera: const LyricCamera.spatial(showLineLights: false)),
+        onLineTap: (details) => taps.add(details.index)));
+    final s = session(tester);
+    Future<List<PaintedDot>> sample(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      final next = s.countdownNextIndex!;
+      expect(s.activeIndex, -1);
+      expect(s.visibleIndices, [next]);
+      expect(s.cameraFrame!.first, next);
+      expect(s.paintRows.single.visual.activity, 0);
+      expect(_strokes(s), isNotEmpty);
+      final dots = _dots(s);
+      expect(dots, hasLength(3));
+      expect(dots[1].center.dy, lessThan(s.cameraTextBounds(next).top));
+      return dots;
+    }
+
+    for (final start in [6000, 14000]) {
+      final full = await sample(start - 3000);
+      final half = await sample(start - 1500);
+      final next = s.countdownNextIndex!;
+      final layout = s.layout;
+      s.tapAt(half[1].center);
+      s.tapAt(s.cameraTextBounds(next).center);
+      expect(taps, [next]);
+      taps.clear();
+      expect(half[1].center, isNot(full[1].center));
+      expect(half[1].radius, isNot(full[1].radius));
+      expect(channel(half.first.color, 'a'), closeTo(.2, .005));
+      expect(channel(half[1].color, 'a'), closeTo(.6, .005));
+      expect(half.last.color, colorCloseTo(spatial.countdown.color!));
+      final canvas = _RecordingCanvas();
+      s.painter!.paint(canvas, s.size);
+      expect(canvas.glows, hasLength(2));
+      expect(channel(canvas.glows.first, 'a'), closeTo(.5, .005));
+      expect(channel(canvas.glows.last, 'a'), 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_dots(s)[1].center, half[1].center);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      final leaving = await sample(start - 10);
+      for (final dot in leaving) {
+        expect(channel(dot.color, 'a'), lessThan(.03));
+      }
+      final before = s.cameraTextBounds(next);
+      controller.setPosition(Duration(milliseconds: start));
+      await tester.pump();
+      expect(s.hasCountdown, isFalse);
+      expect(s.layout, same(layout));
+      expect(s.activeIndex, next);
+      expect(s.activity(next), 1);
+      expect(_dots(s), isEmpty);
+      expect((s.cameraTextBounds(next).center - before.center).distance,
+          lessThan(1));
+      controller.timeOffset = const Duration(milliseconds: -1500);
+      await tester.pump();
+      final replay = _dots(s);
+      expect(replay[1].center, half[1].center);
+      expect(replay[1].radius, half[1].radius);
+      expect(replay[1].color, half[1].color);
+      controller.timeOffset = Duration.zero;
+    }
+  });
+
+  testWidgets(
+      'the preview uses the same wrapped lyric and translation as playback',
+      (tester) async {
+    const start = Duration(seconds: 6);
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+          LyricLine(start: start, text: 'Skipped'),
+          LyricLine(
+              start: start, text: 'First\nSecond', translation: 'Caption'),
+        ]),
+        initialPosition: const Duration(seconds: 5));
+    addTearDown(controller.dispose);
+    final preset = spatial.copyWith(
+        distanceBlur: const LyricDistanceBlur(maxSigma: 3),
+        camera: const LyricCamera.spatial(showLines: false),
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16));
+    Future<void> show(LyricPreset style) => tester.pumpWidget(
+        host(controller, preset: style, size: const Size(320, 176)));
+    await show(LyricPresets.cinema);
+    final s = session(tester);
+    expect(s.visibleIndices, isEmpty);
+    await show(preset);
+    expect(controller.activeLineIndex, isNull);
+    expect(s.visibleIndices, [1]);
+    expect(s.blurFor(1), 0);
+    expect(s.layout!.metric(1).hasTranslation, isTrue);
+    final preview = s.cameraTextBounds(1);
+    final dots = _dots(s);
+    expect(dots[1].center.dy, inInclusiveRange(28, preview.top));
+    expect(preview.bottom, lessThanOrEqualTo(148));
+    expect(_strokes(s), isEmpty);
+    controller.setPosition(start - const Duration(microseconds: 1));
+    await tester.pump();
+    final atCue = s.cameraTextBounds(1);
+    controller.setPosition(start);
+    await tester.pump();
+    expect(controller.activeLineIndex, 1);
+    expect(s.cameraTextBounds(1).height, closeTo(atCue.height, .01));
+    expect(s.activity(1), 1);
+    expect(s.blurFor(1), 0);
+  });
+
+  testWidgets('spatial dots respect padding, direction and motion settings',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:06]Here')
+      ..setPosition(const Duration(milliseconds: 4500));
+    addTearDown(controller.dispose);
+    const padding = EdgeInsets.fromLTRB(20, 52, 16, 60);
+    final preset = spatial.copyWith(
+        camera: const LyricCamera.spatial(showLines: false),
+        contentAlignment: LyricContentAlignment.start,
+        padding: padding);
+    Future<List<PaintedDot>> show(
+        {bool reduced = false,
+        bool enabled = true,
+        Size size = const Size(400, 240)}) async {
+      await tester.pumpWidget(TickerMode(
+          enabled: enabled,
+          child: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: host(controller,
+                  preset: preset, size: size, direction: TextDirection.rtl))));
+      return _dots(session(tester));
+    }
+
+    final moving = await show();
+    expect(moving.first.center.dx, greaterThan(300));
+    expect(moving.first.center.dx, greaterThan(moving.last.center.dx));
+    expect(channel(moving.first.color, 'a'), closeTo(.2, .005));
+    for (final dots in [
+      await show(reduced: true),
+      await show(enabled: false)
+    ]) {
+      expect(dots.first.center, const Offset(381, 76));
+      expect(dots.first.radius, 3);
+      expect(dots.first.center, isNot(moving.first.center));
+      expect(dots.first.color, moving.first.color);
+    }
+    const small = Size(68, 116);
+    final reading = padding.deflateRect(Offset.zero & small);
+    for (final reduced in [false, true]) {
+      final dots = await show(size: small, reduced: reduced);
+      expect(dots, hasLength(3));
+      for (final dot in dots) {
+        final bounds = Rect.fromCircle(center: dot.center, radius: dot.radius);
+        expect(bounds.intersect(reading.inflate(.001)), bounds);
+      }
+    }
+  });
+
+  testWidgets('lines open during countdown and stay open at the lyric cue',
       (tester) async {
     final source = _Player()
       ..position = const Duration(milliseconds: 5900)
@@ -418,13 +610,15 @@ void main() {
     final s = session(tester);
     expect(s.hasCountdown, isTrue);
     await tester.pump(const Duration(seconds: 1));
+    expect(_strokes(s), isNotEmpty);
     source.position = const Duration(seconds: 6);
     await tester.pump();
     expect(s.hasCountdown, isFalse);
-    expect(_strokes(s), isEmpty);
+    final atCue = _strokes(s);
+    expect(atCue, isNotEmpty);
     await tester.pump(const Duration(milliseconds: 700));
     final full = _strokes(s);
-    expect(full, isNotEmpty);
+    expect(full, atCue);
     await show(false);
     await tester.pump(const Duration(milliseconds: 250));
     expect(_strokes(s), isNotEmpty);
@@ -964,7 +1158,7 @@ void main() {
     expect(s.cameraFrame, isNull);
   });
 
-  testWidgets('reduced motion, disabled views and countdowns skip the camera',
+  testWidgets('countdowns preview the next cue after motion is reenabled',
       (tester) async {
     final controller = LyricController()..load(lyrics);
     addTearDown(controller.dispose);
@@ -992,7 +1186,10 @@ void main() {
     controller.setPosition(const Duration(milliseconds: 5900));
     await tester.pump();
     expect(s.hasCountdown, isTrue);
-    expect(s.cameraFrame, isNull);
+    expect(s.cameraFrame!.first, 1);
+    expect(s.visibleIndices, [1]);
+    expect(s.activity(1), 0);
+    expect(_strokes(s), isNotEmpty);
     controller.setPosition(const Duration(seconds: 6));
     await tester.pump();
     expect(s.visibleIndices, [1]);

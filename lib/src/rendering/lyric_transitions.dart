@@ -171,6 +171,9 @@ class LyricTransitions {
       _frameStates.putIfAbsent(index, () {
         final state = _resolveVisualState(index);
         if (!_host.hasCountdown) return state;
+        // Preview the next spatial paragraph at reading size without
+        // triggering highlighting, word motion or the preset's exit fade.
+        if (_host.preset.hasCamera) return const LyricLineVisualState();
         // Dots take focus immediately; preserve offsets for continuous reflow.
         final inactive = _spec.state(false);
         return LyricLineVisualState(
@@ -318,6 +321,7 @@ class LyricTransitions {
 
   double get _playbackFocus {
     final next = _host.countdownNextIndex;
+    if (next != null && _host.preset.hasCamera) return next.toDouble();
     return next == null ? math.max(0, _active).toDouble() : next - .5;
   }
 

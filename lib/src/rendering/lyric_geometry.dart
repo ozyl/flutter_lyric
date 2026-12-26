@@ -76,6 +76,8 @@ class LyricGeometry {
         preset.activeAnchor.resolve(size.height - insets.vertical);
   }
 
+  Rect get readingBounds => _readingInsets.deflateRect(Offset.zero & size);
+
   double contentX(double width) => style.contentOffsetX(width, contentWidth);
 
   double get pivotX => contentX(0);
@@ -133,14 +135,19 @@ class LyricGeometry {
       {required bool active,
       required LyricLineVisualState state,
       required bool following,
+      Rect? countdown,
       required LyricCameraFrame? camera}) {
     if (rect.isEmpty) return null;
+    // The camera fits both, but the lyric alone remains tappable.
+    if (countdown != null) rect = rect.expandToInclude(countdown);
     if (camera != null) {
       if (!camera.contains(index)) return null;
       return camera.projection(index, size,
           Offset(size.width / 2, activeAnchorY), rect, _readingInsets);
     }
-    if (style.mist != null || (preset.hasCamera && reduceMotion)) {
+    if (style.mist != null ||
+        (preset.hasCamera && reduceMotion) ||
+        countdown != null) {
       return _staticFit(rect);
     }
     if (!_hasLineTransform) return null;
@@ -189,6 +196,7 @@ class LyricGeometry {
       required LyricLineVisualState state,
       required bool following,
       required LyricCameraFrame? camera,
+      Rect? countdown,
       double sigma = 0,
       double ripple = 0,
       bool cull = false,
@@ -205,7 +213,11 @@ class LyricGeometry {
       return null;
     }
     final matrix = localProjection(index, bounds, layout,
-        active: active, state: state, following: following, camera: camera);
+        active: active,
+        state: state,
+        following: following,
+        camera: camera,
+        countdown: countdown);
     if (cull && preset.hasCamera) {
       final projected =
           matrix == null ? padded : MatrixUtils.transformRect(matrix, padded);

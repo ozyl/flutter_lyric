@@ -45,8 +45,8 @@ class RenderLyricViewport extends RenderBox {
 
   void _changed() {
     if (_layingOut) return;
-    if (_semanticIndex != session.activeIndex) {
-      _semanticIndex = session.activeIndex;
+    if (_semanticIndex != session.displayIndex) {
+      _semanticIndex = session.displayIndex;
       markNeedsSemanticsUpdate();
     }
     if (session.needsLayout) {
@@ -116,7 +116,9 @@ class RenderLyricViewport extends RenderBox {
     super.describeSemanticsConfiguration(config);
     config.isSemanticBoundary = true;
     config.textDirection = session.layout?.style.direction ?? TextDirection.ltr;
-    final line = session.controller.activeLine;
+    final line = session.hasCountdown && session.preset.hasCamera
+        ? session.controller.document!.lines[session.displayIndex]
+        : session.controller.activeLine;
     config.label = line == null
         ? ''
         : [

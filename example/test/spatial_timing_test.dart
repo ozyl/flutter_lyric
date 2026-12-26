@@ -14,7 +14,7 @@ void main() {
     (stay, 11438),
   ]) {
     testWidgets(
-      '${song.title} enters after the intro and leaves after vocals',
+      '${song.title} times its first appearance and exit to the vocals',
       (tester) async {
         addTearDown(rootBundle.clear);
         final document = (await tester.runAsync(song.loadLyrics))!;
@@ -37,14 +37,25 @@ void main() {
         }
 
         final start = Duration(milliseconds: firstMs);
+        Rect? preview;
         if (document.vocalStart != null) {
           controller.setPosition(start - const Duration(milliseconds: 1));
           await tester.pump();
           expect(session.hasCountdown, isTrue);
+          final next = session.countdownNextIndex!;
+          expect(document.lines[next].start, start);
+          expect(session.visibleIndices, [next]);
+          preview = session.cameraTextBounds(next);
+          expect(viewport.overlaps(preview), isTrue);
         }
         final entering = await seek(start);
         expect(controller.activeLine!.start, start);
-        expect(entering.left, greaterThanOrEqualTo(viewport.right));
+        expect(session.hasCountdown, isFalse);
+        if (preview == null) {
+          expect(entering.left, greaterThanOrEqualTo(viewport.right));
+        } else {
+          expect(entering, rectMoreOrLessEquals(preview, epsilon: 1));
+        }
         final settled = await seek(start + const Duration(milliseconds: 500));
         expect(settled.intersect(viewport), settled);
 

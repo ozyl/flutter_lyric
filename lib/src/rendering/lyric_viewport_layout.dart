@@ -39,7 +39,11 @@ class LyricViewportLayout {
   void layout(LyricDocument? document, ResolvedPreset style, Size viewport,
       LyricTransitions transitions, SpatialScene? scene, int? countdown) {
     final changedSize = size != viewport;
-    final active = transitions.activeIndex;
+    // A spatial countdown already owns the upcoming paragraph. Keep its
+    // layout when the controller reaches the lyric's actual timestamp.
+    final active = scene != null && countdown != null
+        ? countdown
+        : transitions.activeIndex;
     final preset = style.preset;
     final activeOnly = preset.displayMode == LyricDisplayMode.activeLine;
     if (scene != null) {
