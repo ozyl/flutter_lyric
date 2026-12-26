@@ -51,8 +51,9 @@ class LrcParser extends LyricParser {
       final lineInfo = LrcParser.extractLine(line);
       if (lineInfo != null) {
         final lrcLine = lineInfo;
-        //剔除无效歌词
-        if (['', '//'].contains(lrcLine.text)) continue;
+        // Ignore padded placeholders, preserving spaces in real translations.
+        final trimmed = lrcLine.text.trim();
+        if (trimmed.isEmpty || trimmed == '//') continue;
         for (var duration in lrcLine.durations) {
           translationMap[duration.inMilliseconds] = lrcLine.text;
         }

@@ -35,8 +35,11 @@ bool _isTranslation(String line) =>
     !line.startsWith('#') &&
     !line.startsWith('//');
 
-/// Look at positions, not the number of timestamps. Adjacent leading square
-/// stamps repeat a chorus. Only stamps following text delimit syllables.
+bool _hasTextBetween(String line, int start, int end) =>
+    end > start && line.substring(start, end).trim().isNotEmpty;
+
+/// Leading square stamps separated only by whitespace repeat a chorus.
+/// Only stamps following text delimit syllables.
 LyricParser? detectInlineLrc(String source) {
   var angle = false;
   var square = false;
@@ -53,8 +56,7 @@ LyricParser? detectInlineLrc(String source) {
     var hasText = false;
     for (final match in _stamp.allMatches(line)) {
       if ((match[2] ?? match[5]!).length == 1) return SplParser();
-      if (match.start > offset &&
-          line.substring(offset, match.start).trim().isNotEmpty) {
+      if (_hasTextBetween(line, offset, match.start)) {
         hasText = true;
       }
       if (match[1] == null) {
@@ -114,7 +116,7 @@ abstract class _InlineLrcParser extends LyricParser {
       var count = 1;
       while (count < stamps.length &&
           stamps[count][1] != null &&
-          stamps[count].start == stamps[count - 1].end) {
+          !_hasTextBetween(line, stamps[count - 1].end, stamps[count].start)) {
         count++;
       }
       final first = _time(stamps.first);

@@ -7,8 +7,8 @@ default. Existing LRC, QRC and YRC calls need no changes. If your input may
 also include TTML, pass `parser: LyricParser.withTtml()` on each call. For
 TTML alone, use `parser: TtmlParser()`. Both options apply only to that call.
 
-Inline time markers now produce timed words. Consecutive timestamps at
-the start of an ordinary LRC line still repeat that line. To retain the
+Inline time markers now produce timed words. Leading LRC timestamps still
+repeat the line, even with spaces or tabs between them. To retain the
 previous handling of literal markers, pass `parser: LrcParser()`.
 
 Plain LRC lines sharing a start time remain separate. If they are translations

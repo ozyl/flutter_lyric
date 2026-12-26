@@ -8,6 +8,15 @@ import 'parser_utils.dart';
 class QrcParser extends LyricParser {
   static final _contentAttribute =
       RegExp(r'''\bLyricContent\s*=\s*(["'])(.*?)\1''', dotAll: true);
+  static final _entity =
+      RegExp(r'&(amp|lt|gt|quot|apos|#(\d+)|#x([\da-fA-F]+));');
+  static const _namedEntities = {
+    'amp': '&',
+    'lt': '<',
+    'gt': '>',
+    'quot': '"',
+    'apos': "'",
+  };
   static final _lineTime = RegExp(r'\[\d+,\d+\]');
   static final _timedLine = RegExp(
     r'^\[\d+,\d+\](?![ \t]*[<(]\d+,\d+,\d+[>)])[^\r\n]*\(\d+,\d+\)',
@@ -18,7 +27,26 @@ class QrcParser extends LyricParser {
 
   static String _lyricContent(String source) {
     if (!source.trimLeft().startsWith('<')) return source;
-    return _contentAttribute.firstMatch(source)?.group(2) ?? source;
+    final content = _contentAttribute.firstMatch(source)?.group(2);
+    if (content == null) return source;
+    // Decode only the attribute, once, before detection and line splitting.
+    // Raw QRC and escaped literal references such as &amp;#10; stay literal.
+    return content.replaceAllMapped(_entity, (match) {
+      final named = _namedEntities[match[1]];
+      if (named != null) return named;
+      final hex = match[3];
+      final code =
+          hex == null ? int.tryParse(match[2]!) : int.tryParse(hex, radix: 16);
+      if (code == null ||
+          (code < 0x20 && code != 9 && code != 10 && code != 13) ||
+          (code >= 0xD800 && code <= 0xDFFF) ||
+          code == 0xFFFE ||
+          code == 0xFFFF ||
+          code > 0x10FFFF) {
+        return match[0]!;
+      }
+      return String.fromCharCode(code);
+    });
   }
 
   @override

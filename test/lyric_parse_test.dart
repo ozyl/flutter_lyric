@@ -50,6 +50,27 @@ void main() {
       }
     });
 
+    test('QRC XML decodes entities before detecting and splitting rows', () {
+      const source = '<Lyric_1 LyricContent="[ti:&quot;A&amp;B&quot;]&#10;'
+          '[100,200]A&amp;B(100,200)&#xD;&#xA;'
+          '[300,200]&lt;&apos;&#67;&#x1F600;&gt;(300,200)"/>';
+      expect(QrcParser().canParse(source), isTrue);
+      final doc = LyricDocument.parse(source);
+      expect(doc.title, '"A&B"');
+      expect(doc.lines.map((line) => line.text), ['A&B', "<'C😀>"]);
+      expect(doc.lines.first.words!.single.text, 'A&B');
+      expect(doc.lines.last.start.inMilliseconds, 300);
+    });
+
+    test('QRC preserves raw text and never expands a reference twice', () {
+      const raw = '[100,200]A&amp;B&#10;(100,200)';
+      expect(LyricDocument.parse(raw).lines.single.text, 'A&amp;B&#10;');
+      const xml = '<Lyric_1 LyricContent="[100,200]'
+          '&amp;#10;&#xD800;&#1114112;&unknown;(100,200)"/>';
+      expect(QrcParser().parse(xml).lines.single.text,
+          '&#10;&#xD800;&#1114112;&unknown;');
+    });
+
     test('raw QRC detects the first timestamp after a BOM', () {
       const source = '\uFEFF[100,300] A (100,300)\r\n';
       final line = LyricDocument.parse(source).lines.single;

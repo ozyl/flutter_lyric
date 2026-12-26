@@ -61,6 +61,23 @@ void main() {
       expect(lines.last.words, isNull);
     });
 
+    test('whitespace between leading stamps still repeats the lyric', () {
+      final lines = LyricDocument.parse(
+        '[00:01] [00:03]A\n[00:05]<00:05>B<00:06>',
+      ).lines;
+      expect(lines.map((line) => line.start.inSeconds), [1, 3, 5]);
+      expect(lines.map((line) => line.text), ['A', 'A', 'B']);
+      expect(lines.first.words, isNull);
+      expect(lines[1].words, isNull);
+
+      final timed = LyricDocument.parse(
+        '[00:01]\t[00:11] A [00:02]B [00:03]',
+      ).lines;
+      expect(timed.map((line) => line.text), [' A B ', ' A B ']);
+      expect(timed.last.words!.map((word) => word.start.inSeconds), [11, 12]);
+      expect(timed.last.end!.inSeconds, 13);
+    });
+
     test('indentation and comments are not SPL translation signals', () {
       const input = '[00:01]A\n [00:02]B\n  //comment\n[00:02]C';
       expect(SplParser().canParse(input), isFalse);
@@ -118,6 +135,14 @@ void main() {
       expect(lines.map((l) => l.translation), ['外部', '你好', null]);
       expect(lines.first.end!.inSeconds, 5);
       expect(lines[1].end!.inSeconds, 7);
+    });
+
+    test('padded external placeholders leave embedded translations intact', () {
+      final lines = LyricDocument.parse(
+        '[00:01]A\n甲\n[00:02]B\n乙\n[00:03]C\n丙',
+        translation: '[00:01] \t\n[00:02] // \t\n[00:03] 外部 ',
+      ).lines;
+      expect(lines.map((line) => line.translation), ['甲', '乙', ' 外部 ']);
     });
 
     test('explicit SPL merges translations and uses empty timestamps as ends',

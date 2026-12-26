@@ -10,7 +10,8 @@
 
 * Use the new song’s lyrics and latest position when a song change and a seek occur in the same frame. Stop any drag or fling from the previous song.
 * Return to the initial scroll position when seeking back to a short intro or resuming automatic scrolling there.
-* Handle leading byte order marks and CRLF or CR line endings in LRC, YRC and QRC files. Read the first tag or timestamp inside a quoted QRC XML `LyricContent` attribute.
+* Handle leading byte order marks and CRLF or CR line endings in LRC, YRC and QRC files. Decode XML character references in QRC `LyricContent` before reading tags and timestamps.
+* Preserve repeated LRC timestamps separated by whitespace and ignore blank or padded `//` translations when matching embedded lyrics.
 * Preserve translation `foreground` paint settings during selection and line transitions, and restore text layout after color changes.
 * Keep old `onTap` and `resumeFollow` callbacks inactive after a selection changes, even when the same line is selected again.
 * Let each outgoing line in `activeLine` mode finish its own fade during rapid seeks. Returning to a fading line resumes the transition from its current appearance. A countdown clears previous lines so they stay hidden when the dots disappear.
