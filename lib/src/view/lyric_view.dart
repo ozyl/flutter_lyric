@@ -4,11 +4,11 @@ import '../controller/lyric_controller.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
 import '../preset/lyric_preset_scope.dart';
-import '../rendering/lyric_viewport.dart';
 import '../rendering/edge_fade.dart';
 import '../rendering/resolved_preset.dart';
 import 'lyric_details.dart';
 import 'lyric_view_session.dart';
+import 'lyric_viewport.dart';
 
 /// A lyric viewport. Size it with normal Flutter layout widgets. A preset
 /// switches appearance, interaction and presentation builders together.
@@ -73,8 +73,6 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
     _session.onLineTap = widget.onLineTap;
     _session.onSelectionChanged = widget.onSelectionChanged;
     _session.onFollowChanged = widget.onFollowChanged;
-    // ignore: deprecated_member_use
-    _session.connection.enabled = TickerMode.of(context);
     final media = context.dependOnInheritedWidgetOfExactType<MediaQuery>();
     // Keep bare Flutter 2 hosts (without MediaQuery) at their native resolution.
     // ignore: deprecated_member_use
@@ -141,12 +139,20 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
     final scene = widget.sceneBuilder;
     _session.paintLinesInScene = scene != null;
     if (scene == null) return viewport;
+    final spatial = _session.spatialScene;
     return Stack(fit: StackFit.expand, children: [
-      if (_session.hasLineLayer)
+      if (spatial != null)
         Positioned.fill(
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(painter: _SpatialLines(_session)),
+          child: AnimatedBuilder(
+            // Only remove the full-screen painter once the last stroke has
+            // retracted. Keep the lyric viewport and player controls intact.
+            animation: spatial,
+            builder: (_, child) =>
+                spatial.hasLineLayer ? child! : const SizedBox.shrink(),
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _SpatialLines(_session)),
+              ),
             ),
           ),
         ),

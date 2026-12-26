@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
-import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
+import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';

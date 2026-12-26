@@ -2,25 +2,25 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart' show Matrix4;
 import '../compat/painting.dart';
-import '../view/lyric_view_session.dart';
+import 'lyric_paint_source.dart';
 import 'lyric_word_layout.dart';
 import 'lyric_word_raster.dart';
 
 class LyricWordPainter {
-  final LyricViewSession session;
+  final LyricWordPaintSource source;
   final Color? baseColor;
   final LyricWordRasterCache? rasterCache;
   final double pixelRatio;
-  LyricWordPainter(this.session,
+  LyricWordPainter(this.source,
       {this.baseColor, this.rasterCache, this.pixelRatio = 1});
   void paint(Canvas canvas, LyricWordLine line, int index, double activity) {
-    if (session.characterFloatEnabled) {
+    if (source.characterFloatEnabled) {
       _floatingMain(canvas, line, index, activity);
       return;
     }
     final segments = line.segments;
     if (segments.isEmpty) {
-      if (!session.preset.highlight.enabled) {
+      if (!source.preset.highlight.enabled) {
         line.text.paint(canvas, Offset.zero);
         return;
       }
@@ -33,9 +33,10 @@ class LyricWordPainter {
     canvas.clipPath(line.wordCutouts, doAntiAlias: false);
     line.text.paint(canvas, Offset.zero);
     canvas.restore();
+    final position = source.positionFor(index);
     for (final segment in segments) {
-      final progress = segment.progress(session.positionFor(index));
-      final lift = session.wordPopLift(index, segment);
+      final progress = segment.progress(position);
+      final lift = source.wordPopLift(index, segment);
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipPath(segment.clipPath, doAntiAlias: false);
@@ -48,8 +49,8 @@ class LyricWordPainter {
       Canvas canvas, LyricWordLine line, int index, double activity) {
     final characters = line.characters;
     final untimedLine = line.segments.isEmpty;
-    final position = session.positionFor(index);
-    final highlight = session.preset.highlight;
+    final position = source.positionFor(index);
+    final highlight = source.preset.highlight;
     final base = baseColor ??
         line.style.text.foreground?.color ??
         line.style.text.color ??
@@ -62,13 +63,13 @@ class LyricWordPainter {
             base);
     var raster = highlight.enabled && highlight.gradient == null
         ? rasterCache?.get(line, pixelRatio,
-            transition: session.preset.lineTransition)
+            transition: source.preset.lineTransition)
         : null;
     // Even a tightly clipped paragraph may cause the engine to rasterize
     // new glyphs at each transition scale. At full size keep native text for
     // the highlight boundary, where it has the exact screen pixel phase.
     var reuseCoverage = false;
-    if (raster != null && session.visualState(index).scale < 1) {
+    if (raster != null && source.scaleFor(index) < 1) {
       try {
         reuseCoverage = raster.paintRemainder(canvas, line);
       } on Exception {
@@ -93,9 +94,9 @@ class LyricWordPainter {
     for (final character in characters) {
       if (character.clips.isEmpty) continue;
       final segment = character.segment;
-      final pop = segment == null ? 0.0 : session.wordPopLift(index, segment);
+      final pop = segment == null ? 0.0 : source.wordPopLift(index, segment);
       final lift = pop +
-          session.characterFloatLift(index, character.ordinal, wordLine: line);
+          source.characterFloatLift(index, character.ordinal, wordLine: line);
       if (raster != null && (untimedLine || segment != null)) {
         final uniform = _uniformHighlight(character,
             segment?.progress(position) ?? 1, highlight.tailFadeWidth);
@@ -124,8 +125,7 @@ class LyricWordPainter {
                 filterQuality: FilterQuality.low));
       canvas.save();
       character.clip(canvas);
-      if (!session.preset.highlight.enabled ||
-          (!untimedLine && segment == null)) {
+      if (!highlight.enabled || (!untimedLine && segment == null)) {
         line.text.paint(canvas, Offset.zero);
       } else {
         // Highlight retains the timed word's geometry/progress, even when that
@@ -190,7 +190,7 @@ class LyricWordPainter {
   void _coloredMask(Canvas canvas, LyricWordLine line,
       LyricWordSegment? segment, double progress, double activity,
       {bool isolated = false, bool maskPainted = false}) {
-    final highlight = session.preset.highlight;
+    final highlight = source.preset.highlight;
     final base = baseColor ??
         line.style.text.foreground?.color ??
         line.style.text.color ??
@@ -200,7 +200,8 @@ class LyricWordPainter {
         : segment.bounds;
     if (!isolated) canvas.saveLayer(bounds, Paint());
     if (!maskPainted) line.mask.paint(canvas, Offset.zero);
-    if (highlight.gradient == null) {
+    final gradient = highlight.gradient;
+    if (gradient == null) {
       _solidColors(canvas, segment, bounds, base, progress, activity);
       if (!isolated) canvas.restore();
       return;
@@ -213,9 +214,7 @@ class LyricWordPainter {
         Paint()
           ..isAntiAlias = false
           ..color = base);
-    if (highlight.enabled && progress > 0) {
-      final gradient = highlight.gradient ??
-          LinearGradient(colors: [highlight.color!, highlight.color!]);
+    if (progress > 0) {
       final paint = Paint()
         ..isAntiAlias = false
         ..shader = LinearGradient(
@@ -231,10 +230,8 @@ class LyricWordPainter {
       if (segment == null || progress >= 1) {
         canvas.drawRect(bounds, paint);
       } else {
-        final total = segment.boxes
-            .fold<double>(0, (sum, box) => sum + box.right - box.left);
         final tail = highlight.tailFadeWidth;
-        var remaining = progress * (total + tail);
+        var remaining = progress * (segment.highlightWidth + tail);
         for (var i = 0; i < segment.boxes.length; i++) {
           final box = segment.boxes[i];
           final rect = box.toRect();
@@ -301,7 +298,7 @@ class LyricWordPainter {
   // a second color group or a third layer for the trailing fade.
   void _solidColors(Canvas canvas, LyricWordSegment? segment, Rect bounds,
       Color base, double progress, double activity) {
-    final highlight = session.preset.highlight;
+    final highlight = source.preset.highlight;
     final color = highlight.color;
     final basePaint = Paint()
       ..isAntiAlias = false

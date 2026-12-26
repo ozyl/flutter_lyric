@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/model/lyric_gap.dart';
-import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
+import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_songs.dart';
 import 'package:flutter_lyric_example/main.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';

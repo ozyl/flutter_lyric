@@ -1,0 +1,249 @@
+import 'dart:math' as math;
+import 'package:flutter/rendering.dart';
+import '../preset/lyric_effects.dart';
+import '../preset/lyric_preset.dart';
+import 'lyric_camera.dart';
+import 'lyric_layout.dart';
+import 'lyric_paint_source.dart';
+import 'resolved_preset.dart';
+
+/// The viewport's coordinate system. List perspective is constant until
+/// configuration or size changes. Per-row transforms are sampled on demand.
+class LyricGeometry {
+  final ResolvedPreset style;
+  final Size size;
+  final bool reduceMotion;
+  LyricPreset get preset => style.preset;
+  late final double contentWidth =
+      math.max(0, size.width - style.padding.horizontal);
+  Matrix4? _listProjection;
+  Matrix4? _inverseListProjection;
+  Matrix4? get listProjection => _listProjection;
+  bool _hasLineTransform = false;
+  late Rect _flatViewport;
+  Rect get flatViewport => _flatViewport;
+
+  LyricGeometry(this.style, this.size, this.reduceMotion) {
+    final viewport = Offset.zero & size;
+    _flatViewport = viewport;
+    if (!preset.hasPerspective || reduceMotion || size.isEmpty) return;
+    final edge = preset.edgeTransform;
+    if (edge.rotateY != 0) {
+      // A single camera and vertical axis for the entire scrolling surface.
+      // Restrict the rotation to z = 0 so we can invert it for taps. The
+      // focal length keeps the vanishing point outside the view up to 60°.
+      final yaw = edge.rotateY * math.pi / 180;
+      final focal = math.max(2 * size.width, size.height);
+      final center = viewport.center;
+      final projection = Matrix4.translationValues(center.dx, center.dy, 0)
+        ..multiply(Matrix4.identity()
+          ..setEntry(0, 0, math.cos(yaw))
+          ..setEntry(3, 0, math.sin(yaw) / focal))
+        ..multiply(Matrix4.translationValues(-center.dx, -center.dy, 0));
+      _listProjection = projection;
+      final inverse = Matrix4.inverted(projection);
+      _inverseListProjection = inverse;
+      // Rows beyond the flat viewport can be visible on the far side.
+      _flatViewport = MatrixUtils.transformRect(inverse, viewport);
+    }
+    _hasLineTransform = edge.rotateX != 0 ||
+        edge.rotateZ != 0 ||
+        edge.offsetX != 0 ||
+        edge.scale != 1;
+    if (!_hasLineTransform) return;
+    final reach = size.width * (edge.rotateX == 0 ? 1 : 2);
+    final dy = reach * math.sin(edge.rotateZ.abs() * math.pi / 180);
+    _flatViewport = _flatViewport.inflate(dy);
+    final dx = edge.offsetX.abs();
+    _flatViewport = Rect.fromLTRB(_flatViewport.left - dx, _flatViewport.top,
+        _flatViewport.right + dx, _flatViewport.bottom);
+  }
+
+  // Vertical padding reserves reading space for overlaid player controls.
+  // Keep the actual viewport intact so a travelling lyric can cross it.
+  EdgeInsets get _cameraInsets {
+    final padding = style.padding;
+    return preset.hasCamera &&
+            padding.isNonNegative &&
+            padding.vertical < size.height
+        ? padding
+        : EdgeInsets.zero;
+  }
+
+  double get activeAnchorY {
+    final insets = _cameraInsets;
+    return insets.top +
+        preset.activeAnchor.resolve(size.height - insets.vertical);
+  }
+
+  double contentX(double width) => style.contentOffsetX(width, contentWidth);
+
+  double get pivotX => contentX(0);
+
+  Rect baseRect(LyricLayout layout, int index, bool active, double top) =>
+      Rect.fromLTWH(style.padding.left, top, layout.contentWidth,
+          layout.getLineHeight(active, index));
+
+  Rect _flatBounds(
+      int index, LyricLayout layout, Rect rect, LyricLineVisualState state,
+      {required bool content}) {
+    if (preset.hasCamera) return _paragraph(index, layout, rect);
+    if (!content && preset.layoutMode == LyricLayoutMode.dualStyle) {
+      rect = Rect.fromLTWH(0, rect.top, size.width, rect.height);
+    }
+    return Rect.fromLTWH(
+        (style.padding.left + pivotX) * (1 - state.scale) +
+            rect.left * state.scale +
+            state.offset.dx,
+        rect.top + state.offset.dy,
+        rect.width * state.scale,
+        rect.height * state.scale);
+  }
+
+  Rect _paragraph(int index, LyricLayout layout, Rect rect) {
+    if (rect.isEmpty) return rect;
+    final metric = layout.metric(index);
+    final width = math.max(
+        metric.activeWidth,
+        metric.line.translation?.isNotEmpty == true
+            ? metric.activeTranslationTextPainter.width
+            : 0.0);
+    return Rect.fromLTWH(
+        rect.left + contentX(width), rect.top, width, rect.height);
+  }
+
+  /// Preserve the reserved reading area with motion disabled. Only shrink
+  /// text if the laid-out block itself is too tall. Never animate this fit.
+  Matrix4? _staticFit(Rect rect) {
+    final insets = _cameraInsets;
+    final height = size.height - insets.vertical;
+    if (height <= 0) return null;
+    final scale = math.min(1.0, height / rect.height);
+    final bottom = size.height - insets.bottom;
+    final top = rect.top
+        .clamp(insets.top, math.max(insets.top, bottom - rect.height * scale))
+        .toDouble();
+    if (scale == 1 && top == rect.top) return null;
+    return Matrix4.translationValues(
+        rect.center.dx * (1 - scale), top - rect.top * scale, 0)
+      ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
+  }
+
+  Matrix4? localProjection(int index, Rect rect, LyricLayout layout,
+      {required bool active,
+      required LyricLineVisualState state,
+      required bool following,
+      required LyricCameraFrame? camera}) {
+    if (rect.isEmpty) return null;
+    if (camera != null) {
+      if (!camera.contains(index)) return null;
+      return camera.projection(index, size,
+          Offset(size.width / 2, activeAnchorY), rect, _cameraInsets);
+    }
+    if (preset.hasCamera && reduceMotion) return _staticFit(rect);
+    if (!_hasLineTransform) return null;
+    final anchor = following ? preset.activeAnchor : preset.selectionAnchor;
+    final targetY = rect.top +
+        layout.anchorOffsetY(index, active, anchor.target) * state.scale;
+    final distance = targetY - anchor.resolve(size.height);
+    if (distance.abs() < .001) return null;
+    final edge = preset.edgeTransform;
+    final t = (2 * distance / size.height).clamp(-1.0, 1.0);
+    final radians = t * math.pi / 180;
+    final scale = 1 + (edge.scale - 1) * t.abs();
+    final x = style.padding.left + pivotX + state.offset.dx;
+    final y = rect.center.dy;
+    final plane = Matrix4.diagonal3Values(scale, scale, 1);
+    if (edge.rotateX != 0) {
+      // Keep W >= 1/2 and W >= cos(pitch) so pitch alone never expands
+      // the original vertical hit area, even for tall wrapped entries.
+      final pitch = edge.rotateX * radians;
+      final cosine = math.cos(pitch);
+      final slope = math.sin(pitch) / math.max(size.height, rect.height);
+      final limit = 2 * (1 - cosine) / rect.height;
+      plane
+        ..setEntry(1, 1, scale * cosine)
+        ..setEntry(3, 1, slope.clamp(-limit, limit));
+    }
+    return Matrix4.translationValues(x + edge.offsetX * t * t, y, 0)
+      ..rotateZ(edge.rotateZ * radians)
+      ..multiply(plane)
+      ..multiply(Matrix4.translationValues(-x, -y, 0));
+  }
+
+  /// Compose before bounding the corners to keep perspective geometry exact.
+  Matrix4? combine(Matrix4? line) {
+    final list = _listProjection;
+    if (line == null) return list;
+    if (list == null) return line;
+    return Matrix4.copy(list)..multiply(line);
+  }
+
+  /// Prepare only candidate rows. Flat scrolling lists can reject a row
+  /// before any matrix work. A travelling paragraph must be projected first.
+  LyricPaintRow? row(int index, LyricLayout layout,
+      {required bool active,
+      required double top,
+      required LyricLineVisualState state,
+      required bool following,
+      required LyricCameraFrame? camera,
+      double sigma = 0,
+      bool cull = false,
+      bool content = false}) {
+    // A trailing silence can be active in the controller while the camera
+    // still shows only the departing lyric.
+    if (camera != null && !camera.contains(index)) return null;
+    final bounds = _flatBounds(
+        index, layout, baseRect(layout, index, active, top), state,
+        content: content);
+    final padding = (sigma * 3 + preset.wordEffects.extent) * state.scale;
+    final padded = padding == 0 ? bounds : bounds.inflate(padding);
+    if (cull && !preset.hasCamera && !padded.overlaps(flatViewport)) {
+      return null;
+    }
+    final matrix = localProjection(index, bounds, layout,
+        active: active, state: state, following: following, camera: camera);
+    if (cull && preset.hasCamera) {
+      final projected =
+          matrix == null ? padded : MatrixUtils.transformRect(matrix, padded);
+      if (!projected.overlaps(flatViewport)) return null;
+    }
+    return LyricPaintRow(
+        index: index,
+        layout: layout,
+        active: active,
+        top: top,
+        visual: state,
+        sigma: sigma,
+        bounds: bounds,
+        projection: matrix,
+        stableHighlight: camera != null);
+  }
+
+  Rect projected(LyricPaintRow? row) {
+    if (row == null) return Rect.zero;
+    final projection = combine(row.projection);
+    return projection == null
+        ? row.bounds
+        : MatrixUtils.transformRect(projection, row.bounds);
+  }
+
+  /// Traverse back to front in exactly the same coordinate spaces as paint.
+  int? hitTest(Offset position, Iterable<LyricPaintRow> rows) {
+    if (preset.hasCamera && !(Offset.zero & size).contains(position)) {
+      return null;
+    }
+    final inverse = _inverseListProjection;
+    if (inverse != null) {
+      position = MatrixUtils.transformPoint(inverse, position);
+    }
+    for (final row in rows.toList().reversed) {
+      final projection = row.projection;
+      final point = projection == null
+          ? position
+          : MatrixUtils.transformPoint(Matrix4.inverted(projection), position);
+      if (row.bounds.contains(point)) return row.index;
+    }
+    return null;
+  }
+}

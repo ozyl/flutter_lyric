@@ -20,6 +20,11 @@
 
 ### Fixed
 
+* Preserve the progress of paused spatial lines across hidden routes and countdowns.
+* Start the final spatial lyric’s exit at the later of the line and word end times. If neither is available, use the first trailing blank timestamp or four seconds after the lyric starts, whichever comes first.
+* With reduced motion enabled, shrink the static spatial lyric and its translation together only when they exceed the available height between player controls.
+* Handle a switch from a fading Cinema lyric to a scrolling countdown without reading a row from the wrong layout.
+* Update the spatial background without an extra controller notification when switching between manual playback and a paused `LyricProgressSource` at the same position.
 * Use the new song’s lyrics and latest position when a song change and a seek occur in the same frame. Stop any drag or fling from the previous song.
 * Return to the initial scroll position when seeking back to a short intro or resuming automatic scrolling there.
 * Keep following the active line when rounding would otherwise put the scroll position just outside its bounds after a resize.
@@ -33,6 +38,7 @@
 
 ### Performance
 
+* Stop character float when the last spatial lyric leaves the screen and detach the full-screen line painter when its retraction finishes.
 * Reuse glyph atlases and line positions when only the lyric view height changes, including while dragging a bottom sheet.
 * Scan QRC word timestamps once to avoid repeatedly searching long lines or trailing text without timing markers.
 * Skip redundant repaints when playback advances within a static LRC line. Controller listeners still receive progress updates.

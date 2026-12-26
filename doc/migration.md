@@ -38,10 +38,9 @@ Existing presets keep their camera off. To opt in, use `LyricPresets.spatial`
 or set [`camera`](api.md#lyriccamera) to `const LyricCamera.spatial()` on an
 `activeLine` preset. The camera takes over from `lineTransition`.
 
-The first spatial lyric enters from the right. The final lyric leaves after
-the later of the line and word end times, or after four seconds if neither is
-available. The camera follows player time through the outro. Other display
-modes and the controller's active index are unchanged.
+The first spatial lyric enters from the right. The camera follows player
+time through the outro. Other display modes and the controller's active
+index are unchanged.
 
 With a `LyricProgressSource`, spatial lines extend on first play and hold
 their progress during pauses and buffering. To retract them when a track

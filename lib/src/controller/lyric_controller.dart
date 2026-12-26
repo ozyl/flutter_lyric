@@ -106,6 +106,7 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
     _checkAlive();
     if (identical(source, _source)) return;
     final manualChanged = _source == null || source == null;
+    final previous = value;
     _subscription?.cancel();
     _subscription = null;
     _source = source;
@@ -114,18 +115,21 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
         if (!_disposed && identical(_source, source)) _sample();
       });
     }
-    // A paused player and a manually sampled frame can have identical
-    // positions but different spatial line visibility.
-    _sample(force: manualChanged);
+    _sample();
+    // The source mode is a view dependency, separate from playback state.
+    // If sampling already published a snapshot, views have received it.
+    if (manualChanged && identical(previous, value)) {
+      for (final view in _views.values.toList()) {
+        if (view._attached) view.onSourceModeChanged?.call();
+      }
+    }
   }
 
-  void _sample({bool force = false}) {
+  void _sample() {
     if (_disposed) return;
     final source = _source;
-    _publish(
-        _snapshot(document, source?.position ?? position, timeOffset,
-            source?.isAdvancing ?? false),
-        force: force);
+    _publish(_snapshot(document, source?.position ?? position, timeOffset,
+        source?.isAdvancing ?? false));
     _sampler?.update();
   }
 
@@ -239,6 +243,7 @@ class LyricViewConnection {
   final Object id;
   final Future<void> Function(bool animate) resume;
   final Future<void> Function(int index, bool animate) scroll;
+  final VoidCallback? onSourceModeChanged;
   bool _enabled = false;
   bool _attached = true;
   int get documentRevision => controller._documentRevision;
@@ -247,6 +252,7 @@ class LyricViewConnection {
       {required this.controller,
       required this.id,
       required this.resume,
+      this.onSourceModeChanged,
       required this.scroll}) {
     controller._checkAlive();
     if (controller._views.containsKey(id)) {

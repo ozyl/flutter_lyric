@@ -1,6 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import '../view/lyric_view_session.dart';
+import 'lyric_view_session.dart';
 
 class LyricViewport extends LeafRenderObjectWidget {
   final LyricViewSession session;

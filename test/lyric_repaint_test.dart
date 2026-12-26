@@ -1,10 +1,60 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
-import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
+import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support.dart';
 
 void main() {
+  testWidgets('settled rows reuse geometry while word progress stays live',
+      (tester) async {
+    final controller = LyricController(
+        document: lines(), initialPosition: const Duration(seconds: 3));
+    addTearDown(controller.dispose);
+    final preset = quietPreset.copyWith(
+        highlight: const LyricHighlight.solid(Color(0xFF55CCEE)));
+    Future<void> show(Size size) =>
+        tester.pumpWidget(host(controller, preset: preset, size: size));
+    await show(const Size(400, 240));
+    final state = session(tester);
+    final rows = state.paintRows;
+    final width = state.highlightWidth;
+    controller.setPosition(const Duration(milliseconds: 3500));
+    await tester.pump();
+    expect(state.paintRows, same(rows));
+    expect(state.highlightWidth, greaterThan(width));
+    controller.setPosition(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    final next = state.paintRows;
+    expect(next, isNot(same(rows)));
+    expect(next.singleWhere((row) => row.active).index, 4);
+    await show(const Size(400, 300));
+    final resized = state.paintRows;
+    expect(resized, isNot(same(next)));
+    expect(resized.singleWhere((row) => row.active).bounds.center.dy,
+        closeTo(quietPreset.activeAnchor.resolve(300), .001));
+    state.beginBrowsing();
+    expect(state.paintRows, isNot(same(resized)));
+    controller.clear();
+    expect(state.paintRows, isEmpty);
+  });
+
+  testWidgets('restoring motion replaces the cached flat row geometry',
+      (tester) async {
+    final controller = LyricController(
+        document: lines(), initialPosition: const Duration(seconds: 3));
+    addTearDown(controller.dispose);
+    Future<void> show(bool reduced) => tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: host(controller, preset: LyricPresets.curved3D)));
+    await show(true);
+    final state = session(tester);
+    final flat = state.paintRows;
+    expect(flat.every((row) => row.projection == null), isTrue);
+    await show(false);
+    expect(state.paintRows, isNot(same(flat)));
+    expect(state.paintRows.any((row) => row.projection != null), isTrue);
+  });
+
   testWidgets('plain LRC skips progress paints but keeps line transitions',
       (tester) async {
     final controller = LyricController()..load('[00:00]First\n[00:08]Second');

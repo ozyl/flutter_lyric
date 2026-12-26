@@ -15,16 +15,20 @@ class LyricCameraShot {
   static const _outroDuration = 750000;
   final _Plane _current;
   final _Plane? _previous, _next;
+  final _Plane? _trailingBlank;
   final int _enter, _exit, _opening;
   LyricCameraShot._(this._current, this._previous, this._next, this._enter,
-      this._exit, this._opening);
+      this._exit, this._opening,
+      [this._trailingBlank]);
 
   factory LyricCameraShot(LyricDocument document, int index,
-      LyricGapTimeline? gaps, LyricCountdown countdown) {
+      LyricGapTimeline? gaps, LyricCountdown countdown,
+      {int? lastLyricIndex}) {
     final lines = document.lines;
+    final lastIndex = lastLyricIndex ?? lines.length - 1;
 
     int endOf(int i) {
-      if (i + 1 < lines.length) return lines[i + 1].start.inMicroseconds;
+      if (i < lastIndex) return lines[i + 1].start.inMicroseconds;
       final last = lines[i];
       // Some QRC headers end before the final sung word. Never move a
       // syllable off screen while it is still being highlighted.
@@ -32,15 +36,30 @@ class LyricCameraShot {
       for (final word in last.words ?? const <LyricWord>[]) {
         if (word.end != null && word.end! > end) end = word.end!;
       }
-      return (end > last.start ? end : last.start + const Duration(seconds: 4))
-          .inMicroseconds;
+      if (end > last.start) return end.inMicroseconds;
+      final fallback = last.start + const Duration(seconds: 4);
+      // An LRC silence marker can end the last line early, but cannot
+      // extend an untimed lyric indefinitely through an instrumental outro.
+      return i + 1 < lines.length && lines[i + 1].start < fallback
+          ? lines[i + 1].start.inMicroseconds
+          : fallback.inMicroseconds;
+    }
+
+    if (index > lastIndex) {
+      // Keep the final paragraph only while it leaves. After that the
+      // blank owns the same backdrop, so the old layout can be released.
+      final start = lines[lastIndex].start.inMicroseconds;
+      final end = endOf(lastIndex);
+      _Plane plane(int i) => _Plane(i, start, end, const _Point(0, 0, 0));
+      return LyricCameraShot._(
+          plane(lastIndex), null, null, 0, 0, 0, plane(index));
     }
 
     bool followsCountdown(Duration boundary) =>
         gaps?.at(boundary - const Duration(microseconds: 1), countdown) != null;
 
     bool connected(int next) {
-      if (next <= 0 || next >= lines.length) return false;
+      if (next <= 0 || next > lastIndex) return false;
       final boundary = lines[next].start;
       // The controller selects the last entry at a shared timestamp. Do
       // not fly through skipped duplicates, blanks or the end of a countdown.
@@ -126,7 +145,8 @@ class LyricCameraShot {
     } else if (time > end) {
       flight = -_smooth((time - end) / _outroDuration);
     }
-    return LyricCameraFrame._(_current, null, 0, seconds, 0, flight);
+    final plane = flight == -1 ? _trailingBlank ?? _current : _current;
+    return LyricCameraFrame._(plane, null, 0, seconds, 0, flight);
   }
 }
 
@@ -216,6 +236,8 @@ class LyricCameraFrame {
 
   int get first => _from.index;
   int? get second => _to?.index;
+  bool contains(int index) => first == index || second == index;
+  bool get textOffscreen => _flight.abs() == 1;
   double get entrance => 1 - math.max(0.0, _flight);
 
   Matrix4 projection(

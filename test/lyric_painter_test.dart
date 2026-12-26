@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/rendering/lyric_layout.dart';
+import 'package:flutter_lyric/src/rendering/lyric_paint_source.dart';
 import 'package:flutter_lyric/src/rendering/lyric_painter.dart';
 import 'package:flutter_lyric/src/rendering/line_transition.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -171,8 +172,64 @@ Future<Uint8List> _coloredCoverage(
   return result;
 }
 
+/// A frame with a transformed peer paragraph and no widget, controller or
+/// animation clock. Unexpected requests for view state fail the test.
+class _PeerFrame implements LyricPaintSource {
+  @override
+  final List<LyricPaintRow> paintRows;
+  _PeerFrame(this.paintRows);
+
+  @override
+  Matrix4? get listProjection => null;
+  @override
+  Null get countdownPainter => null;
+  @override
+  void paintBackground(Canvas canvas, Size size) =>
+      canvas.drawRect(Offset.zero & size, Paint()..color = Colors.blue);
+  @override
+  Duration positionFor(int index) => const Duration(milliseconds: 500);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('prepared rows use their own layout, projection and word clock',
+      () async {
+    final style = _style();
+    final primary = _layout(style, text: 'B');
+    final peer = _layout(style, words: true);
+    final source = _PeerFrame([
+      LyricPaintRow(
+        index: 0,
+        layout: peer,
+        active: true,
+        top: 20,
+        visual: const LyricLineVisualState(activity: 1),
+        sigma: 0,
+        bounds: const Rect.fromLTWH(0, 20, 96, 24),
+        projection: Matrix4.translationValues(10, 5, 0),
+      ),
+    ]);
+    final painter = LyricPainter(
+      layout: primary,
+      playIndex: -1,
+      scrollY: 0,
+      activeHighlightWidth: 0,
+      source: source,
+    );
+    final actual = await _render((canvas) => painter.paint(canvas, _size));
+    final expected = await _render((canvas) {
+      canvas.clipRect(Offset.zero & _size);
+      source.paintBackground(canvas, _size);
+      canvas.translate(10, 25);
+      _paintLyric(canvas, peer, progress: 48);
+    });
+    expect(painter.debugPaintedLines, 1);
+    _expectPixelsClose(actual, expected);
+  });
 
   for (final scale in [1.0, 1.5, 2.75]) {
     test('full highlight has one glyph edge at scale $scale', () async {
