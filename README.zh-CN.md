@@ -109,19 +109,19 @@ LyricView(
 
 ## 选择样式
 
-组件库内置 9 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
+组件库内置 7 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
 
 | 预设 | 显示效果 |
 | --- | --- |
 | `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色 |
 | `LyricPresets.appleMusic` · Apple Music | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
-| `LyricPresets.curved3D` · 3D 曲面 | 歌词中部向右凸出。上下两侧的歌词越远离中心，就越往左收，逐渐倾斜、缩小并淡出 |
-| `LyricPresets.spatial` · 空间 | 镜头随播放进度改变方向和远近。下一句从边缘进入，上一句从另一侧移出。文字后方的线条可单独关闭 |
 | `LyricPresets.cinema` · 银幕 | 只显示当前句和译文，切句时交叉淡入淡出，默认关闭交互 |
 | `LyricPresets.moss` · 苔原 | 中文歌词左对齐，当前句向上浮入，配浅绿色高亮 |
 | `LyricPresets.cascade` · 瀑布 | 相邻行依次移动，分三步停稳 |
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
+
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供「3D 曲面」「空间」等 [6 种示例样式](example/lib/demo_presets.dart)。选中样式后点击「复制配置」，即可在应用中使用完整配置。导出的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。
 
 ### 沉浸播放
 
@@ -129,12 +129,13 @@ LyricView(
 
 播放前隐藏线条和光点。播放时线条依次向两端展开，首句从右侧移入。切换预览和沉浸播放会保留动画进度。暂停时歌词、线条和光点一起停住，恢复播放后继续。末句唱完后向左移出，尾奏期间线条继续移动，歌曲播完后线条收起，留下缓缓移动的星空。
 
-将 `LyricView` 放在 `Scaffold.body`，在 `sceneBuilder` 中用 `Stack` 把控件叠在歌词上。用预设的上下内边距给控件留出空间。若只想让线条铺满屏幕，可以单独约束传入的 `lyrics`。
+给银幕预设设置 `camera: const LyricCamera.spatial()` 即可启用运镜。将 `LyricView` 放在 `Scaffold.body`，在 `sceneBuilder` 中用 `Stack` 把控件叠在歌词上。用预设的上下内边距给控件留出空间。若只想让线条铺满屏幕，可以单独约束传入的 `lyrics`。
 
 ```dart
 LyricView(
   controller: controller,
-  preset: LyricPresets.spatial.copyWith(
+  preset: LyricPresets.cinema.copyWith(
+    camera: const LyricCamera.spatial(),
     padding: const EdgeInsets.fromLTRB(28, 56, 28, 144),
   ),
   sceneBuilder: (context, lyrics) => Stack(
@@ -147,10 +148,10 @@ LyricView(
 )
 ```
 
-在「动效」→「空间线条」中可以调整[颜色、粗细、透明度和光点](doc/api.md#lyriccamera)。点击播放器右上角的星形按钮可以隐藏线条，保留运镜和已选样式。应用中可使用下面的预设。
+在「动效」→「空间线条」中可以调整[颜色、粗细、透明度和光点](doc/api.md#lyriccamera)。点击播放器右上角的星形按钮可以隐藏线条，保留运镜和已选样式。应用中将 `showLines` 设为 `false` 即可隐藏线条。
 
 ```dart
-final textOnly = LyricPresets.spatial.copyWith(
+final textOnly = LyricPresets.cinema.copyWith(
   camera: const LyricCamera.spatial(showLines: false),
 );
 ```
@@ -159,10 +160,12 @@ final textOnly = LyricPresets.spatial.copyWith(
 
 任意滚动预设都能用 [`edgeTransform`](doc/api.md#3d-变换) 调节整块歌词的左右透视。所有歌词行、译文和倒计时都绕视图中央的竖直轴旋转相同的角度（`rotateY`）。X、Z 轴旋转、横移和缩放随每行到锚点的距离变化。
 
-下面的示例让 3D 曲面整体倾斜 35°，左近右远。它关闭了逐行的平面旋转，保留原有的弧线和缩放。
+下面的示例将 Studio「3D 曲面」的变换应用到苔原预设。锚点上下两侧的歌词逐渐倾斜、缩小并向左收拢。第二种写法让歌词整体倾斜 35°，左近右远，同时关闭逐行的平面旋转。
 
 ```dart
-final curve = LyricPresets.curved3D;
+final curve = LyricPresets.moss.copyWith(
+  edgeTransform: const LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
+);
 final tilted = curve.copyWith(
   edgeTransform: curve.edgeTransform.copyWith(rotateY: 35, rotateZ: 0),
 );

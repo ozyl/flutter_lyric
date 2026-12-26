@@ -66,7 +66,8 @@ class _Player implements LyricProgressSource {
 }
 
 void main() {
-  const spatial = LyricPresets.spatial;
+  final spatial =
+      LyricPresets.cinema.copyWith(camera: const LyricCamera.spatial());
   const lyrics = '[00:00]Here\n[00:03]There\n[00:06]Beyond';
 
   testWidgets('only a camera view owns the scene and its adjacent paragraph',

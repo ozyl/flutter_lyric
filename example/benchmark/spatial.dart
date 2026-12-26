@@ -7,6 +7,7 @@ import 'dart:ui' show FramePhase, FrameTiming;
 import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'package:flutter_lyric_example/demo_presets.dart';
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
@@ -21,10 +22,7 @@ Future<void> main() async {
         child: SizedBox(
           width: 400,
           height: 480,
-          child: LyricView(
-            controller: controller,
-            preset: LyricPresets.spatial,
-          ),
+          child: LyricView(controller: controller, preset: spatialPreset),
         ),
       ),
     ),

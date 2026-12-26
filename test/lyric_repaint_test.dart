@@ -43,9 +43,10 @@ void main() {
     final controller = LyricController(
         document: lines(), initialPosition: const Duration(seconds: 3));
     addTearDown(controller.dispose);
+    const preset = LyricPreset(edgeTransform: LyricEdgeTransform(rotateZ: 15));
     Future<void> show(bool reduced) => tester.pumpWidget(MediaQuery(
         data: MediaQueryData(disableAnimations: reduced),
-        child: host(controller, preset: LyricPresets.curved3D)));
+        child: host(controller, preset: preset)));
     await show(true);
     final state = session(tester);
     final flat = state.paintRows;

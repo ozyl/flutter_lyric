@@ -32,6 +32,11 @@ void main() {
     edgeTransform: LyricEdgeTransform(rotateX: 60),
     lineTransition: LyricLineTransitions.fade,
   );
+  const curve = LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68);
+  final curved = preset.copyWith(
+    contentAlignment: LyricContentAlignment.start,
+    edgeTransform: curve,
+  );
   const size = Size(400, 500);
 
   test('edge transforms compose, mirror and default to flat rows', () {
@@ -53,9 +58,6 @@ void main() {
       expect(edge.mirrored().mirrored(), edge);
       expect(edge.copyWith(), edge);
     }
-    final curve = LyricPresets.curved3D.edgeTransform;
-    expect(
-        curve, const LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68));
     expect(
         curve.copyWith(rotateX: 42, rotateY: 25).mirrored(),
         const LyricEdgeTransform(
@@ -270,7 +272,7 @@ void main() {
     addTearDown(controller.dispose);
     const index = 8;
     Future<Matrix4> project(LyricEdgeTransform edge) async {
-      final style = LyricPresets.curved3D.copyWith(edgeTransform: edge);
+      final style = curved.copyWith(edgeTransform: edge);
       await tester.pumpWidget(host(controller, size: size, preset: style));
       await tester.pumpAndSettle();
       final view = session(tester);
@@ -409,13 +411,12 @@ void main() {
         document: lines(), initialPosition: const Duration(seconds: 5));
     addTearDown(controller.dispose);
     final taps = <int>[];
-    final edge =
-        LyricPresets.curved3D.edgeTransform.copyWith(rotateX: 50, rotateY: 22);
+    final edge = curve.copyWith(rotateX: 50, rotateY: 22);
     for (final right in [true, false]) {
       await tester.pumpWidget(host(controller,
           size: const Size(480, 620),
-          preset: LyricPresets.curved3D
-              .copyWith(edgeTransform: right ? edge : edge.mirrored()),
+          preset:
+              curved.copyWith(edgeTransform: right ? edge : edge.mirrored()),
           onLineTap: (line) => taps.add(line.index)));
       await tester.pumpAndSettle();
       final view = session(tester);
@@ -456,8 +457,7 @@ void main() {
     final controller = LyricController(
         document: lines(), initialPosition: const Duration(seconds: 4));
     addTearDown(controller.dispose);
-    await tester.pumpWidget(
-        host(controller, size: size, preset: LyricPresets.curved3D));
+    await tester.pumpWidget(host(controller, size: size, preset: curved));
     final view = session(tester);
     final layout = view.layout;
     final before = view.lineRect(5).left;
@@ -479,7 +479,7 @@ void main() {
 
   for (final style in [
     preset,
-    LyricPresets.curved3D,
+    curved,
     preset.copyWith(edgeTransform: const LyricEdgeTransform(rotateY: 45))
   ]) {
     testWidgets(

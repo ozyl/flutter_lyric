@@ -24,14 +24,15 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  test('Spatial can hide background lines without disabling its camera', () {
-    const spatial = LyricPresets.spatial;
-    expect(spatial.displayMode, LyricDisplayMode.activeLine);
+  const spatial = LyricPreset(
+    displayMode: LyricDisplayMode.activeLine,
+    camera: LyricCamera.spatial(),
+  );
+
+  test('background lines can be hidden without disabling the camera', () {
     expect(spatial.hasCamera, isTrue);
     expect(spatial.camera.showLines, isTrue);
     expect(spatial.hasPerspective, isFalse);
-    expect(spatial.lineTransition.enabled, isFalse);
-    expect(spatial.interactive, isFalse);
 
     final plain =
         spatial.copyWith(camera: spatial.camera.copyWith(showLines: false));
@@ -67,9 +68,8 @@ void main() {
     expect(const LyricPreset().camera, off);
     expect(LyricPresets.cinema.hasCamera, isFalse);
     expect(off.copyWith(showLines: true), off);
-    expect(LyricPresets.spatial.copyWith(camera: off).hasCamera, isFalse);
-    final list =
-        LyricPresets.spatial.copyWith(displayMode: LyricDisplayMode.scrollable);
+    expect(spatial.copyWith(camera: off).hasCamera, isFalse);
+    final list = spatial.copyWith(displayMode: LyricDisplayMode.scrollable);
     expect(list.hasCamera, isFalse);
     expect(list.camera, const LyricCamera.spatial());
   });
@@ -78,12 +78,10 @@ void main() {
     'Moss': LyricPresets.moss,
     'Aurora': LyricPresets.aurora,
     'Cinema': LyricPresets.cinema,
-    'Spatial': LyricPresets.spatial,
     'Apple Music': LyricPresets.appleMusic,
     'Cascade': LyricPresets.cascade,
     'Pulse': LyricPresets.pulse,
     'Drift': LyricPresets.drift,
-    'Curved 3D': LyricPresets.curved3D,
   }.entries) {
     final preset = entry.value;
     test('${entry.key} enables dots adapted to its spacing and accent', () {

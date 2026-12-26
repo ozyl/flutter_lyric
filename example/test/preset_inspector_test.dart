@@ -284,7 +284,7 @@ void main() {
     expect(tester.widget<Switch>(lines).value, isTrue);
     expect(
       exportPreset(demo, state.preset),
-      contains('final lyricPreset = LyricPresets.spatial;'),
+      contains('camera: const LyricCamera.spatial()'),
     );
 
     await tester.tap(lines);
@@ -507,7 +507,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       exportPreset(state.selected, state.preset),
-      contains('final lyricPreset = LyricPresets.curved3D;'),
+      contains(
+        'edgeTransform: const LyricEdgeTransform('
+        'rotateZ: 13.0, offsetX: -28.0, scale: 0.68)',
+      ),
     );
     await tester.tap(find.text('动效'));
     await tester.pumpAndSettle();
@@ -539,10 +542,9 @@ void main() {
     expect(state.preset.lineSpacing, 42);
     expect(state.preset.edgeTransform.isIdentity, isTrue);
     expect(find.text('100%'), findsOneWidget);
-    expect(
-      exportPreset(state.selected, state.preset),
-      contains('edgeTransform: const LyricEdgeTransform()'),
-    );
+    final flattened = exportPreset(state.selected, state.preset);
+    expect(flattened, isNot(contains('edgeTransform:')));
+    expect(flattened, contains('lineSpacing: 42.0'));
     state.undo();
     await tester.pumpAndSettle();
     expect(state.preset, beforeReset);

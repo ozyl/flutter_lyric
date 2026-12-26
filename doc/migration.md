@@ -34,9 +34,21 @@ final preset = LyricPresets.appleMusic.copyWith(
 For `AppleMusicLyricStyle`, use `wordLift: 2.5`, `characterFloatAmplitude: 1.4`
 and `characterFloatStagger: const Duration(milliseconds: 180)`.
 
-Existing presets keep their camera off. To opt in, use `LyricPresets.spatial`
-or set [`camera`](api.md#lyriccamera) to `const LyricCamera.spatial()` on an
-`activeLine` preset. The camera takes over from `lineTransition`.
+The seven built-in presets from 4.1 are still available. **Curved 3D** and
+**Spatial** are [Studio styles](../example/lib/demo_presets.dart). If you
+used either style by name in a 4.2 development build, select it in
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) and choose **Copy config**
+to get the equivalent Dart code for your app.
+
+Built-in presets keep their camera off. To opt in, set
+[`camera`](api.md#lyriccamera) on an `activeLine` preset. The camera takes
+over from `lineTransition`.
+
+```dart
+final spatial = LyricPresets.cinema.copyWith(
+  camera: const LyricCamera.spatial(),
+);
+```
 
 The first spatial lyric enters from the right. The camera follows player
 time through the outro. Other display modes and the controller's active
@@ -65,9 +77,14 @@ if the viewport already excludes the controls.
 4.1 have no 3D settings to migrate. In draft code, replace the mode and
 strength arguments with [`edgeTransform`](api.md#3d-变换). The old strengths
 have no exact conversion to degrees, logical pixels or scale factors.
-Start with `const LyricEdgeTransform(rotateX: 30)` for a backward tilt or
-`LyricPresets.curved3D.edgeTransform` for the built-in curve. To reverse
-the curve, use `LyricPresets.curved3D.edgeTransform.mirrored()`.
+Start with `const LyricEdgeTransform(rotateX: 30)` for a backward tilt.
+To apply Studio’s Curved 3D transform to a scrolling preset, use the
+following settings. Pass `curve.mirrored()` to reverse the curve.
+
+```dart
+const curve = LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68);
+final curved = LyricPresets.moss.copyWith(edgeTransform: curve);
+```
 
 ## Upgrading from 4.0 to 4.1
 

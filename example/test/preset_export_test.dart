@@ -105,6 +105,28 @@ void main() {
     );
   });
 
+  test('Curved 3D and Spatial export their differences from Moss', () {
+    for (final id in ['curved-3d', 'spatial']) {
+      final demo = demoPresets.singleWhere((item) => item.id == id);
+      expect(demo.libraryName, isNull);
+      final preset = demo.preset;
+      expect(preset.countdown.spacing, preset.lineSpacing);
+      final code = exportPreset(demo, preset);
+      expect(code, contains('final lyricPreset = LyricPresets.moss.copyWith('));
+      expect(code, contains('clearSelectedTextColor: true'));
+      expect(code, contains('clearSelectedTranslationTextColor: true'));
+      if (id == 'spatial') {
+        expect(code, contains('displayMode: LyricDisplayMode.activeLine'));
+        expect(code, contains('lineTransition: LyricLineTransitions.none'));
+        expect(code, contains('interactive: false'));
+        expect(code, contains('clearResumeDelay: true'));
+      } else {
+        expect(code, contains('layoutMode: LyricLayoutMode.fixed'));
+        expect(code, contains('lineTransition: LyricLineTransitions.fade'));
+      }
+    }
+  });
+
   test(
     'edits retain precision, nullable clears and distance-based scrolling',
     () {

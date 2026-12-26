@@ -236,41 +236,6 @@ abstract class LyricPresets {
     jumpScrollThreshold: 1,
   );
 
-  /// Curved 3D / 3D 曲面: rows recede along an arc above and below the anchor.
-  /// Use [LyricEdgeTransform.mirrored] to reverse its direction.
-  static const LyricPreset curved3D = LyricPreset(
-    countdown: LyricCountdown(
-        dotSize: 8,
-        dotSpacing: 10,
-        height: 28,
-        spacing: 24,
-        color: Color(0xFFF6EFFF),
-        breathDuration: Duration(milliseconds: 1600)),
-    layoutMode: LyricLayoutMode.fixed,
-    textStyle: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w500,
-        height: 1.3,
-        color: Color(0xC3EBE6FF)),
-    activeTextStyle: TextStyle(color: Color(0xE6F6EFFF)),
-    translationTextStyle:
-        TextStyle(fontSize: 14, height: 1.35, color: Color(0xC9E3DDF7)),
-    textAlign: TextAlign.start,
-    contentAlignment: LyricContentAlignment.start,
-    padding: EdgeInsets.symmetric(horizontal: 40),
-    lineSpacing: 24,
-    translationSpacing: 4,
-    activeAnchor: LyricAnchor.fraction(.48),
-    selectionAnchor: LyricAnchor.fraction(.48),
-    highlight: LyricHighlight.solid(Color(0xFFF6EFFF), tailFadeWidth: 18),
-    edgeFade: LyricEdgeFade.fraction(top: .42, bottom: .46),
-    edgeTransform: LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
-    scrollAnimation: LyricScrollAnimation.fixed(
-        duration: Duration(milliseconds: 540), curve: Curves.easeOutCubic),
-    lineTransition: LyricLineTransitions.fade,
-    jumpScrollThreshold: 1,
-  );
-
   /// Cinema / 银幕: one centered entry with warm highlighting and a subtitle.
   ///
   /// Supports wrapping and translation. Scrolling, edge fades and user
@@ -299,39 +264,6 @@ abstract class LyricPresets {
     edgeFade: LyricEdgeFade.none(),
     scrollAnimation: LyricScrollAnimation.none(),
     lineTransition: LyricLineTransitions.cinematic,
-    interactive: false,
-    selectionSnapMode: LyricSelectionSnapMode.none,
-    resumeDelay: null,
-  );
-
-  /// Spatial / 空间 moves the camera between lines at different depths.
-  /// Set [LyricCamera.showLines] to false to hide the spatial lines
-  /// while keeping the camera motion.
-  static const LyricPreset spatial = LyricPreset(
-    displayMode: LyricDisplayMode.activeLine,
-    camera: LyricCamera.spatial(),
-    countdown: LyricCountdown(
-        dotSize: 6,
-        dotSpacing: 12,
-        height: 32,
-        spacing: 0,
-        color: Color(0xFFFFFFFF),
-        breathDuration: Duration(milliseconds: 1600)),
-    textStyle: TextStyle(fontSize: 14, color: Color(0xB3FFFFFF)),
-    activeTextStyle: TextStyle(
-        fontSize: 32,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 1.2,
-        height: 1.35,
-        color: Color(0xCCFFFFFF)),
-    translationTextStyle: TextStyle(fontSize: 14, color: Color(0xB3FFFFFF)),
-    padding: EdgeInsets.symmetric(horizontal: 28),
-    lineSpacing: 0,
-    translationSpacing: 12,
-    highlight: LyricHighlight.solid(Color(0xFFFFFFFF), tailFadeWidth: 24),
-    edgeFade: LyricEdgeFade.none(),
-    scrollAnimation: LyricScrollAnimation.none(),
-    lineTransition: LyricLineTransition.none(),
     interactive: false,
     selectionSnapMode: LyricSelectionSnapMode.none,
     resumeDelay: null,

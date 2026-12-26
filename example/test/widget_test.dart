@@ -25,25 +25,28 @@ Future<void> pumpStudio(WidgetTester tester) async {
 }
 
 void main() {
-  test('gallery reuses the promoted plugin presets', () {
+  test('gallery distinguishes built-in presets from Studio styles', () {
     final state = StudioState();
     addTearDown(state.dispose);
     expect(state.selected.id, 'apple-music');
     expect(state.preset, same(LyricPresets.appleMusic));
-    expect(state.catalog[1].preset, same(LyricPresets.curved3D));
-    expect(state.catalog[2].preset, same(LyricPresets.spatial));
     expect(
-      demoPresets.singleWhere((e) => e.id == 'moss').preset,
-      same(LyricPresets.moss),
+      {
+        for (final item in state.catalog)
+          if (item.libraryName != null) item.libraryName!: item.preset,
+      },
+      const {
+        'appleMusic': LyricPresets.appleMusic,
+        'moss': LyricPresets.moss,
+        'aurora': LyricPresets.aurora,
+        'cascade': LyricPresets.cascade,
+        'pulse': LyricPresets.pulse,
+        'cinema': LyricPresets.cinema,
+        'drift': LyricPresets.drift,
+      },
     );
-    expect(
-      demoPresets.singleWhere((e) => e.id == 'aurora').preset,
-      same(LyricPresets.aurora),
-    );
-    expect(
-      demoPresets.singleWhere((e) => e.id == 'cinema').preset,
-      same(LyricPresets.cinema),
-    );
+    expect(state.catalog[1].preset, same(curved3DPreset));
+    expect(state.catalog[2].preset, same(spatialPreset));
   });
 
   test(
@@ -154,6 +157,32 @@ void main() {
     return (state, controller);
   }
 
+  for (final id in ['curved-3d', 'spatial']) {
+    testWidgets('$id follows playback across phone and desktop layouts', (
+      tester,
+    ) async {
+      final (state, controller) = await mount(tester, const Size(320, 568));
+      state.select(state.catalog.singleWhere((item) => item.id == id));
+      controller.setPosition(const Duration(seconds: 4));
+      for (final size in [const Size(320, 568), const Size(1440, 900)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final session = tester
+            .renderObject<RenderLyricViewport>(find.byType(LyricViewport))
+            .session;
+        expect(session.activeIndex, 1);
+        expect(session.following, isTrue);
+        if (id == 'spatial') {
+          expect(
+            session.layout!.metrics.single.line,
+            same(controller.activeLine),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
   for (final size in [
     const Size(320, 568),
     const Size(844, 390),
@@ -189,7 +218,7 @@ void main() {
         expect(previewSize, 32);
         expect(fontSize(), 32);
       }
-      expect(state.preset, same(LyricPresets.spatial));
+      expect(state.preset, same(spatialPreset));
       final back = find.byKey(const ValueKey('exit-spatial-player'));
       controller.setPosition(const Duration(milliseconds: 1500));
       await tester.pump();

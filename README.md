@@ -109,19 +109,19 @@ A full-screen view and a mini player can share one `LyricController`. Each `Lyri
 
 ## Choose a style
 
-The library includes nine presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
+The library includes seven presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
 
 | Preset | Appearance and motion |
 | --- | --- |
 | `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight |
 | `LyricPresets.appleMusic` | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
-| `LyricPresets.curved3D` | The center of the list curves to the right. Lines above and below recede to the left, tilting, shrinking and fading as they go. |
-| `LyricPresets.spatial` | The camera changes direction and depth. The next lyric moves in as the previous one passes through the opposite edge. Optional lines pass behind the text. |
 | `LyricPresets.cinema` | Crossfades between lines, showing only the current line and its translation. Interaction is off by default. |
 | `LyricPresets.moss` | Text aligned to the start of the line, with a gentle rise and pale green highlights |
 | `LyricPresets.cascade` | Rows move in sequence and settle in three steps |
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
+
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers six [additional styles](example/lib/demo_presets.dart), including **Curved 3D** and **Spatial**. Select a style and click **Copy config** to use its full settings in your app. The exported Dart code uses only public Flutter and `flutter_lyric` APIs.
 
 ### Immersive playback
 
@@ -129,12 +129,13 @@ In Lyric Studio, select **Spatial → Immersive** to try the [full-screen player
 
 Lines and lights stay hidden until playback starts. Lines extend in both directions as the first lyric enters from the right. Switching between preview and full screen preserves the animation. Pausing holds the lyrics, lines and lights in place until playback resumes. The last lyric leaves to the left. Lines keep moving through the outro, then retract to leave a drifting star field.
 
-Use `LyricView` as the body of your `Scaffold`. Overlay the controls in `sceneBuilder` and reserve reading space with vertical preset padding. To extend only the lines across the screen, constrain the supplied `lyrics` widget separately.
+To add camera motion to Cinema, set `camera` to `const LyricCamera.spatial()`. Use `LyricView` as the body of your `Scaffold`. Overlay the controls in `sceneBuilder` and reserve reading space with vertical preset padding. To extend only the lines across the screen, constrain the supplied `lyrics` widget separately.
 
 ```dart
 LyricView(
   controller: controller,
-  preset: LyricPresets.spatial.copyWith(
+  preset: LyricPresets.cinema.copyWith(
+    camera: const LyricCamera.spatial(),
     padding: const EdgeInsets.fromLTRB(28, 56, 28, 144),
   ),
   sceneBuilder: (context, lyrics) => Stack(
@@ -147,10 +148,10 @@ LyricView(
 )
 ```
 
-Use **Motion → Spatial lines** to adjust [color, thickness, opacity and lights](doc/api.md#lyriccamera). Tap the sparkles in the player’s top-right corner to hide the lines while keeping the camera motion and your settings. In your app, use this preset.
+Use **Motion → Spatial lines** to adjust [color, thickness, opacity and lights](doc/api.md#lyriccamera). Tap the sparkles in the player’s top-right corner to hide the lines while keeping the camera motion and your settings. In your app, set `showLines` to `false`.
 
 ```dart
-final textOnly = LyricPresets.spatial.copyWith(
+final textOnly = LyricPresets.cinema.copyWith(
   camera: const LyricCamera.spatial(showLines: false),
 );
 ```
@@ -159,10 +160,12 @@ final textOnly = LyricPresets.spatial.copyWith(
 
 On any scrolling preset, [`edgeTransform`](doc/api.md#3d-变换) lets you tilt the entire lyric view around its vertical centerline. Every line, translation and countdown shares the same `rotateY` angle. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
 
-This example tilts Curved 3D by 35° with the left side closer. It turns off in-plane rotation while preserving the arc and scale.
+This example applies Studio’s Curved 3D transform to Moss. Lines above and below the anchor tilt, shrink and shift left. The second version brings the left side closer with a 35° tilt and turns off in-plane rotation.
 
 ```dart
-final curve = LyricPresets.curved3D;
+final curve = LyricPresets.moss.copyWith(
+  edgeTransform: const LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
+);
 final tilted = curve.copyWith(
   edgeTransform: curve.edgeTransform.copyWith(rotateY: 35, rotateZ: 0),
 );

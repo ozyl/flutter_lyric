@@ -2,12 +2,11 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/lyric_sizing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const spatial = LyricPresets.spatial;
-
   test('narrow or short lyric panes keep the original sizes', () {
     for (final size in const [
       Size(390, 844),
@@ -15,20 +14,20 @@ void main() {
       Size(1440, 360),
       Size(844, 260),
     ]) {
-      expect(fitLyricText(spatial, size), same(spatial));
+      expect(fitLyricText(spatialPreset, size), same(spatialPreset));
     }
   });
 
   test('a large pane scales explicit sizes and preserves inheritance', () {
-    final fitted = fitLyricText(spatial, const Size(1200, 700));
+    final fitted = fitLyricText(spatialPreset, const Size(1200, 700));
     expect(
       fitted.activeTextStyle,
-      spatial.activeTextStyle.copyWith(fontSize: 48),
+      spatialPreset.activeTextStyle.copyWith(fontSize: 48),
     );
     expect(fitted.textStyle.fontSize, 21);
     expect(fitted.translationTextStyle.fontSize, 21);
     expect(fitted.activeTranslationTextStyle.fontSize, isNull);
-    expect(spatial.activeTextStyle.fontSize, 32);
+    expect(spatialPreset.activeTextStyle.fontSize, 32);
   });
 
   test('both dimensions limit growth and very large panes cap at 1.6×', () {

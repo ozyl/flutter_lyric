@@ -29,8 +29,10 @@ translations come from the song files and stay in their original languages.
   Curved 3D (3D 曲面), Spatial (空间), Moss, Aurora, Cascade, Pulse, Editorial, Cinema,
   Neon, Letter, Terminal and Drift (浮游).
 - Apple Music is the first gallery entry and is selected when Studio opens.
-- Nine styles use the library's `LyricPresets` directly. Editorial, Neon, Letter
-  and Terminal are custom Studio styles.
+- Seven styles use the library's `LyricPresets` directly. Studio defines
+  Curved 3D, Spatial, Editorial, Neon, Letter and Terminal in
+  [demo_presets.dart](lib/demo_presets.dart). Use **Copy config** to get
+  any of these styles as `LyricPresets.moss.copyWith(...)` for your app.
 - In the Spatial preview, lines extend behind the header and footer to the
   edges of the card. The lyrics stay between the labels.
 - Select **Spatial → Immersive** (空间 → 沉浸播放) and press Play. Lyrics and

@@ -97,21 +97,21 @@ preset.copyWith(
 
 吸附和恢复计时独立：afterScroll 等滚动停止后开始吸附倒计时；onDragPause 也允许拖动停顿时吸附；手指仍在拖动中时直接校正位置，以保留当前手势，松手后的吸附使用 scrollAnimation。resumeDelay 从本次浏览停止后计时。若恢复先发生，会取消尚未执行的吸附。新的手动交互重新开始计时。
 
-组件库与 Lyric Studio 共用以下九种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
+组件库内置以下七种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
 
 | 预设 | 文字与布局 | 高亮与动效 |
 | --- | --- | --- |
 | `LyricPresets.moss`（苔原） | 起始侧对齐，正文 23 / 当前句 30，主句锚点 40% | 浅绿逐字高亮，轻盈浮升，550ms 滚动 |
 | `LyricPresets.aurora`（极光，默认） | 居中，正文 23 / 当前句 28，主句锚点 50% | 薄荷绿至淡紫渐变，反向弧线交接，550ms 滚动 |
 | `LyricPresets.appleMusic` | 起始侧对齐、固定折行、32px 主句、38% 锚点 | 错位、波浪、距离模糊、2px 上弹、±0.5px 悬浮 |
-| `LyricPresets.curved3D`（3D 曲面） | 中部向右凸出，上下两侧向左收拢 | 绕 X、Y 轴均为 0°、绕 Z 轴 13°、左移 28 个逻辑像素、缩至 68%，普通 LRC 整句高亮 |
-| `LyricPresets.spatial`（空间） | 单句模式，当前句 32 / 译文 14，译文间距 12 | 白色逐字高亮，镜头随播放进度改变方向和远近，可隐藏空间线条，默认不可交互 |
 | `LyricPresets.cascade`（瀑布） | 起始侧对齐、固定折行、28px 主句 | 65ms 行间延迟、三段落位，不启用字词运动 |
 | `LyricPresets.pulse`（跃动） | 居中、固定折行、30px 主句 | 180ms / 5px 逐字上弹、弹簧回落，不启用悬浮 |
 | `LyricPresets.drift`（浮游） | 居中、固定折行、26px 主句、宽松行距 | ±2px 悬浮、7.2s 周期、斜向缓慢漂移 |
 | `LyricPresets.cinema`（银幕） | 仅当前条目，当前句 32 / 译文 14，译文间距 18 | 暖色逐字高亮，雾化对焦与交叉淡出；无滚动、无边缘淡出，默认不可交互 |
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
+
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 的 [6 种示例样式](../example/lib/demo_presets.dart)包括「3D 曲面」「空间」「字刊」「霓虹」「来信」「频率」。选中样式后点击「复制配置」，即可获得只依赖公开 API 的 Dart 代码。也可以在自己的预设中单独使用 [3D 变换](#3d-变换)或[空间运镜](#lyriccamera)。
 
 ## LyricCountdown
 
@@ -224,7 +224,7 @@ final preset = LyricPresets.appleMusic.copyWith(
 | `offsetX` | 0 | 任意有限的逻辑像素值 | 上下各行同向横移，负值向左，正值向右。偏移过大可能让文字超出视图 |
 | `scale` | 1 | 0.5 到 1 | 等比缩放，0.8 表示缩至原尺寸的 80% |
 
-以向下为正，令 `t = clamp(2 × 行到锚点的垂直距离 / 视图高度, -1, 1)`。`rotateX` 和 `rotateZ` 乘以 `t`，横移乘以 `t²`，缩放按 `|t|` 从 1 线性变化到 `scale`。例如在 3D 曲面预设中，锚点下方四分之一视图高度处的行顺时针转 6.5°、左移 7 个逻辑像素、缩至 84%。
+以向下为正，令 `t = clamp(2 × 行到锚点的垂直距离 / 视图高度, -1, 1)`。`rotateX` 和 `rotateZ` 乘以 `t`，横移乘以 `t²`，缩放按 `|t|` 从 1 线性变化到 `scale`。Studio 的「3D 曲面」使用 `const LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68)`。锚点下方四分之一视图高度处的行顺时针转 6.5°、左移 7 个逻辑像素、缩至 84%。
 
 ```dart
 // 只让外侧边缘向后翻。
@@ -243,10 +243,12 @@ final arc = tilt.copyWith(
 
 ### LyricCamera
 
-`LyricPresets.spatial` 使用 `const LyricCamera.spatial()`，歌词、译文和线条共用同一个镜头。线条在文字后方连续绘制，透过字间和行间的空隙可见。将 `showLines` 设为 false 可隐藏线条并保留运镜。
+在单句预设中启用 `const LyricCamera.spatial()` 后，歌词、译文和线条共用同一个镜头。线条在文字后方连续绘制，透过字间和行间的空隙可见。将 `showLines` 设为 false 可隐藏线条并保留运镜。
 
 ```dart
-final spatial = LyricPresets.spatial;
+final spatial = LyricPresets.cinema.copyWith(
+  camera: const LyricCamera.spatial(),
+);
 final textOnly = spatial.copyWith(
   camera: spatial.camera.copyWith(showLines: false),
 );
@@ -288,7 +290,9 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
   backgroundColor: const Color(0xFF081325),
   body: LyricView(
     controller: controller,
-    preset: LyricPresets.spatial,
+    preset: LyricPresets.cinema.copyWith(
+      camera: const LyricCamera.spatial(),
+    ),
     sceneBuilder: (context, lyrics) => SafeArea(
       child: Column(
         children: [
@@ -327,10 +331,10 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 `appleMusic`。Studio 共展示 17 个选项；雾化交叠根据当前显示模式选择 `focus`
 或 `cinematic`。直接使用库时，`cinematic` 适合 `activeLine`，其失活透明度为 0。
 
-各预设的默认切句动画为苔原 → rise，极光 → orbit，Apple Music → appleMusic，
-3D 曲面 → fade，瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic。
-空间预设由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
-Studio 的字刊、霓虹、来信、频率则分别使用 paper、zoom、pendulum、step。
+内置预设的默认切句动画为苔原 → rise，极光 → orbit，Apple Music → appleMusic，
+瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic。
+Studio 的「3D 曲面」「字刊」「霓虹」「来信」「频率」分别使用 fade、paper、zoom、pendulum、step。
+「空间」由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
 
 效果值定义失活状态；激活目标是 offset=0、scale=1、opacity=1、blurSigma=0。组合位移相加、缩放及透明度相乘、模糊按 `sqrt(sum(sigma²))` 合并。`effects` 列表应使用 const 或不可变列表。坐标先围绕内容对齐点缩放，再位移；透明度和局部模糊作用于主句、翻译组成的整行离屏层，sigma 使用行局部像素并随行缩放。距离模糊也按方差与行过渡模糊合并。颜色和高亮权重由 `activity`（0…1）插值。默认 `LyricLineTransition()` 保留双样式的尺寸过渡；`none()` 立即切换。用 `lineTransition.copyWith(...)` 调整时长/曲线可保留已有组合和回调。
 
