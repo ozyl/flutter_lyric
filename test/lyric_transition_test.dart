@@ -326,6 +326,37 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
   });
 
+  testWidgets('Cinema drops every prior row when dots take over a crossfade',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[0,1000]A(0,1000)\n[1000,1000]B(1000,1000)\n'
+          '[10000,1000]C(10000,1000)');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: LyricPresets.cinema));
+    final state = session(tester);
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(state.visibleIndices, [0, 1]);
+
+    // Leave the countdown before either old row would have finished fading.
+    controller.setPosition(const Duration(milliseconds: 9900));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(state.hasCountdown, isTrue);
+    expect(state.visibleIndices, isEmpty);
+    expect(state.layoutFor(0), isNull);
+    expect(state.layoutFor(1), isNull);
+
+    controller.setPosition(const Duration(seconds: 10));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(state.visibleIndices, [2]);
+    expect(state.visualState(2).opacity, inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(state.visualState(2).opacity, 1);
+  });
+
   testWidgets('post-frame seeks start both sides of the fade together',
       (tester) async {
     final controller = LyricController(document: lines());

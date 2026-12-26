@@ -966,8 +966,22 @@ class LyricViewSession extends ChangeNotifier {
       if (documentChanged) {
         _select(null);
         _setFollowing(true);
+        // Correcting the new layout's offset does not cancel a native fling
+        // or drag. Stop it before it can move the new song off its anchor.
+        if (scrollController.hasClients) {
+          final position = scrollController.position;
+          if (position.hasPixels && position.isScrollingNotifier.value) {
+            position.jumpTo(position.pixels);
+          }
+        }
       }
       _focusFrom = _focusTo = _playbackFocus;
+    } else if (countdownChanged && hasCountdown && activeOnly) {
+      // Dots replace the entire single-line view. Finish all older exits
+      // through _frame and let layout release the current row without a fade.
+      _active = -1;
+      _transition.value = 1;
+      _retargetFocus();
     } else if (activeChanged) {
       _checkedNext = null;
       // Keep the outgoing word fill/lift at its last rendered time during a

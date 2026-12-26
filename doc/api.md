@@ -251,7 +251,7 @@ final custom = LyricLineTransition.custom((context) {
 
 连续切句从当前视觉状态重新定向，退场逐字进度冻结在上次采样的位置。没有 seek 原因字段，因此所有播放索引变化使用同一策略，不猜测是否为自然播放或播放器 seek。点击调用业务回调，可触发行波浪；恢复跟随和主动定位复用同一滚动策略。超过 jumpScrollThreshold 时清除残留行间位移，直接定位。双样式模式保留两套字体的折行/行高变化；要求长句切换时完全保持段落几何时使用 fixed。
 
-activeLine 使用带淡出的效果（失活 opacity < 1）或自定义回调时，每行从自身开始退场时计时，经过 `exitDuration` 后释放段落。连续切句不会延长其他行的退场时间。退场中切回旧句，会复用段落并从当前视觉状态重新入场。Cinema 默认使用交叉淡出，退场完成后只保留当前条目。
+activeLine 使用带淡出的效果（失活 opacity < 1）或自定义回调时，每行从自身开始退场时计时，经过 `exitDuration` 后释放段落。连续切句不会延长其他行的退场时间。退场中切回旧句，会复用段落并从当前视觉状态重新入场。倒计时出现时会结束所有旧句的退场动画，倒计时结束后只显示新句。Cinema 默认使用交叉淡出，退场完成后只保留当前条目。
 
 开启 `MediaQueryData.disableAnimations` 或关闭 `TickerMode` 会收敛动画，悬浮时钟停止；暂停播放器不会停止悬浮。上弹使用播放时间，悬浮使用本视图时钟，两者不推动播放。
 
@@ -312,7 +312,7 @@ Controller 实现只读 `ValueListenable<LyricPlaybackState>`：`value`、`addLi
 | hasClients / attachedViewIds | 只读连接信息；ID 列表不可修改 |
 | dispose() | 取消订阅、停止采样，之后写入抛 StateError |
 
-换歌时可以在同一帧调用 `load` 或 `loadDocument` 后立即更新播放位置。新歌词的首帧采用最后一次手动定位或进度源更新，旧歌词不再参与过渡和点击命中。
+换歌时可以在同一帧调用 `load` 或 `loadDocument` 后立即更新播放位置。换歌会结束上一首歌的拖动或惯性滚动。新歌词的首帧采用最后一次手动定位或进度源更新，旧歌词不再参与过渡和点击命中。
 
 有目标视图时，越界 index 抛 `RangeError`；显式未知 viewId 抛 `StateError`。不传 viewId 广播到全部视图，无视图时 no-op。异步滚动在结束或被中断时完成。应用主动 scrollToLine 可以浏览不可交互视图；interactive 控制用户输入。
 
