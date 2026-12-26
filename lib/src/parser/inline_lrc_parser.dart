@@ -44,11 +44,12 @@ LyricParser? detectInlineLrc(String source) {
   var angle = false;
   var square = false;
   var followsText = false;
+  var pendingTranslation = false;
   for (final raw in splitLyricLines(source)) {
     final line = raw.trimLeft();
     if (!line.startsWith('[') || _stamp.matchAsPrefix(line) == null) {
       if (followsText && _awlrc.hasMatch(line)) continue;
-      if (followsText && _isTranslation(line)) return SplParser();
+      if (followsText && _isTranslation(line)) pendingTranslation = true;
       followsText = false;
       continue;
     }
@@ -68,6 +69,9 @@ LyricParser? detectInlineLrc(String source) {
     }
     if (angle && square) return SplParser();
     followsText = hasText || line.substring(offset).trim().isNotEmpty;
+    // Untimed text after the last lyric may just be a footer. Wait for
+    // another lyric before merging duplicate timestamps throughout the file.
+    if (pendingTranslation && followsText) return SplParser();
   }
   if (angle) return EnhancedLrcParser();
   if (square) return EslrcParser();

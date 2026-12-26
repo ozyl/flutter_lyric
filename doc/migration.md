@@ -14,16 +14,28 @@ to compile.** If you override `LyricPreset.copyWith` or use
 default. Existing LRC, QRC and YRC calls need no changes. If your input may
 also include TTML, pass `parser: LyricParser.withTtml()` on each call. For
 TTML alone, use `parser: TtmlParser()`. Both options apply only to that call.
+Pub resolves the new `xml` dependency (`>=5.0.0 <8.0.0`) even if your app
+never enables TTML.
 
 Inline time markers now produce timed words. Leading LRC timestamps still
 repeat the line, even with spaces or tabs between them. To retain the
 previous handling of literal markers, pass `parser: LrcParser()`.
 
-Plain LRC lines sharing a start time remain separate. If they are translations
-in an SPL file, select `parser: SplParser()`. For LYL without the standard
-`[type:LyricifyLines]` header, pass `parser: LylParser()`. A custom
-`LyricParser.autoDetect(parsers: ...)` list still replaces the defaults and
-uses the first match. See [supported formats](api.md#文档与解析).
+An untimed footer on ordinary LRC leaves same-time lyrics and blank
+timestamps intact. Untimed text immediately after a lyric signals SPL
+when another nonempty timed lyric follows. If only the final lyric has an
+untimed translation, or same-time lines are translations, pass
+`parser: SplParser()` to keep them as translations.
+
+YRC detection accepts spaces and singer labels such as `男：` before the
+first word marker. In QRC XML, the parser selects the first `LyricContent`
+track with QRC word timings, skipping empty and untimed tracks. It reads
+only that track. To supply translations, pass `translation` as LRC.
+
+For LYL without the standard `[type:LyricifyLines]` header, pass
+`parser: LylParser()`. A custom `LyricParser.autoDetect(parsers: ...)` list
+still replaces the defaults and uses the first match. See
+[supported formats](api.md#文档与解析).
 
 ### Motion and highlighting
 

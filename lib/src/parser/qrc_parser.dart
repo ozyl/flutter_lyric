@@ -27,8 +27,18 @@ class QrcParser extends LyricParser {
 
   static String _lyricContent(String source) {
     if (!source.trimLeft().startsWith('<')) return source;
-    final content = _contentAttribute.firstMatch(source)?.group(2);
-    if (content == null) return source;
+    // Tracks can start with an empty slot. Never merge a later translation
+    // track into the first timed one. Keep metadata for explicit parsing.
+    String? first;
+    for (final attribute in _contentAttribute.allMatches(source)) {
+      final content = _decodeContent(attribute[2]!);
+      if (_timedLine.hasMatch(stripLyricBom(content))) return content;
+      first ??= content;
+    }
+    return first ?? source;
+  }
+
+  static String _decodeContent(String content) {
     // Decode only the attribute, once, before detection and line splitting.
     // Raw QRC and escaped literal references such as &amp;#10; stay literal.
     return content.replaceAllMapped(_entity, (match) {

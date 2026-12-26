@@ -465,9 +465,9 @@ controller.load(ttmlText, parser: TtmlParser()); // 已知是 TTML
 | LRC | `LrcParser` | `[00:01][00:04]你好` 在两处重复整句。行首时间戳之间可以有空白。空时间戳保留为间奏标记。 |
 | Enhanced LRC / A2 | `EnhancedLrcParser` | `[00:01]<00:01.2>你<00:01.5>好<00:02>`，首字可晚于行起点。 |
 | ESLRC | `EslrcParser` | `[00:01]你[00:01.5]好[00:02]`，正文之间的方括号分词，末尾时间戳结束该行。 |
-| [SPL](https://moriafly.com/standards/spl.html) | `SplParser` | 兼容两种行内标记。混合标记、个位秒数或正文后紧跟无时间戳译文会触发 SPL 处理。 |
-| QRC | `QrcParser` | `[1000,500]你(1000,500)`，词后标记为绝对起点、时长。XML 的 `LyricContent` 属性在分行前解码预定义实体及数字字符引用（如 `&#10;`）。明文 QRC 保留原文。 |
-| YRC | `YrcParser` | `[1000,500](1000,500,0)你`，词前标记为绝对起点、时长、标志。支持 JSON 署名行。 |
+| [SPL](https://moriafly.com/standards/spl.html) | `SplParser` | 混用两种行内标记或使用个位秒数时识别为 SPL。若歌词后紧跟无时间戳译文，且后面还有带时间戳的正文，也会识别为 SPL。 |
+| QRC | `QrcParser` | `[1000,500]你(1000,500)`，词后标记为绝对起点、时长。XML 按顺序解码 `LyricContent` 中的预定义实体及数字字符引用（如 `&#10;`），只读取首个含 QRC 行头和逐字时间的轨道。明文 QRC 保留原文。 |
+| YRC | `YrcParser` | `[1000,500](1000,500,0)你`，词前标记为绝对起点、时长、标志。首个词标前允许全角空格或 `男：` 等歌手标记。支持 JSON 署名行。 |
 | KRC 明文 | `KrcParser` | `[1000,500]<100,400,0>你`，词起点相对行首，示例在 1100 毫秒开唱。可读取 `language` 的翻译轨。 |
 | [TTML](https://help.apple.com/itc/videoaudioassetguide/en.lproj/itcd7579a252.html)（按需） | `TtmlParser` | XML 根元素为 `tt` 或带 `begin` 的单个 `p`。读取 `p` 行和 `span` 词的 `begin`、`end` 或 `dur`。 |
 | [Lyricify Syllable](https://github.com/Lyricify/Lyricify-Docs/blob/main/src/content/docs/lyrics/guide.md) | `LysParser` | `[4]你(1000,500)`，行首是 0 到 8 的属性值，词后标记为绝对起点、时长。 |
@@ -476,7 +476,7 @@ controller.load(ttmlText, parser: TtmlParser()); // 已知是 TTML
 ### 自动识别与歧义
 
 - 默认对整份文本选择一个解析器。优先识别 LYL 声明，再检查毫秒格式的行头与词标，最后区分 LRC 系列。无法识别时 `FallbackParser` 返回空文档。传入具体格式的解析器会跳过自动识别。
-- SPL 与普通 LRC 的写法可以完全相同。只有同时间戳多行时，默认保留各行和顺序。指定 `SplParser()` 会将同起点的后续行合并为译文，多行译文以换行分隔。单独的空时间戳用于结束前一句。只有逐字标记而无结束时间时，采用下一条更晚且有效的起点。末句无依据时保留未知结束时间。
+- 普通 LRC 末尾的无时间戳尾注不会触发 SPL 识别，同时间戳的各行和空时间戳都会保留。如果只有末句附带无时间戳译文，或同时间戳的后续行是译文，请指定 `SplParser()`。SPL 将多行译文以换行分隔，单独的空时间戳用于结束前一句。只有逐字标记而无结束时间时，采用下一条更晚且有效的起点。末句无依据时保留未知结束时间。
 - 无声明的 LYL 与缺词标的 QRC 可能完全相同。已知是 LYL 时指定 `LylParser()`。QRC 跳过没有词时间的行及最后一个词标之后的文本。QRC 和 KRC 输入均需为可读文本。
 - 支持文件开头的 BOM 及 LF、CRLF、CR 换行。外部 LRC 译文优先于内嵌译文。忽略纯空白及两侧带空白的 `//` 占位符，保留有效译文的原始空格。LRC 系列精确匹配起始毫秒，其余格式允许 10 毫秒误差。
 - TTML 支持 Apple Music 和 AMLL 常用时间写法，默认将词时间视为绝对时间。若首词早于行首，按相对行首的偏移处理。优先取行内 `x-translation`，其次取头部按 `itunes:key` 关联的译文。当前模型保留主唱和一份译文，跳过背景声、罗马音及注音，LYS 不区分对唱方向。

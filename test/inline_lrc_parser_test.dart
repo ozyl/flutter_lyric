@@ -85,6 +85,20 @@ void main() {
           ['A', 'B', 'C']);
     });
 
+    test('an untimed footer preserves duplicate LRC rows and interludes', () {
+      const lyrics = '[00:01]A\n[00:01]B\n[00:02]\n[00:03]C\n';
+      for (final footer in ['---', 'Credits by Studio\nMore credits\n']) {
+        final input = lyrics + footer;
+        expect(SplParser().canParse(input), isFalse);
+        for (final parser in <LyricParser?>[null, LyricParser.withTtml()]) {
+          final lines = LyricDocument.parse(input, parser: parser).lines;
+          expect(lines.map((line) => line.text), ['A', 'B', '', 'C']);
+          expect(lines.map((line) => line.start.inSeconds), [1, 1, 2, 3]);
+          expect(lines.map((line) => line.translation), everyElement(isNull));
+        }
+      }
+    });
+
     test('repeated choruses shift word times and ignore trailing padding', () {
       final lines = LyricDocument.parse(
         '[00:01][00:11]A<00:02>B<00:03>  \n[00:17]C',
@@ -107,6 +121,14 @@ void main() {
   });
 
   group('Salt Player Lyrics', () {
+    test('an explicit SPL parser keeps translations on the final lyric', () {
+      const input = '[00:01]A\n[00:02]B\n乙\n[00:05]';
+      expect(SplParser().canParse(input), isFalse);
+      final lines = LyricDocument.parse(input, parser: SplParser()).lines;
+      expect(lines.last.translation, '乙');
+      expect(lines.last.end, const Duration(seconds: 5));
+    });
+
     test('mixed markers, single-digit seconds and multi-line translations', () {
       const source = '[ar:Artist]\n'
           '[0:1.000001]<0:1.250001>Hi <0:1.75>there[0:2]\n'

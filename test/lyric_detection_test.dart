@@ -67,6 +67,36 @@ void main() {
     }
   });
 
+  test('YRC accepts Unicode spacing and singer labels before the first word',
+      () {
+    for (final prefix in ['\u3000', '男：', 'Singer: \t', '【男】', '(合)']) {
+      final source = '[1000,800]$prefix(1000,800,0)A';
+      expect(YrcParser().canParse(source), isTrue, reason: prefix);
+      for (final document in [
+        LyricDocument.parse(source),
+        LyricParser.autoDetect(source, parsers: [YrcParser()]),
+      ]) {
+        final line = document.lines.single;
+        expect(line.text, 'A');
+        expect(line.words!.single.start.inMilliseconds, 1000);
+        expect(line.words!.single.end!.inMilliseconds, 1800);
+      }
+    }
+  });
+
+  test('YRC prefixes stay on one line and cannot consume other formats', () {
+    for (final source in [
+      '[1000,800]\n(1000,800,0)A',
+      '[1000,800]男：\r(1000,800,0)A',
+      '[1000,800]男：(1,2,3)A(1000,800)',
+      '[1000,800]【男】(1,2,3)A(1000,800)',
+      '[1000,800]<0,800,0>男：(1,2,3)A',
+      '[00:01]男：(1,2,3)A',
+    ]) {
+      expect(YrcParser().canParse(source), isFalse, reason: source);
+    }
+  });
+
   test('numbers inside LRC lyrics and tags do not trigger platform parsers',
       () {
     const text = 'A (1000,500,0) <0,500,0> (1000,500) <03> [Chorus]';

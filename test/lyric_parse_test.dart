@@ -50,6 +50,34 @@ void main() {
       }
     });
 
+    test('QRC XML selects the first track with timed lyrics', () {
+      for (final first in ['', '  ', '[ti:Credits]', '[100,300]Untimed']) {
+        final source = '<QrcInfos>\n'
+            '<Lyric_1 LyricContent="$first"/>\n'
+            "<Lyric_2 LyricContent='[ti:Main]&#10;[100,300]A&amp;B(100,300)'/>\n"
+            '<Lyric_3 LyricContent="[100,300]Other(100,300)"/>\n'
+            '</QrcInfos>';
+        expect(QrcParser().canParse(source), isTrue);
+        for (final parser in <LyricParser?>[null, QrcParser()]) {
+          final doc = LyricDocument.parse(source, parser: parser);
+          expect(doc.title, 'Main');
+          expect(doc.lines.single.text, 'A&B');
+          expect(doc.lines.single.words!.single.start.inMilliseconds, 100);
+        }
+      }
+    });
+
+    test('untimed QRC XML keeps explicit metadata without matching by default',
+        () {
+      const source = '<QrcInfos><Lyric_1 LyricContent="[ti:Title]"/>'
+          '<Lyric_2 LyricContent="[100,300]Untimed"/></QrcInfos>';
+      final parser = QrcParser();
+      expect(parser.canParse(source), isFalse);
+      final doc = parser.parse(source);
+      expect(doc.title, 'Title');
+      expect(doc.lines, isEmpty);
+    });
+
     test('QRC XML decodes entities before detecting and splitting rows', () {
       const source = '<Lyric_1 LyricContent="[ti:&quot;A&amp;B&quot;]&#10;'
           '[100,200]A&amp;B(100,200)&#xD;&#xA;'

@@ -7,8 +7,10 @@ import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
 
 class YrcParser extends LyricParser {
+  // Match ordinary YRC immediately. Also allow spacing and singer labels
+  // before the first syllable unless the line has QRC or KRC word markers.
   static final _timedLine = RegExp(
-    r'^\[\d+,\d+\][ \t]*\(\d+,\d+,\d+\)',
+    r'^\[\d+,\d+\](?:[ \t]*|(?!.*\(\d+,\d+\))[^<\r\n]+?)\(\d+,\d+,\d+\)',
     multiLine: true,
   );
   static final _syllable = RegExp(r'\((\d+),(\d+),\d+\)([^(]*)');
