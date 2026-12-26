@@ -88,7 +88,8 @@ void reference(
       end: gradient.end,
       tileMode: gradient.tileMode,
       transform: gradient.transform,
-    ).createShader(segment.bounds);
+    ).createShader(Offset.zero & line.text.size,
+        textDirection: line.style.direction);
     final paint = Paint()
       ..isAntiAlias = false
       ..shader = shader;
@@ -187,6 +188,42 @@ void expectCoverage(Uint8List actual, Uint8List expected, String context) {
 }
 
 void main() {
+  testWidgets('splitting a lyric into timed words preserves its gradient',
+      (tester) async {
+    const text = 'you just go';
+    const end = Duration(seconds: 1);
+    const highlight = LyricHighlight.gradient(
+        LinearGradient(colors: [Color(0xFF88FCFF), Color(0xFFE7C2FF)]),
+        tailFadeWidth: 14);
+    final controller = LyricController(initialPosition: end);
+    addTearDown(controller.dispose);
+    Future<Uint8List> frame(List<String> parts, bool floating) async {
+      controller.loadDocument(LyricDocument(lines: [
+        LyricLine(start: Duration.zero, text: text, words: [
+          for (final part in parts)
+            LyricWord(text: part, start: Duration.zero, end: end),
+        ]),
+      ]));
+      controller.setPosition(end);
+      await tester.pumpWidget(host(controller,
+          style: quiet.copyWith(
+              highlight: highlight,
+              wordLift: 3,
+              characterFloatAmplitude: floating ? 1 : 0)));
+      final s = session(tester);
+      final line = s.layout!.wordLine(0, true);
+      expect(line.segments, hasLength(parts.length));
+      return render(tester, (c) => LyricWordPainter(s).paint(c, line, 0, 1), 2);
+    }
+
+    for (final floating in [false, true]) {
+      final whole = await frame([text], floating);
+      final split = await frame(['you ', 'just ', 'go'], floating);
+      expectCoverage(split, whole, 'floating=$floating');
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final text in ['AAAA AAAA AAAA AAAA', 'אבגד אבגד אבגד אבגד']) {
     for (final gradient in [false, true]) {
       for (final floating in [false, true]) {

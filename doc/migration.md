@@ -86,6 +86,10 @@ For an instant highlight, set the word's `end` equal to its `start`.
 If every word then has an end time, set `LyricLine.end` explicitly to
 control when the interlude countdown can begin.
 
+**Gradient highlights** in fixed layouts and presets with word effects now
+span the whole lyric paragraph, including wrapped rows. Word timing still
+controls how much of the gradient is visible and where the tail fades.
+
 ### Custom implementations
 
 Subclasses using `extends LyricPreset` or `extends LyricView` inherit the new
