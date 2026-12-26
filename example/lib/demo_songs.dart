@@ -39,6 +39,7 @@ const stay = DemoSong(
   title: 'STAY (Explicit)',
   artist: 'The Kid LAROI / Justin Bieber',
   audioAsset: 'assets/stay.mp3',
+  coverAsset: 'assets/stay.webp',
   loadLyrics: _loadStayLyrics,
 );
 

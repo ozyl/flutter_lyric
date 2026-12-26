@@ -43,7 +43,17 @@ translations come from the song files and stay in their original languages.
   per-line rotation. Set **Y-axis tilt** to 35° to bring the left
   side closer or −35° to bring the right side closer. Tap a value to reset
   just that slider. **Flatten** (归零) resets all three angles and the
-  horizontal offset to zero and the scale to 100%.
+  horizontal offset to zero and the scale to 100%. The Curved 3D preview
+  keeps its layout so you can compare both versions at the same width.
+- With 3D enabled and enough room in landscape, the preview shows the song's
+  artwork, title and artist on the left and lyrics on the right. Tap the
+  arrows to swap sides or drag them to resize. Studio remembers the side
+  for each preset during the session. Swapping sides reverses Y and Z rotation
+  and horizontal offset in the split preview. X rotation, scale, drafts
+  and exported code stay unchanged.
+  Songs without artwork show lyrics only. The cover
+  for [STAY (Explicit)](https://music.apple.com/us/album/stay-single/1574378620)
+  is bundled with the song for offline previews.
 - Apple Music shares the stage and inspector with every other preset. There is
   no separate demo route or laboratory group.
 - The stage's timing selector switches between the original word timestamps and

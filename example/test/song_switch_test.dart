@@ -203,7 +203,7 @@ void main() {
   });
 
   test(
-    'bundled songs load word timing, translations and audio assets',
+    'bundled songs load word timing, translations, artwork and audio',
     () async {
       expect(demoSongs, [beWhatYouWannaBe, stay]);
       for (final song in demoSongs) {
@@ -219,6 +219,10 @@ void main() {
         );
         expect(
           (await rootBundle.load(song.audioAsset)).lengthInBytes,
+          greaterThan(0),
+        );
+        expect(
+          (await rootBundle.load(song.coverAsset!)).lengthInBytes,
           greaterThan(0),
         );
       }
@@ -409,6 +413,156 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'landscape 3D previews follow the song and keep one lyric session',
+    (tester) async {
+      await _mount(tester, const Size(1440, 940));
+      final stageCover = find.byKey(const ValueKey('preview-cover'));
+      final lyrics = find.byType(LyricView);
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      final aurora = state.catalog.singleWhere((item) => item.id == 'aurora');
+      final curved = state.catalog.singleWhere(
+        (item) => item.id == 'curved-3d',
+      );
+      final curve = curved.preset.edgeTransform;
+      const pitch = LyricEdgeTransform(rotateX: 45);
+      LyricEdgeTransform previewTransform() =>
+          tester.widget<LyricView>(lyrics).preset!.edgeTransform;
+      void expectPreview(LyricEdgeTransform transform, {required bool onLeft}) {
+        expect(
+          tester.getCenter(lyrics).dx,
+          onLeft
+              ? lessThan(tester.getCenter(stageCover).dx)
+              : greaterThan(tester.getCenter(stageCover).dx),
+        );
+        expect(previewTransform(), transform);
+      }
+
+      Future<void> swapSides() async {
+        await tester.tap(find.byKey(const ValueKey('swap-preview-sides')));
+        await tester.pump();
+      }
+
+      expect(stageCover, findsNothing);
+      state.select(curved);
+      await pumpStudio(tester);
+      final session = countdownViewport(tester).session;
+      expect(
+        tester.widget<Image>(stageCover).image,
+        AssetImage(beWhatYouWannaBe.coverAsset!),
+      );
+      expectPreview(curve, onLeft: false);
+      await swapSides();
+      expectPreview(curve.mirrored(), onLeft: true);
+      expect(state.preset, same(curved.preset));
+      expect(state.canUndo, isFalse);
+      final width = tester.getSize(lyrics).width;
+      await tester.drag(
+        find.byKey(const ValueKey('preview-divider')),
+        const Offset(50, 0),
+      );
+      await tester.pump();
+      expect(tester.getSize(lyrics).width, greaterThan(width));
+      state.select(aurora);
+      state.update(state.preset.copyWith(edgeTransform: pitch));
+      await pumpStudio(tester);
+      expectPreview(pitch, onLeft: false);
+      await swapSides();
+      expectPreview(pitch, onLeft: true);
+      await swapSides();
+      expectPreview(pitch, onLeft: false);
+      state.select(curved);
+      await pumpStudio(tester);
+      expectPreview(curve.mirrored(), onLeft: true);
+      await select(tester, stay);
+      await pumpStudio(tester);
+      expect(
+        tester.widget<Image>(stageCover).image,
+        const AssetImage('assets/stay.webp'),
+      );
+      expect(countdownViewport(tester).session, same(session));
+
+      tester.view.physicalSize = const Size(800, 1040);
+      await pumpStudio(tester);
+      expect(stageCover, findsNothing);
+      expect(previewTransform(), curve);
+      tester.view.physicalSize = const Size(1024, 720);
+      await pumpStudio(tester);
+      expectPreview(curve.mirrored(), onLeft: true);
+      expect(countdownViewport(tester).session, same(session));
+      await swapSides();
+      expectPreview(curve, onLeft: false);
+      // Compare with flat lyrics at the same width on the 3D preset.
+      final before = tester.getSize(lyrics);
+      state.update(
+        state.preset.copyWith(edgeTransform: const LyricEdgeTransform()),
+      );
+      await tester.pump();
+      expect(stageCover, findsOneWidget);
+      expect(tester.getSize(lyrics), before);
+      expect(previewTransform().isIdentity, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'swapping mirrors only horizontal values and keeps the draft intact',
+    (tester) async {
+      await _mount(tester, const Size(1440, 940));
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      state.select(state.catalog.singleWhere((item) => item.id == 'curved-3d'));
+      await pumpStudio(tester);
+      await tester.tap(find.byKey(const ValueKey('swap-preview-sides')));
+      final cover = find.byKey(const ValueKey('preview-cover'));
+      final draft = state.preset.copyWith(
+        edgeTransform: const LyricEdgeTransform(
+          rotateX: 45,
+          rotateY: 32,
+          rotateZ: -12,
+          offsetX: 24,
+          scale: .55,
+        ),
+      );
+      state.update(draft);
+      await tester.pump();
+      expect(cover, findsOneWidget);
+      final view = tester.widget<LyricView>(find.byType(LyricView));
+      expect(
+        view.preset!.edgeTransform,
+        const LyricEdgeTransform(
+          rotateX: 45,
+          rotateY: -32,
+          rotateZ: 12,
+          offsetX: -24,
+          scale: .55,
+        ),
+      );
+      expect(state.preset, same(draft));
+      state.select(state.catalog.singleWhere((item) => item.id == 'aurora'));
+      state.update(
+        state.preset.copyWith(
+          edgeTransform: const LyricEdgeTransform(rotateY: -16),
+        ),
+      );
+      await pumpStudio(tester);
+      expect(cover, findsOneWidget);
+      state.beginGesture();
+      state.update(
+        state.preset.copyWith(edgeTransform: const LyricEdgeTransform()),
+      );
+      await tester.pump();
+      expect(cover, findsOneWidget);
+      state.endGesture();
+      await tester.pump();
+      expect(cover, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('loading blocks commands and retry reloads the selected song', (
     tester,

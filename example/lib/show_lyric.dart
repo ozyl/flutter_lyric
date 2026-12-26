@@ -1,8 +1,10 @@
 // @dart=3.8
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
+import 'demo_songs.dart';
 import 'studio_localizations.dart';
 import 'studio_theme.dart';
 
@@ -13,6 +15,7 @@ class ShowLyric extends StatelessWidget {
     required this.controller,
     required this.demo,
     required this.preset,
+    this.song,
     this.onLineTap,
     this.onExitComparison,
     this.original = false,
@@ -22,6 +25,7 @@ class ShowLyric extends StatelessWidget {
   final LyricController controller;
   final DemoPreset demo;
   final LyricPreset preset;
+  final DemoSong? song;
   final ValueChanged<LyricLineDetails>? onLineTap;
   final VoidCallback? onExitComparison;
   final bool original;
@@ -158,52 +162,60 @@ class ShowLyric extends StatelessWidget {
               const SizedBox(height: 12),
               Expanded(
                 child: LayoutBuilder(
-                  builder: (context, constraints) => Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      LyricView(
-                        controller: controller,
-                        preset: preset.copyWith(
-                          selectionBackgroundBuilder: selectionBackground,
-                          selectionForegroundBuilder: selectionForeground,
-                        ),
-                        onLineTap: onLineTap,
-                      ),
-                      if (showGuide)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          top: preset.activeAnchor
-                              .resolve(constraints.maxHeight)
-                              .clamp(0, constraints.maxHeight - 1),
-                          child: IgnorePointer(
-                            child: Container(
-                              height: 1,
-                              color: demo.accent.withValues(alpha: .55),
-                            ),
+                  builder: (context, constraints) => _PreviewRow(
+                    presetId: demo.id,
+                    song: song,
+                    size: constraints.biggest,
+                    lyricsBuilder: (mirrored) => Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        LyricView(
+                          controller: controller,
+                          preset: preset.copyWith(
+                            edgeTransform: mirrored
+                                ? preset.edgeTransform.mirrored()
+                                : preset.edgeTransform,
+                            selectionBackgroundBuilder: selectionBackground,
+                            selectionForegroundBuilder: selectionForeground,
                           ),
+                          onLineTap: onLineTap,
                         ),
-                      if (showGuide)
-                        Positioned(
-                          right: 10,
-                          top:
-                              (preset.activeAnchor.resolve(
-                                        constraints.maxHeight,
-                                      ) -
-                                      20)
-                                  .clamp(0, constraints.maxHeight - 20),
-                          child: IgnorePointer(
-                            child: Text(
-                              context.tr('Anchor', '锚点'),
-                              style: TextStyle(
-                                fontSize: 8,
-                                letterSpacing: 1.5,
-                                color: demo.accent,
+                        if (showGuide)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: preset.activeAnchor
+                                .resolve(constraints.maxHeight)
+                                .clamp(0, constraints.maxHeight - 1),
+                            child: IgnorePointer(
+                              child: Container(
+                                height: 1,
+                                color: demo.accent.withValues(alpha: .55),
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                        if (showGuide)
+                          Positioned(
+                            right: 10,
+                            top:
+                                (preset.activeAnchor.resolve(
+                                          constraints.maxHeight,
+                                        ) -
+                                        20)
+                                    .clamp(0, constraints.maxHeight - 20),
+                            child: IgnorePointer(
+                              child: Text(
+                                context.tr('Anchor', '锚点'),
+                                style: TextStyle(
+                                  fontSize: 8,
+                                  letterSpacing: 1.5,
+                                  color: demo.accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -241,6 +253,155 @@ class ShowLyric extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Keep the lyric view mounted when switching songs, orientation or sides.
+class _PreviewRow extends StatefulWidget {
+  const _PreviewRow({
+    required this.presetId,
+    required this.song,
+    required this.size,
+    required this.lyricsBuilder,
+  });
+  final String presetId;
+  final DemoSong? song;
+  final Size size;
+  final Widget Function(bool mirrored) lyricsBuilder;
+
+  @override
+  State<_PreviewRow> createState() => _PreviewRowState();
+}
+
+class _PreviewRowState extends State<_PreviewRow> {
+  final _swapped = <String>{};
+  bool get _lyricsOnLeft => _swapped.contains(widget.presetId);
+  double _fraction = .48;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = widget.song;
+    final cover = song?.coverAsset;
+    const handle = 36.0;
+    final wide =
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
+        widget.size.width >= 460 &&
+        widget.size.height >= 120;
+    final split = wide && song != null && cover != null;
+    final mirrored = split && _lyricsOnLeft;
+    final available = widget.size.width - handle;
+    // Keep narrower previews readable when the inspector is open.
+    final max = wide ? math.min(.56, 1 - 260 / available) : .56;
+    final fraction = _fraction.clamp(.3, max);
+    return Row(
+      textDirection: _lyricsOnLeft ? TextDirection.rtl : TextDirection.ltr,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (split) ...[
+          SizedBox(width: available * fraction, child: _artwork(song, cover)),
+          GestureDetector(
+            key: const ValueKey('preview-divider'),
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (event) {
+              final delta =
+                  (_lyricsOnLeft ? -1 : 1) * event.delta.dx / available;
+              setState(
+                () => _fraction = (_fraction.clamp(.3, max) + delta).clamp(
+                  .3,
+                  max,
+                ),
+              );
+            },
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              child: SizedBox(
+                width: handle,
+                child: Center(
+                  child: IconButton(
+                    key: const ValueKey('swap-preview-sides'),
+                    tooltip: context.tr(
+                      'Swap sides · Drag to resize',
+                      '交换左右 · 拖动调整宽度',
+                    ),
+                    icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+                    color: Colors.white60,
+                    onPressed: () => setState(() {
+                      if (_lyricsOnLeft) {
+                        _swapped.remove(widget.presetId);
+                      } else {
+                        _swapped.add(widget.presetId);
+                      }
+                    }),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+        Expanded(
+          key: const ValueKey('preview-lyrics'),
+          child: widget.lyricsBuilder(mirrored),
+        ),
+      ],
+    );
+  }
+
+  Widget _artwork(DemoSong song, String asset) {
+    final compact = widget.size.height < 190;
+    final side = math.min(widget.size.height * .6, widget.size.width * .245);
+    final inset = widget.size.width * .06;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: _lyricsOnLeft ? 12 : inset,
+        right: _lyricsOnLeft ? inset : 12,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: math.min(320, side)),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x36E5D9FF), blurRadius: 26),
+                    ],
+                  ),
+                  child: Image.asset(
+                    asset,
+                    key: const ValueKey('preview-cover'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(height: compact ? 6 : 16),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              song.title,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: compact ? 15 : 24,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            song.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 Widget selectionBackground(

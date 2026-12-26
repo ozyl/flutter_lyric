@@ -3,6 +3,7 @@
 ### Added
 
 * Add `LyricPresets.curved3D` and `LyricPreset.edgeTransform`. Y-axis tilt applies to the entire scrolling view, including the current line, translations and countdown. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
+* Show the song's artwork, title and artist beside 3D lyrics in Lyric Studio's wide landscape preview. Swapping sides reverses Y and Z rotation and the horizontal offset in the preview only. Songs without artwork show lyrics only.
 * Detect and parse Enhanced LRC, ESLRC, Salt Player Lyrics, plain-text KuGou KRC, Lyricify Syllable and Lyricify Lines. Read embedded translations when available and prefer matching external LRC translations.
 * Opt into Apple Music / AMLL TTML with `LyricParser.withTtml()` for all ten formats or `TtmlParser()` for TTML alone. The nine-format default allows release builds to discard unused XML code.
 * Distinguish repeated LRC timestamps from word timing and check word syntax for millisecond-based formats. See [parser selection](doc/migration.md#upgrading-to-420) for ambiguous files.

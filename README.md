@@ -135,6 +135,8 @@ final tilted = curve.copyWith(
 
 Use `const LyricEdgeTransform()` to clear all five adjustments. Single-line mode and reduced motion skip the transform.
 
+In a wide landscape preview with 3D enabled, Lyric Studio starts with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork show lyrics only. In your app, supply your own artwork and background.
+
 You can also use `copyWith` to add a spring transition to Aurora, place the current line 40% down the view and resume following five seconds after scrolling stops.
 
 ```dart

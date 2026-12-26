@@ -178,6 +178,7 @@ class _MyAppState extends State<MyApp> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: LyricStudio(
+        song: _song,
         language: _language,
         onLanguageChanged: (language) {
           setState(() => _language = language);

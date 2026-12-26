@@ -16,6 +16,14 @@ class StudioState extends ChangeNotifier {
   String? _gestureId;
   DemoPreset get selected => catalog[_index];
   LyricPreset get preset => _drafts[selected.id] ?? selected.preset;
+
+  // Keep the preview width fixed while a signed slider passes through zero.
+  bool get showArtwork {
+    final start = _gestureStart ?? preset;
+    return start.displayMode == LyricDisplayMode.scrollable &&
+        (selected.preset.hasPerspective || start.hasPerspective);
+  }
+
   bool isModified(DemoPreset item) =>
       (_drafts[item.id] ?? item.preset) != item.preset;
   bool get canUndo => _undo[selected.id]?.isNotEmpty ?? false;
@@ -33,14 +41,14 @@ class StudioState extends ChangeNotifier {
   }
 
   void endGesture() {
-    if (_gestureStart != null &&
-        _gestureId == selected.id &&
-        _gestureStart != preset) {
-      _remember(_gestureStart!);
-      notifyListeners();
-    }
+    final start = _gestureStart;
+    final id = _gestureId;
     _gestureStart = null;
     _gestureId = null;
+    if (start != null && id == selected.id && start != preset) {
+      _remember(start);
+      notifyListeners();
+    }
   }
 
   void _remember(LyricPreset value) {

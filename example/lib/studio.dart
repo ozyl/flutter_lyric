@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'demo_songs.dart';
 import 'edit_preset.dart';
 import 'preset_gallery.dart';
 import 'show_lyric.dart';
@@ -17,6 +18,7 @@ class LyricStudio extends StatefulWidget {
     super.key,
     required this.controller,
     required this.playback,
+    this.song,
     this.language = StudioLanguage.system,
     this.onLanguageChanged,
     this.onLineTap,
@@ -25,6 +27,7 @@ class LyricStudio extends StatefulWidget {
   });
   final LyricController controller;
   final Widget playback;
+  final DemoSong? song;
   final StudioLanguage language;
   final ValueChanged<StudioLanguage>? onLanguageChanged;
   final ValueChanged<LyricLineDetails>? onLineTap;
@@ -464,6 +467,10 @@ class _LyricStudioState extends State<LyricStudio> {
     bool showHeader = true,
     VoidCallback? onExitComparison,
   }) => ShowLyric(
+    song:
+        (original ? _state.selected.preset.hasPerspective : _state.showArtwork)
+        ? widget.song
+        : null,
     showHeader: showHeader,
     onExitComparison: onExitComparison,
     key: original ? const ValueKey('original') : _draftKey,
