@@ -88,6 +88,9 @@ translations come from the song files and stay in their original languages.
   Edits update the stage immediately. Row delays, wave motion, word lift, float
   period/stagger and clear-while-browsing are all in the shared motion inspector.
   Changing a scroll curve preserves its duration behavior.
+- Studio enlarges lyrics and translations together when the lyric area exceeds
+  520 × 360 logical pixels, up to 1.6×. Each preview uses its own available
+  space. The inspector and exported code keep the original font sizes.
 - Each control explains its visible effect. Tap its code icon for the matching
   `LyricPreset` API field. Layout distinguishes rewrapping with active/inactive
   font sizes from keeping wraps measured at the active text style. The latter

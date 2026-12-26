@@ -165,6 +165,12 @@ void main() {
       final (state, controller) = await mount(tester, size);
       state.select(demoPresets.singleWhere((item) => item.id == 'spatial'));
       await tester.pumpAndSettle();
+      double fontSize() => tester
+          .widget<LyricView>(find.byType(LyricView))
+          .preset!
+          .activeTextStyle
+          .fontSize!;
+      final previewSize = fontSize();
       final open = find.byKey(const ValueKey('open-spatial-player'));
       await tester.ensureVisible(open);
       await tester.tap(open);
@@ -176,6 +182,14 @@ void main() {
         find.byType(LyricViewport),
       );
       expect(tester.getRect(find.byType(LyricViewport)), Offset.zero & size);
+      if (size.width > 1000) {
+        expect(previewSize, greaterThan(32));
+        expect(fontSize(), greaterThan(previewSize));
+      } else {
+        expect(previewSize, 32);
+        expect(fontSize(), 32);
+      }
+      expect(state.preset, same(LyricPresets.spatial));
       final back = find.byKey(const ValueKey('exit-spatial-player'));
       controller.setPosition(const Duration(milliseconds: 1500));
       await tester.pump();
@@ -204,6 +218,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(find.byType(PresetGallery), findsOneWidget);
+      expect(fontSize(), previewSize);
       expect(state.preset.camera.showLines, isFalse);
       expect(controller.position, const Duration(seconds: 10));
       expect(tester.takeException(), isNull);

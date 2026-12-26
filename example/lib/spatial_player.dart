@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'lyric_sizing.dart';
 import 'playback_controls.dart';
 import 'studio_localizations.dart';
 
@@ -49,6 +50,7 @@ class SpatialPlayer extends StatelessWidget {
               math.max(safe.bottom, margin) + bottom + (singleRow ? 90 : 168),
         );
     final lines = preset.camera.showLines;
+    final readingSize = Size(size.width, size.height - padding.vertical);
     final controls = SafeArea(
       minimum: EdgeInsets.symmetric(vertical: margin),
       child: Column(
@@ -116,7 +118,10 @@ class SpatialPlayer extends StatelessWidget {
               SpatialSky(coverAsset: coverAsset),
               LyricView(
                 controller: controller,
-                preset: preset.copyWith(padding: padding),
+                preset: fitLyricText(
+                  preset,
+                  readingSize,
+                ).copyWith(padding: padding),
                 onLineTap: onLineTap,
                 sceneBuilder: (context, lyrics) => Stack(
                   fit: StackFit.expand,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 import 'demo_songs.dart';
+import 'lyric_sizing.dart';
 import 'spatial_player.dart';
 import 'studio_localizations.dart';
 import 'studio_theme.dart';
@@ -177,12 +178,12 @@ class ShowLyric extends StatelessWidget {
                     presetId: demo.id,
                     song: showArtwork ? song : null,
                     size: constraints.biggest,
-                    lyricsBuilder: (mirrored) => Stack(
+                    lyricsBuilder: (mirrored, size) => Stack(
                       fit: StackFit.expand,
                       children: [
                         LyricView(
                           controller: controller,
-                          preset: preset.copyWith(
+                          preset: fitLyricText(preset, size).copyWith(
                             edgeTransform: mirrored
                                 ? preset.edgeTransform.mirrored()
                                 : preset.edgeTransform,
@@ -277,7 +278,7 @@ class _PreviewRow extends StatefulWidget {
   final String presetId;
   final DemoSong? song;
   final Size size;
-  final Widget Function(bool mirrored) lyricsBuilder;
+  final Widget Function(bool mirrored, Size size) lyricsBuilder;
 
   @override
   State<_PreviewRow> createState() => _PreviewRowState();
@@ -350,7 +351,10 @@ class _PreviewRowState extends State<_PreviewRow> {
         ],
         Expanded(
           key: const ValueKey('preview-lyrics'),
-          child: widget.lyricsBuilder(mirrored),
+          child: LayoutBuilder(
+            builder: (_, constraints) =>
+                widget.lyricsBuilder(mirrored, constraints.biggest),
+          ),
         ),
       ],
     );
