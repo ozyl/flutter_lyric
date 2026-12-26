@@ -188,7 +188,57 @@ void main() {
       await tester.pump();
       expect(s.visibleIndices, [ms ~/ 40]);
       expect(_strokes(s), start);
+      expect(s.cameraTextBounds(s.activeIndex).left,
+          greaterThanOrEqualTo(s.size.width));
     }
+  });
+
+  testWidgets('a single lyric enters, exits and leaves a moving backdrop',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]Solo');
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(interactive: true),
+        onLineTap: (line) => taps.add(line.index)));
+    final s = session(tester);
+    final screen = Offset.zero & s.size;
+    Future<Rect> at(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      return s.cameraTextBounds(0);
+    }
+
+    final start = await at(0);
+    expect(start.left, greaterThanOrEqualTo(screen.right));
+    final entering = await at(50);
+    expect(entering.overlaps(screen), isTrue);
+    expect(entering.right, greaterThan(screen.right));
+    final settled = await at(500);
+    expect(settled.intersect(screen), settled);
+    s.tapAt(settled.center);
+    // Plain LRC has no final end. Keep the four-second reading interval.
+    final held = await at(4000);
+    expect(held.intersect(screen), held);
+    final leaving = await at(4500);
+    expect(leaving.left, lessThan(screen.left));
+    expect(leaving.overlaps(screen), isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(s.cameraTextBounds(0), leaving, reason: 'Pause freezes the exit');
+    expect((await at(4750)).right, lessThanOrEqualTo(screen.left));
+    final canvas = _RecordingCanvas();
+    final painter = s.painter!;
+    painter.paint(canvas, s.size);
+    expect(painter.debugPaintedLines, 0);
+    s.tapAt(held.center);
+    expect(taps, [0]);
+    expect(canvas.lines, isNotEmpty);
+    await at(7000);
+    expect(_strokes(s), isNot(canvas.lines));
+    expect(await at(4500), leaving);
+    expect(await at(50), entering);
+    expect(await at(0), start);
+    expect(controller.activeLineIndex, 0);
   });
 
   testWidgets('vertical padding reserves reading space without clipping travel',

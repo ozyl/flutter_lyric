@@ -12,11 +12,12 @@ import '../preset/lyric_effects.dart';
 class LyricCameraShot {
   static const _minShot = 300000;
   static const _maxHalfTurn = 500000;
+  static const _outroDuration = 750000;
   final _Plane _current;
   final _Plane? _previous, _next;
-  final int _enter, _exit;
-  LyricCameraShot._(
-      this._current, this._previous, this._next, this._enter, this._exit);
+  final int _enter, _exit, _opening;
+  LyricCameraShot._(this._current, this._previous, this._next, this._enter,
+      this._exit, this._opening);
 
   factory LyricCameraShot(LyricDocument document, int index,
       LyricGapTimeline? gaps, LyricCountdown countdown) {
@@ -25,11 +26,18 @@ class LyricCameraShot {
     int endOf(int i) {
       if (i + 1 < lines.length) return lines[i + 1].start.inMicroseconds;
       final last = lines[i];
-      return (last.end != null && last.end! > last.start
-              ? last.end!
-              : last.start + const Duration(seconds: 4))
+      // Some QRC headers end before the final sung word. Never move a
+      // syllable off screen while it is still being highlighted.
+      var end = last.end ?? last.start;
+      for (final word in last.words ?? const <LyricWord>[]) {
+        if (word.end != null && word.end! > end) end = word.end!;
+      }
+      return (end > last.start ? end : last.start + const Duration(seconds: 4))
           .inMicroseconds;
     }
+
+    bool followsCountdown(Duration boundary) =>
+        gaps?.at(boundary - const Duration(microseconds: 1), countdown) != null;
 
     bool connected(int next) {
       if (next <= 0 || next >= lines.length) return false;
@@ -42,8 +50,7 @@ class LyricCameraShot {
           lines[next].text.trim().isEmpty) {
         return false;
       }
-      return gaps?.at(boundary - const Duration(microseconds: 1), countdown) ==
-          null;
+      return !followsCountdown(boundary);
     }
 
     // Use the same speed on both sides of the boundary, even when a
@@ -67,29 +74,59 @@ class LyricCameraShot {
     }
 
     final enter = halfTurn(index), exit = halfTurn(index + 1);
+    final start = lines[index].start;
+    final end = endOf(index);
+    // A cluster of opening credits can occupy just a handful of frames.
+    // A single short lyric at the start still gets its own entrance.
+    final credits =
+        lines.length > 2 && lines[2].start.inMicroseconds < _minShot;
+    final current = _Plane(
+        index, start.inMicroseconds, end, const _Point(0, 0, 0),
+        intro: credits && index + 1 < lines.length && end < _minShot);
+    // A missing neighbor can also mean rapid syllables in mid-song. Only
+    // open from the edge at the beginning or when singing resumes from silence.
+    final opening = !current.intro &&
+        enter == 0 &&
+        (start == lines.first.start ||
+            (credits && current.start < _minShot) ||
+            lines[index - 1].text.trim().isEmpty ||
+            followsCountdown(start));
     return LyricCameraShot._(
-        _Plane(index, lines[index].start.inMicroseconds, endOf(index),
-            const _Point(0, 0, 0)),
+        current,
         neighbor(index - 1, enter),
         neighbor(index + 1, exit),
         enter,
-        exit);
+        exit,
+        opening
+            ? math.min(_maxHalfTurn, (current.end - current.start) ~/ 3)
+            : 0);
   }
 
   LyricCameraFrame sample(Duration position) {
+    // Several credit entries can flash by in the first few frames. Hold
+    // one opening composition until the first sustained line flies in.
+    if (_current.intro) return LyricCameraFrame._(_current, null, 0, 0, 0, 1);
     final start = _current.start, end = _current.end;
-    final time = position.inMicroseconds.clamp(start, end);
+    // Keep the camera clock running through the instrumental outro.
+    final time = math.max(start, position.inMicroseconds);
     final seconds = time / Duration.microsecondsPerSecond;
     if (time < start + _enter) {
       return LyricCameraFrame._(_previous!, _current,
           .5 + .5 * (time - start) / _enter, seconds, _enter / _maxHalfTurn);
     }
-    if (time > end - _exit) {
+    if (_exit > 0 && time > end - _exit) {
       return LyricCameraFrame._(_current, _next,
           .5 * (1 - (end - time) / _exit), seconds, _exit / _maxHalfTurn);
     }
-    return LyricCameraFrame._(
-        _current, null, 0, _current.intro ? 0 : seconds, 0);
+    var flight = 0.0;
+    if (time < start + _opening) {
+      // Ease in quickly so the first sung word becomes readable early.
+      final remaining = 1 - (time - start) / _opening;
+      flight = remaining * remaining * remaining;
+    } else if (time > end) {
+      flight = -_smooth((time - end) / _outroDuration);
+    }
+    return LyricCameraFrame._(_current, null, 0, seconds, 0, flight);
   }
 }
 
@@ -104,13 +141,8 @@ const _focal = 820.0;
 class _Plane {
   final int index, start, end;
   final _Point origin;
-  _Plane(this.index, this.start, this.end, this.origin);
-
-  // Hold the opening credits still, without resetting the camera to time
-  // zero for equally short syllables in the middle of the song.
-  bool get intro =>
-      start < LyricCameraShot._minShot &&
-      end - start < LyricCameraShot._minShot;
+  final bool intro;
+  _Plane(this.index, this.start, this.end, this.origin, {this.intro = false});
   late final List<_Line> lines = _linesFor(this);
 }
 
@@ -170,9 +202,12 @@ class LyricCameraFrame {
   final _Plane _from;
   final _Plane? _to;
   final double _t, _travel;
+  // +1 is beyond the right edge, 0 is reading, -1 is beyond the left edge.
+  final double _flight;
   final _View _view;
   LyricCameraFrame._(
-      this._from, this._to, this._t, double seconds, this._travel)
+      this._from, this._to, this._t, double seconds, this._travel,
+      [this._flight = 0])
       : _view = _View(
             _to == null
                 ? _from.origin
@@ -220,7 +255,8 @@ class LyricCameraFrame {
     final away = i == first ? _t : 1 - _t;
     final split = _smooth(2 * away);
     final fitBoth = math.min(scale, .46 * extent / length);
-    final zoom = scale + (fitBoth - scale) * split;
+    final zoom =
+        (scale + (fitBoth - scale) * split) * (1 - .12 * _flight.abs());
 
     double place(bool x, double pivot, double mid, double span, double limit) {
       // Ease the reading position into the available margin.
@@ -229,7 +265,13 @@ class LyricCameraFrame {
       final excess = math.max(0.0, offset.abs() - margin * 2 / 3);
       var position =
           offset - offset.sign * excess * excess / (margin / 3 + excess);
-      if (to == null) return limit / 2 + position - mid * zoom;
+      if (to == null) {
+        if (x && _flight != 0) {
+          final edge = _flight.sign * (.54 * limit + span * zoom / 2);
+          position += (edge - position) * _flight.abs();
+        }
+        return limit / 2 + position - mid * zoom;
+      }
       final direction = x ? delta.x : delta.y;
       final side = (direction < 0 ? -1 : 1) * (i == first ? -1 : 1);
       if (x == horizontal) {
@@ -329,7 +371,7 @@ class _Line {
 // Compose at the midpoint of each shot, then unproject once to world space.
 // Each stroke is nearer the lens than the text, so it sweeps by faster.
 List<_Line> _linesFor(_Plane plane) {
-  final mid = plane.intro
+  final mid = plane.start < LyricCameraShot._minShot
       ? 0.0
       : (plane.start + plane.end) / (2 * Duration.microsecondsPerSecond);
   final ref = _View(plane.origin, mid);
