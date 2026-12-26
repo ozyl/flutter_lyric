@@ -87,6 +87,43 @@ void main() {
   });
 
   testWidgets(
+      'timed words skip progress paints only in views without word visuals',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    final plain = LyricPresets.moss.copyWith(
+        highlight: const LyricHighlight.none(),
+        lineTransition: LyricLineTransitions.paper);
+    final lifted = plain.copyWith(wordEffects: const LyricWordEffects(lift: 4));
+    await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(children: [
+          Expanded(child: LyricView(controller: controller, preset: plain)),
+          Expanded(child: LyricView(controller: controller, preset: lifted)),
+        ])));
+    await tester.pumpAndSettle();
+    final first = session(tester);
+    final second = session(tester, at: 1);
+    var samples = 0, plainUpdates = 0, liftedUpdates = 0;
+    controller.addListener(() => samples++);
+    first.addListener(() => plainUpdates++);
+    second.addListener(() => liftedUpdates++);
+    controller.setPosition(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(samples, 1);
+    expect(plainUpdates, 0);
+    expect(liftedUpdates, greaterThan(0));
+    final segment = second.layout!.wordLine(0, true).segments.single;
+    expect(second.wordPopLift(0, segment), greaterThan(0));
+
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    expect(first.activeIndex, 1);
+    expect(plainUpdates, greaterThan(0));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
       'timed words, simulated timing and countdowns repaint on progress',
       (tester) async {
     final controller = LyricController();

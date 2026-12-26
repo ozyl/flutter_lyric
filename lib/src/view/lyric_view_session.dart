@@ -328,12 +328,13 @@ class LyricViewSession extends ChangeNotifier
         line, character, wordLine, activity(line), positionFor(line));
   }
 
-  double wordPopLift(int line, LyricWordSegment segment) => reduceMotion
-      ? 0
-      : preset.wordEffects.lift *
-          activity(line) *
-          lyricWordPop(positionFor(line), segment.start,
-              preset.wordEffects.liftDuration);
+  double wordPopLift(int line, LyricWordSegment segment) {
+    final effects = preset.wordEffects;
+    if (reduceMotion || effects.lift == 0) return 0;
+    return effects.lift *
+        activity(line) *
+        lyricWordPop(positionFor(line), segment.start, effects.liftDuration);
+  }
 
   double activity(int index) => visualState(index).activity;
   double get focus => _transitions.focus;
@@ -515,9 +516,10 @@ class LyricViewSession extends ChangeNotifier
         !hasCountdown &&
         cameraFrame == null &&
         !preset.wordEffects.enabled &&
-        controller.activeLine?.words?.isNotEmpty != true) {
-      // Position alone cannot change a plain line. Scroll and transition
-      // animations still schedule their own frames.
+        (!preset.highlight.enabled ||
+            controller.activeLine?.words?.isNotEmpty != true)) {
+      // Timed words only need progress paints when this view uses them.
+      // Scroll and transition animations still schedule their own frames.
       return;
     }
     if (!needsLayout) _sampleCamera();
