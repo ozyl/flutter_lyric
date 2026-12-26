@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 import 'lyric_sizing.dart';
+import 'mist_backdrop.dart';
 import 'playback_controls.dart';
 import 'studio_localizations.dart';
 
@@ -16,7 +17,29 @@ LyricCamera playbackCamera(LyricPreset preset, bool completed) =>
     ? preset.camera.copyWith(showLines: false)
     : preset.camera;
 
-/// Lyrics and lines travel edge to edge behind the player controls.
+class MistPaletteButton extends StatelessWidget {
+  const MistPaletteButton({
+    super.key,
+    required this.jade,
+    required this.onPressed,
+  });
+
+  final bool jade;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    key: const ValueKey('mist-palette'),
+    tooltip: jade
+        ? context.tr('Switch to violet mist', '切换到紫雾')
+        : context.tr('Switch to jade with a light beam', '切换到青绿光束'),
+    color: jade ? mistJade : LyricPresets.mist.activeTextStyle.color,
+    onPressed: onPressed,
+    icon: const Icon(Icons.palette_outlined),
+  );
+}
+
+/// An immersive stage for the spatial camera and Mist.
 class SpatialPlayer extends StatelessWidget {
   const SpatialPlayer({
     super.key,
@@ -27,6 +50,7 @@ class SpatialPlayer extends StatelessWidget {
     required this.playback,
     required this.onExit,
     required this.onToggleLines,
+    required this.onToggleMist,
     this.completed = false,
     this.coverAsset,
     this.onLineTap,
@@ -39,6 +63,7 @@ class SpatialPlayer extends StatelessWidget {
   final Widget playback;
   final VoidCallback onExit;
   final VoidCallback onToggleLines;
+  final VoidCallback onToggleMist;
   final bool completed;
   final String? coverAsset;
   final ValueChanged<LyricLineDetails>? onLineTap;
@@ -49,11 +74,16 @@ class SpatialPlayer extends StatelessWidget {
     final safe = MediaQuery.paddingOf(context);
     final compact = size.height < 480;
     final margin = compact ? 4.0 : 16.0;
-    final bottom = compact ? 4.0 : 20.0;
     final singleRow = PlaybackControls.singleRow(
-      size.width - safe.horizontal - 48,
+      size.width - safe.horizontal - 2 * PlaybackControls.immersiveInset,
       compact: compact,
     );
+    // Keep the Mist transport near the lower quarter of a tall phone,
+    // giving the space back to lyrics on shorter and landscape screens.
+    final extra = demo.isMist && !singleRow
+        ? ((size.height - safe.vertical - 560) * .2).clamp(0.0, 56.0)
+        : 0.0;
+    final bottom = compact ? 4.0 : 20.0 + extra;
     // Reserve the header and transport with 8px breathing room. In-flight
     // lyrics still pass behind the controls to the screen edges.
     final padding = preset.padding
@@ -64,6 +94,7 @@ class SpatialPlayer extends StatelessWidget {
               math.max(safe.bottom, margin) + bottom + (singleRow ? 90 : 168),
         );
     final lines = preset.camera.showLines;
+    final jade = demo.usesJade(preset);
     final readingSize = Size(size.width, size.height - padding.vertical);
     final controls = SafeArea(
       minimum: EdgeInsets.symmetric(vertical: margin),
@@ -80,35 +111,75 @@ class SpatialPlayer extends StatelessWidget {
                   onPressed: onExit,
                   icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
                 ),
-                Text(
-                  context.tr('SPATIAL LYRICS', '空间歌词'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 2.2,
-                    color: Colors.white70,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      demo.isMist
+                          ? context.tr('MIST', '雾光')
+                          : context.tr('SPATIAL LYRICS', '空间歌词'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 2.2,
+                        color: Colors.white70,
+                      ),
+                    ),
                   ),
                 ),
-                IconButton(
-                  key: const ValueKey('player-spatial-lines'),
-                  tooltip: lines
-                      ? context.tr('Hide spatial lines', '隐藏空间线条')
-                      : context.tr('Show spatial lines', '显示空间线条'),
-                  isSelected: lines,
-                  color: lines ? demo.accent : Colors.white54,
-                  onPressed: onToggleLines,
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  selectedIcon: const Icon(Icons.auto_awesome_rounded),
-                ),
+                if (demo.isMist)
+                  MistPaletteButton(jade: jade, onPressed: onToggleMist)
+                else
+                  IconButton(
+                    key: const ValueKey('player-spatial-lines'),
+                    tooltip: lines
+                        ? context.tr('Hide spatial lines', '隐藏空间线条')
+                        : context.tr('Show spatial lines', '显示空间线条'),
+                    isSelected: lines,
+                    color: lines ? demo.accent : Colors.white54,
+                    onPressed: onToggleLines,
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    selectedIcon: const Icon(Icons.auto_awesome_rounded),
+                  ),
               ],
             ),
           ),
-          const Spacer(),
+          if (demo.isMist)
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, constraints) => SpatialOutro(
+                  completed: completed,
+                  child: LyricView(
+                    key: lyricViewKey,
+                    controller: controller,
+                    preset: fitLyricText(
+                      preset,
+                      constraints.biggest,
+                      mist: true,
+                    ),
+                    onLineTap: onLineTap,
+                  ),
+                ),
+              ),
+            )
+          else
+            const Spacer(),
           Padding(
-            padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
+            padding: EdgeInsets.fromLTRB(
+              PlaybackControls.immersiveInset,
+              0,
+              PlaybackControls.immersiveInset,
+              bottom,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child: playback,
+              child: demo.isMist
+                  ? MistTransport(
+                      controller: controller,
+                      jade: jade,
+                      child: playback,
+                    )
+                  : playback,
             ),
           ),
         ],
@@ -127,26 +198,32 @@ class SpatialPlayer extends StatelessWidget {
         ),
         child: Theme(
           data: theme.copyWith(
-            colorScheme: theme.colorScheme.copyWith(primary: demo.accent),
+            colorScheme: theme.colorScheme.copyWith(
+              primary: jade ? mistJade : demo.accent,
+            ),
           ),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              demo.backdrop ??
-                  SpatialSky(coverAsset: coverAsset, completed: completed),
-              SpatialOutro(
-                completed: completed,
-                child: LyricView(
-                  key: lyricViewKey,
-                  controller: controller,
-                  preset: fitLyricText(preset, readingSize).copyWith(
-                    padding: padding,
-                    camera: playbackCamera(preset, completed),
+              if (demo.isMist)
+                MistBackdrop(controller: controller, jade: jade)
+              else ...[
+                demo.backdrop ??
+                    SpatialSky(coverAsset: coverAsset, completed: completed),
+                SpatialOutro(
+                  completed: completed,
+                  child: LyricView(
+                    key: lyricViewKey,
+                    controller: controller,
+                    preset: fitLyricText(preset, readingSize).copyWith(
+                      padding: padding,
+                      camera: playbackCamera(preset, completed),
+                    ),
+                    onLineTap: onLineTap,
                   ),
-                  onLineTap: onLineTap,
                 ),
-              ),
-              SpatialSky.shade,
+                SpatialSky.shade,
+              ],
               controls,
             ],
           ),

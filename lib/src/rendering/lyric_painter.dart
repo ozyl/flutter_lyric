@@ -300,7 +300,7 @@ class _ParagraphPainter {
               baseColor: targetColor,
               rasterCache: source.wordRasterCache,
               pixelRatio: source.devicePixelRatio)
-          .paint(canvas, line, index, highlightOpacity);
+          .paint(canvas, line, index, highlightOpacity, ripple: row.ripple);
     } else if (drawHighlighted &&
         row?.stableHighlight == true &&
         highlightOpacity == 1 &&
@@ -322,13 +322,15 @@ class _ParagraphPainter {
         animationOpacity: highlightOpacity,
         isolated: isolated,
       );
+    } else if (row != null && row.ripple > 0) {
+      _paintRipple(canvas, painter, metric.activeMetrics, row.ripple);
     } else {
       painter.paint(canvas, Offset.zero);
     }
     // Keep the last painted color. Restoring the span here invalidates Flutter's
     // paragraph cache, even when the next frame uses exactly the same color.
     canvas.restore();
-    if (metric.line.translation?.isNotEmpty == true) {
+    if (metric.hasTranslation) {
       final mainHeight = isActive ? metric.activeHeight : metric.height;
       final tPainter = isActive
           ? metric.activeTranslationTextPainter
@@ -355,6 +357,29 @@ class _ParagraphPainter {
               mainHeight +
                   effects.floatAmplitude +
                   style.preset.translationSpacing));
+      canvas.restore();
+    }
+  }
+
+  // Reuse the shaped paragraph. Shearing each visual line preserves kerning,
+  // ligatures and the original wrap points throughout the entrance.
+  void _paintRipple(Canvas canvas, TextPainter text, List<ui.LineMetrics> lines,
+      double amount) {
+    if (lines.isEmpty) return;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final top = line.baseline - line.ascent;
+      canvas.save();
+      applyLyricRipple(canvas, text.width, lines, i, amount);
+      if (lines.length > 1) {
+        final margin = line.height;
+        canvas.clipRect(Rect.fromLTRB(
+            -margin,
+            i == 0 ? -margin : top,
+            text.width + margin,
+            i == lines.length - 1 ? text.height + margin : top + line.height));
+      }
+      text.paint(canvas, Offset.zero);
       canvas.restore();
     }
   }

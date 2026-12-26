@@ -1,10 +1,23 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart' show Matrix4;
 import '../compat/painting.dart';
+import '../preset/mist_transition.dart';
 import 'lyric_paint_source.dart';
 import 'lyric_word_layout.dart';
 import 'lyric_word_raster.dart';
+
+/// Apply the same entrance tilt to a whole row or its floating glyphs.
+void applyLyricRipple(Canvas canvas, double width, List<ui.LineMetrics> lines,
+    int index, double amount) {
+  final slope = math.min(.06, lines.first.height * .25 / math.max(1, width));
+  final side = lines.length == 1 ? 0.0 : 1 - 2 * index / (lines.length - 1);
+  final shear = amount * side * slope;
+  final dy = amount * lines[index].height * (.09 - .15 * side.abs());
+  canvas.translate(0, dy - width * shear / 2);
+  canvas.skew(0, shear);
+}
 
 class LyricWordPainter {
   final LyricWordPaintSource source;
@@ -13,10 +26,11 @@ class LyricWordPainter {
   final double pixelRatio;
   LyricWordPainter(this.source,
       {this.baseColor, this.rasterCache, this.pixelRatio = 1});
-  void paint(Canvas canvas, LyricWordLine line, int index, double activity) {
+  void paint(Canvas canvas, LyricWordLine line, int index, double activity,
+      {double ripple = 0}) {
     final gradient = _gradientPaint(line, activity);
     if (source.characterFloatEnabled) {
-      _floatingMain(canvas, line, index, activity, gradient);
+      _floatingMain(canvas, line, index, activity, gradient, ripple);
       return;
     }
     final segments = line.segments;
@@ -100,7 +114,7 @@ class LyricWordPainter {
   }
 
   void _floatingMain(Canvas canvas, LyricWordLine line, int index,
-      double activity, Paint? gradient) {
+      double activity, Paint? gradient, double ripple) {
     final characters = line.characters;
     final untimedLine = line.segments.isEmpty;
     final position = source.positionFor(index);
@@ -115,9 +129,15 @@ class LyricWordPainter {
             colorWithOpacity(
                 highlight.color!, colorOpacity(highlight.color!) * activity),
             base);
-    var raster = highlight.enabled && highlight.gradient == null
+    // Mist floats the whole lyric, even when there is no highlight. Cache
+    // the original ink (including color emoji) instead of recoloring a mask.
+    final plainMist = !highlight.enabled &&
+        source.preset.lineTransition is MistTransition &&
+        line.style.text.foreground == null &&
+        line.style.text.color == base;
+    var raster = plainMist || (highlight.enabled && highlight.gradient == null)
         ? rasterCache?.get(line, pixelRatio,
-            transition: source.preset.lineTransition)
+            originalColors: plainMist, transition: source.preset.lineTransition)
         : null;
     // Even a tightly clipped paragraph may cause the engine to rasterize
     // new glyphs at each transition scale. At full size keep native text for
@@ -145,19 +165,31 @@ class LyricWordPainter {
       ..isAntiAlias = false
       ..filterQuality = FilterQuality.low
       ..colorFilter = ColorFilter.mode(active, BlendMode.srcIn);
+    int? tiltedRow;
     for (final character in characters) {
       if (character.clips.isEmpty) continue;
+      if (ripple > 0 && line.rows.isNotEmpty) {
+        final row = line.rowForClip(character.clips.first);
+        if (row != tiltedRow) {
+          if (tiltedRow != null) canvas.restore();
+          canvas.save();
+          applyLyricRipple(canvas, line.text.width, line.rows, row, ripple);
+          tiltedRow = row;
+        }
+      }
       final segment = character.segment;
       final pop = segment == null ? 0.0 : source.wordPopLift(index, segment);
       final lift = pop +
           source.characterFloatLift(index, character.ordinal, wordLine: line);
-      if (raster != null && (untimedLine || segment != null)) {
-        final uniform = _uniformHighlight(character,
-            segment?.progress(position) ?? 1, highlight.tailFadeWidth);
+      if (raster != null && (plainMist || untimedLine || segment != null)) {
+        final uniform = plainMist
+            ? false
+            : _uniformHighlight(character, segment?.progress(position) ?? 1,
+                highlight.tailFadeWidth);
         if (uniform != null) {
           try {
             raster.paintCharacter(canvas, character.ordinal, lift,
-                uniform ? activePaint : basePaint);
+                plainMist ? null : (uniform ? activePaint : basePaint));
             continue;
           } on Exception {
             // Deferred image rasterization can fail when first drawn. Keep the
@@ -201,6 +233,7 @@ class LyricWordPainter {
       canvas.restore();
       canvas.restore();
     }
+    if (tiltedRow != null) canvas.restore();
   }
 
   // null means a highlight boundary crosses this slice. Such glyphs keep the

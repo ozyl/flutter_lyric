@@ -40,9 +40,8 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final _player = widget.player ?? AudioPlayer();
-  late final _controller = LyricController(
-    progressSource: JustAudioProgressSource(_player),
-  );
+  late final _clock = JustAudioProgressSource(_player);
+  late final _controller = LyricController(progressSource: _clock);
   DemoSong _song = beWhatYouWannaBe;
   bool _loading = true;
   StudioText? _error;
@@ -211,7 +210,9 @@ class _MyAppState extends State<MyApp> {
                 key: ValueKey(_song.id),
                 song: _song,
                 onSongSelected: _selectSong,
-                position: _loading ? Duration.zero : _controller.position,
+                // Plain LRC attaches its own view, so the original controller
+                // can be idle while the shared playback clock advances.
+                position: _loading ? Duration.zero : _clock.position,
                 duration: _duration,
                 playing: state.playing && !completed,
                 loading: _loading,

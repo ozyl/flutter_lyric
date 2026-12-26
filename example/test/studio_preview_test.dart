@@ -139,7 +139,7 @@ void main() {
         expect(preset.displayMode, item.preset.displayMode);
         expect(
           find.byKey(const ValueKey('open-spatial-player')),
-          item.preset.hasCamera ? findsOneWidget : findsNothing,
+          item.preset.hasCamera || item.isMist ? findsOneWidget : findsNothing,
         );
         expect(find.byType(LyricStudio), findsOneWidget);
         expect(tester.takeException(), isNull);

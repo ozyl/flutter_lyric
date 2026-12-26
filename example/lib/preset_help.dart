@@ -58,6 +58,14 @@ enum PresetControl {
       '逐字高亮会覆盖已唱部分的基础颜色。',
     ),
   ),
+  showTranslation(
+    'showTranslation',
+    StudioText('Show translation', '显示译文'),
+    StudioText(
+      'Show translations when available. Hiding them leaves the lyrics document intact.',
+      '有译文时显示在歌词下方。关闭后仍保留歌词文档中的译文。',
+    ),
+  ),
   translationFontSize(
     'translationTextStyle.fontSize',
     StudioText('Translation size', '译文大小'),

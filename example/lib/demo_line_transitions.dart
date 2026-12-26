@@ -105,6 +105,14 @@ enum DemoLineTransition {
     ),
     LyricLineTransitions.focus,
     singleLine: LyricLineTransitions.cinematic,
+  ),
+  mist(
+    StudioText('Mist', '雾光'),
+    StudioText(
+      'In single-line mode, each row comes into focus and settles. Lists use a soft fade.',
+      '单句模式下，文字由朦胧变清晰，各行逐渐回正。多行列表使用轻微模糊和淡入淡出。',
+    ),
+    LyricLineTransitions.mist,
   );
 
   const DemoLineTransition(

@@ -31,7 +31,7 @@ class LyricLayout {
     final lines =
         onlyIndex == null ? document.lines : [document.lines[onlyIndex]];
     final width = math.max(0.0, viewSize.width - style.padding.horizontal);
-    final activeOnly = onlyIndex != null && style.spatialActiveOnly;
+    final activeOnly = onlyIndex != null && style.singleStyle;
     final useActive =
         activeOnly || style.preset.layoutMode == LyricLayoutMode.fixed;
     TextPainter painter(String? text, TextStyle textStyle) {
@@ -81,7 +81,8 @@ class LyricLayout {
                   textPainter: painter(line.text,
                       useActive ? style.activeTextStyle : style.textStyle),
                   translationTextPainter: painter(
-                      line.translation?.isEmpty == true
+                      !style.preset.showTranslation ||
+                              line.translation?.isEmpty == true
                           ? null
                           : line.translation,
                       useActive

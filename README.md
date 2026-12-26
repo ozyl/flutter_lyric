@@ -109,23 +109,30 @@ A full-screen view and a mini player can share one `LyricController`. Each `Lyri
 
 ## Choose a style
 
-The library includes seven presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
+The library includes eight presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
 
 | Preset | Appearance and motion |
 | --- | --- |
 | `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight |
 | `LyricPresets.appleMusic` | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
 | `LyricPresets.cinema` | Crossfades between lines, showing only the current line and its translation. Interaction is off by default. |
+| `LyricPresets.mist` | Large, centered lyrics. Each line blurs away before the next comes into focus. Characters keep floating in a gentle wave after the rows straighten. |
 | `LyricPresets.moss` | Text aligned to the start of the line, with a gentle rise and pale green highlights |
 | `LyricPresets.cascade` | Rows move in sequence and settle in three steps |
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers [11 additional styles](example/lib/demo_presets.dart), bringing the gallery to 18. **Copy config** exports the lyric settings using only public Flutter and `flutter_lyric` APIs. Your app supplies the background.
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers [11 additional styles](example/lib/demo_presets.dart), bringing the gallery to 19. **Copy config** exports the lyric settings using only public Flutter and `flutter_lyric` APIs. Your app supplies the background.
 
 ### Immersive playback
 
-Choose **Spatial**, **Afterglow** or **Prism** in Lyric Studio, then select **Immersive** to try the [full-screen player](example/lib/spatial_player.dart). Spatial tints the star field with the current cover. Afterglow sets serif lyrics over a sunset at sea with lines off by default. Prism pairs bold lyrics with refracted light and shows lines without glowing dots.
+Choose **Mist**, **Spatial**, **Afterglow** or **Prism** in Lyric Studio, then select **Immersive** to try the [full-screen player](example/lib/spatial_player.dart).
+
+**Mist** shows one lyric at a time over [drifting clouds](example/lib/mist_backdrop.dart). Tap the palette to switch from violet to jade and see a beam of light follow the playhead. The [transition](doc/api.md#雾光切句) follows the playback position, so pausing freezes it and seeking restores the frame at that point. Plain LRC timestamps are enough.
+
+Mist hides translations by default. To show both languages, use `LyricPresets.mist.copyWith(showTranslation: true)`. Each view can change this setting without affecting other views that share the same controller.
+
+The other three styles use camera motion. **Spatial** tints the star field with the current cover. **Afterglow** sets serif lyrics over a sunset at sea with lines off by default. **Prism** pairs bold lyrics with refracted light and shows lines without glowing dots.
 
 In the preview, lines fill the card behind the labels. In full screen, lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls. When enabled, lines extend as the first lyric enters from the right. Pausing or switching views preserves the animation. The last lyric leaves to the left and the lines retract when the song ends.
 

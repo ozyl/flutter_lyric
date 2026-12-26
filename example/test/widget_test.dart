@@ -7,6 +7,7 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
+import 'package:flutter_lyric_example/mist_backdrop.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
 import 'package:flutter_lyric_example/show_lyric.dart';
@@ -38,6 +39,7 @@ void main() {
       },
       const {
         'appleMusic': LyricPresets.appleMusic,
+        'mist': LyricPresets.mist,
         'moss': LyricPresets.moss,
         'aurora': LyricPresets.aurora,
         'cascade': LyricPresets.cascade,
@@ -189,6 +191,73 @@ void main() {
     const Size(844, 390),
     const Size(1440, 900),
   ]) {
+    testWidgets('Mist keeps the palette and follows the slider at $size', (
+      tester,
+    ) async {
+      final (state, controller) = await mount(tester, size);
+      state.select(state.catalog.singleWhere((item) => item.id == 'mist'));
+      controller.setPosition(const Duration(milliseconds: 3250));
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('mist-palette'));
+      final view = find.byType(LyricView);
+      final viewState = tester.state(view);
+      final stage = find.descendant(
+        of: find.byType(ShowLyric),
+        matching: find.byType(MistBackdrop),
+      );
+      expect(tester.widget<MistBackdrop>(stage).jade, isFalse);
+      expect(tester.widget<LyricView>(view).preset!.showTranslation, isFalse);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<MistBackdrop>(stage).jade, isTrue);
+      expect(state.preset.activeTextStyle.color, mistJade);
+      final open = find.byKey(const ValueKey('open-spatial-player'));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(tester.state(view), same(viewState));
+      expect(controller.attachedViewIds, hasLength(1));
+      expect(controller.position, const Duration(milliseconds: 3250));
+      final back = find.byKey(const ValueKey('exit-spatial-player'));
+      expect(
+        tester.getRect(view).top,
+        greaterThanOrEqualTo(tester.getRect(back).bottom),
+      );
+      expect(
+        tester.getRect(view).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(PlaybackControls)).top),
+      );
+      final beam = find.byType(MistBeam);
+      final slider = find.byKey(const ValueKey('playback-slider'));
+      expect(tester.getRect(beam).bottom, tester.getCenter(slider).dy);
+      final beamInset = tester.widget<MistBeam>(beam).trackInset;
+      final track = tester.getRect(beam).deflate(beamInset);
+      final padding = tester.widget<Slider>(slider).padding!;
+      expect(track.width, tester.getRect(slider).width - padding.horizontal);
+      final gesture = await tester.startGesture(
+        Offset(track.left + track.width * .25, tester.getCenter(slider).dy),
+      );
+      await tester.pump();
+      expect(tester.widget<MistBeam>(beam).fraction, closeTo(.25, .001));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(controller.position, const Duration(seconds: 45));
+      expect(tester.widget<MistBeam>(beam).fraction, isNull);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byType(MistBeam), findsNothing);
+      expect(state.preset, LyricPresets.mist);
+      state.undo();
+      await tester.pumpAndSettle();
+      expect(beam, findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(tester.state(view), same(viewState));
+      expect(tester.widget<MistBackdrop>(stage).jade, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
     for (final demo in demoPresets.where((d) => d.preset.hasCamera)) {
       testWidgets('immersive ${demo.id} keeps controls clear at $size', (
         tester,
@@ -287,6 +356,7 @@ void main() {
     'orbit',
     'step',
     'focus',
+    'mist',
   ]) {
     testWidgets('$name keeps neighboring and browsed lyrics visible', (
       tester,

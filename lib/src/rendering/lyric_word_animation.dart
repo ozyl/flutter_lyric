@@ -7,8 +7,8 @@ import 'lyric_word_motion.dart';
 import 'lyric_word_raster.dart';
 import 'resolved_preset.dart';
 
-/// The display clock for character float is independent of playback. The
-/// glyph atlas can be warmed during these frames, never on a separate timer.
+/// Most float effects run on a display clock. Mist instead samples playback,
+/// so it never needs an independent ticker while the player is paused.
 class LyricWordAnimation {
   final cache = LyricWordRasterCache();
   late final Ticker _ticker;
@@ -101,11 +101,10 @@ class LyricWordAnimation {
               .highlightProgress(position, preset.highlight.tailFadeWidth);
       if (amount == 0) return 0;
     }
-    return preset.wordEffects.floatAmplitude *
-        activity *
-        amount *
+    final wave = _style.mist?.wave(position, preset.wordEffects, character) ??
         lyricCharacterFloat(_elapsed, preset.wordEffects.floatPeriod,
             preset.wordEffects.floatStagger, character, line);
+    return preset.wordEffects.floatAmplitude * activity * amount * wave;
   }
 
   void dispose() {

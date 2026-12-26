@@ -7,7 +7,7 @@ import 'lyric_word_layout.dart';
 // 单行测量结果
 class LineMetrics {
   final LyricLine line;
-  // Single-style camera rows own just one pair of paragraphs. Do not add
+  // Single-style rows own just one pair of paragraphs. Do not add
   // aliases to _initializedPainters, which also drives disposal.
   final bool activeOnly;
   final TextPainter textPainter;
@@ -40,9 +40,8 @@ class LineMetrics {
     if (active) {
       return _activeWordLine ??= LyricWordLine(line, style, _maxWidth!, end,
           paragraph: activeTextPainter,
-          translationParagraph: line.translation?.isNotEmpty == true
-              ? activeTranslationTextPainter
-              : null);
+          translationParagraph:
+              hasTranslation ? activeTranslationTextPainter : null);
     }
     return _normalWordLine ??= LyricWordLine(line, style, _maxWidth!, end,
         paragraph: textPainter, translationParagraph: translationTextPainter);
@@ -60,13 +59,12 @@ class LineMetrics {
   double get width => _width ??= textPainter.width;
   double get activeWidth => _activeWidth ??= activeTextPainter.width;
   double get activeHeight => _activeHeight ??= activeTextPainter.height;
+  bool get hasTranslation => translationTextPainter.text != null;
   TextPainter get activeTranslationTextPainter {
     assert(!_disposed);
-    if (activeOnly) return translationTextPainter;
+    if (activeOnly || !hasTranslation) return translationTextPainter;
     return _activeTranslationTextPainter ??= (TextPainter(
-      text: line.translation == null
-          ? null
-          : TextSpan(text: line.translation, style: _activeTranslationStyle),
+      text: TextSpan(text: line.translation, style: _activeTranslationStyle),
       textAlign: textPainter.textAlign,
       textDirection: textPainter.textDirection,
       // ignore: deprecated_member_use
@@ -74,9 +72,8 @@ class LineMetrics {
     )..layout(maxWidth: _maxWidth!));
   }
 
-  double get activeTranslationHeight => line.translation?.isNotEmpty == true
-      ? activeTranslationTextPainter.height
-      : 0;
+  double get activeTranslationHeight =>
+      hasTranslation ? activeTranslationTextPainter.height : 0;
   double get translationWidth => _translationWidth ??=
       translationTextPainter.text == null ? 0 : translationTextPainter.width;
   double get translationHeight => _translationHeight ??=
@@ -171,7 +168,7 @@ class LineMetrics {
         buildHighlightMaskTextSpan(TextSpan(text: line.text, style: textStyle));
     _activeMaskPainter?.text = buildHighlightMaskTextSpan(
         TextSpan(text: line.text, style: activeStyle));
-    if (line.translation != null) {
+    if (hasTranslation) {
       translationTextPainter.text =
           TextSpan(text: line.translation, style: translationStyle);
     }

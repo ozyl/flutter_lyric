@@ -6,6 +6,7 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 import 'demo_songs.dart';
 import 'lyric_sizing.dart';
+import 'mist_backdrop.dart';
 import 'spatial_player.dart';
 import 'studio_localizations.dart';
 import 'studio_theme.dart';
@@ -23,6 +24,7 @@ class ShowLyric extends StatelessWidget {
     this.completed = false,
     this.onLineTap,
     this.onExitComparison,
+    this.onToggleMist,
     this.original = false,
     this.showHeader = true,
     this.showGuide = false,
@@ -36,11 +38,17 @@ class ShowLyric extends StatelessWidget {
   final bool completed;
   final ValueChanged<LyricLineDetails>? onLineTap;
   final VoidCallback? onExitComparison;
+  final VoidCallback? onToggleMist;
   final bool original;
   final bool showHeader;
   final bool showGuide;
 
   String _interactionHint(BuildContext context) {
+    if (demo.isMist && !original && !preset.interactive) {
+      return demo.usesJade(preset)
+          ? context.tr('Jade · Beam in immersive mode', '青绿 · 沉浸播放时显示光束')
+          : context.tr('Violet mist', '紫雾');
+    }
     if (preset.hasCamera && !original && !preset.interactive) {
       return context.tr('Style spatial lines in Motion', '在「动效」中调整空间线条');
     }
@@ -66,7 +74,14 @@ class ShowLyric extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          if (demo.backdrop case final backdrop?)
+          if (demo.isMist)
+            Positioned.fill(
+              child: MistBackdrop(
+                controller: controller,
+                jade: demo.usesJade(preset),
+              ),
+            )
+          else if (demo.backdrop case final backdrop?)
             Positioned.fill(child: backdrop)
           else if (preset.hasCamera) ...[
             Positioned.fill(
@@ -132,9 +147,9 @@ class ShowLyric extends StatelessWidget {
 
   Widget _lyrics(bool mirrored, Size size) {
     final view = LyricView(
-      key: preset.hasCamera ? lyricViewKey : null,
+      key: preset.hasCamera || demo.isMist ? lyricViewKey : null,
       controller: controller,
-      preset: fitLyricText(preset, size).copyWith(
+      preset: fitLyricText(preset, size, mist: demo.isMist).copyWith(
         camera: playbackCamera(preset, completed),
         edgeTransform: mirrored
             ? preset.edgeTransform.mirrored()
@@ -158,7 +173,10 @@ class ShowLyric extends StatelessWidget {
             )
           : null,
     );
-    return preset.hasCamera ? view : _withGuide(view);
+    if (preset.hasCamera) return view;
+    return _withGuide(
+      demo.isMist ? SpatialOutro(completed: completed, child: view) : view,
+    );
   }
 
   // Spatial lines fill the card behind the labels. Only the supplied lyric
@@ -213,6 +231,11 @@ class ShowLyric extends StatelessWidget {
                     label: Text(context.tr('Back', '返回')),
                   ),
                 )
+              else if (onToggleMist != null)
+                MistPaletteButton(
+                  jade: demo.usesJade(preset),
+                  onPressed: onToggleMist!,
+                )
               else
                 Tooltip(
                   message: preset.displayMode == LyricDisplayMode.activeLine
@@ -239,9 +262,16 @@ class ShowLyric extends StatelessWidget {
               Expanded(
                 child: Text(
                   _interactionHint(context),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white54, fontSize: 10),
                 ),
               ),
+              if (!showHeader && onToggleMist != null)
+                MistPaletteButton(
+                  jade: demo.usesJade(preset),
+                  onPressed: onToggleMist!,
+                ),
               const SizedBox(width: 8),
               ValueListenableBuilder<int?>(
                 valueListenable: controller.activeLineIndexListenable,

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
+import '../preset/mist_transition.dart';
 
 /// Ambient values are resolved once per dependency change, never per frame.
 class ResolvedPreset {
@@ -119,13 +120,22 @@ class ResolvedPreset {
     }
   }
 
-  // Both spatial paragraphs use the active style. Blurred rows still use
-  // the normal font's preferred line height to size their isolation layer.
-  bool get spatialActiveOnly =>
-      preset.hasCamera && preset.distanceBlur.maxSigma == 0;
+  MistTransition? get mist {
+    final transition = preset.lineTransition;
+    return preset.displayMode == LyricDisplayMode.activeLine &&
+            !preset.hasCamera &&
+            transition is MistTransition
+        ? transition
+        : null;
+  }
+
+  // No outgoing paragraph changes style in these playback-driven views.
+  bool get singleStyle =>
+      mist != null || (preset.hasCamera && preset.distanceBlur.maxSigma == 0);
 
   bool needsTextLayout(ResolvedPreset old) {
-    if (spatialActiveOnly != old.spatialActiveOnly ||
+    if (singleStyle != old.singleStyle ||
+        preset.showTranslation != old.preset.showTranslation ||
         preset.layoutMode != old.preset.layoutMode ||
         preset.wordEffects.lift != old.preset.wordEffects.lift ||
         preset.wordEffects.floatAmplitude !=

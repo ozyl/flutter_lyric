@@ -421,40 +421,47 @@ class _EditPresetState extends State<EditPreset> {
       ),
     ),
     _section(context.tr('Translation', '歌词译文')),
-    _slider(
-      PresetControl.translationFontSize,
-      p.translationTextStyle.fontSize ?? 12,
-      8,
-      32,
-      (v) => update(
-        p.copyWith(
-          translationTextStyle: p.translationTextStyle.copyWith(fontSize: v),
-        ),
-      ),
-      unit: 'px',
+    _toggle(
+      PresetControl.showTranslation,
+      p.showTranslation,
+      (v) => update(p.copyWith(showTranslation: v)),
     ),
-    _slider(
-      PresetControl.activeTranslationFontSize,
-      _activeTranslation.fontSize ?? 12,
-      8,
-      36,
-      (v) => update(
-        p.copyWith(
-          activeTranslationTextStyle: p.activeTranslationTextStyle.copyWith(
-            fontSize: v,
+    if (p.showTranslation) ...[
+      _slider(
+        PresetControl.translationFontSize,
+        p.translationTextStyle.fontSize ?? 12,
+        8,
+        32,
+        (v) => update(
+          p.copyWith(
+            translationTextStyle: p.translationTextStyle.copyWith(fontSize: v),
           ),
         ),
+        unit: 'px',
       ),
-      unit: 'px',
-    ),
-    _slider(
-      PresetControl.translationSpacing,
-      p.translationSpacing,
-      0,
-      32,
-      (v) => update(p.copyWith(translationSpacing: v)),
-      unit: 'px',
-    ),
+      _slider(
+        PresetControl.activeTranslationFontSize,
+        _activeTranslation.fontSize ?? 12,
+        8,
+        36,
+        (v) => update(
+          p.copyWith(
+            activeTranslationTextStyle: p.activeTranslationTextStyle.copyWith(
+              fontSize: v,
+            ),
+          ),
+        ),
+        unit: 'px',
+      ),
+      _slider(
+        PresetControl.translationSpacing,
+        p.translationSpacing,
+        0,
+        32,
+        (v) => update(p.copyWith(translationSpacing: v)),
+        unit: 'px',
+      ),
+    ],
   ];
 
   List<Widget> _layout() => [
@@ -1002,7 +1009,7 @@ class _EditPresetState extends State<EditPreset> {
         _slider(
           PresetControl.floatPeriod,
           p.wordEffects.floatPeriod.inMilliseconds.toDouble(),
-          2400,
+          1000,
           10000,
           (v) => _wordEffects(floatPeriod: Duration(milliseconds: v.round())),
           unit: 'ms',

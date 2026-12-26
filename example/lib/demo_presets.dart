@@ -2,8 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'mist_backdrop.dart';
 import 'spatial_backdrops.dart';
 import 'studio_localizations.dart';
+
+const mistJade = Color(0xFFBCFFF5);
 
 /// Gallery metadata stays separate from the library's reusable configuration.
 class DemoPreset {
@@ -29,6 +32,13 @@ class DemoPreset {
   /// Optional scenery shared by the gallery, preview and immersive player.
   final Widget? backdrop;
   final LyricPreset preset;
+
+  bool get isMist => libraryName == 'mist';
+
+  // Keep the scene in sync with the editable text color, including undo,
+  // comparison and reset. Changing opacity alone preserves the palette.
+  bool usesJade(LyricPreset draft) =>
+      isMist && draft.activeTextStyle.color?.withValues(alpha: 1) == mistJade;
 }
 
 const curved3DPreset = LyricPreset(
@@ -185,6 +195,16 @@ final demoPresets = <DemoPreset>[
     accent: const Color(0xFFB3F5EF),
     background: const [Color(0xFF165564), Color(0xFF101B36), Color(0xFF38376D)],
     preset: spatialPreset,
+  ),
+  const DemoPreset(
+    id: 'mist',
+    name: StudioText('Mist', '雾光'),
+    libraryName: 'mist',
+    caption: StudioText('Soft focus · Haze', '朦胧聚焦 · 流雾'),
+    accent: Color(0xFFCECFFF),
+    background: [Color(0xFF575980), Color(0xFF222335)],
+    backdrop: MistBackdrop(jade: false),
+    preset: LyricPresets.mist,
   ),
   const DemoPreset(
     id: 'reel',

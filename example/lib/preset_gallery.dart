@@ -126,7 +126,7 @@ class _PresetCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.fade,
                     style: TextStyle(
-                      fontSize: item.id == 'editorial' ? 13 : 11,
+                      fontSize: item.isMist || item.id == 'editorial' ? 13 : 11,
                       color: item.accent,
                       fontWeight: active.fontWeight,
                       fontFamily: active.fontFamily,

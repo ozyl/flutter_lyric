@@ -90,6 +90,14 @@ control when the interlude countdown can begin.
 span the whole lyric paragraph, including wrapped rows. Word timing still
 controls how much of the gradient is visible and where the tail fades.
 
+### Translation visibility
+
+Existing presets keep showing translations. Set `showTranslation: false` on
+any preset to hide translations and their spacing in just that view. The
+controller keeps the translations available for other views. The new
+[Mist preset](api.md#雾光切句) hides translations by default. To display them,
+use `LyricPresets.mist.copyWith(showTranslation: true)`.
+
 ### Custom implementations
 
 Subclasses using `extends LyricPreset` or `extends LyricView` inherit the new
@@ -99,21 +107,24 @@ members. If you rely on the inherited implementations, no changes are needed.
 
 Dart requires an override to accept every named parameter that callers can
 pass to the base method, even optional ones. A 4.1 override will report
-`invalid_override`. Keep all existing parameters and add these two to the
+`invalid_override`. Keep all existing parameters and add these three to the
 named parameter list.
 
 ```diff
++  bool? showTranslation,
    LyricCountdown? countdown,
 +  LyricEdgeTransform? edgeTransform,
 +  LyricCamera? camera,
    LyricScrollAnimation? scrollAnimation,
 ```
 
-Pass `edgeTransform: edgeTransform` and `camera: camera` to `super.copyWith`.
+Pass `showTranslation: showTranslation`, `edgeTransform: edgeTransform` and
+`camera: camera` to `super.copyWith`.
 If you construct the result yourself, preserve the current values when the
 caller omits them.
 
 ```diff
++  showTranslation: showTranslation ?? this.showTranslation,
    countdown: countdown ?? this.countdown,
 +  edgeTransform: edgeTransform ?? this.edgeTransform,
 +  camera: camera ?? this.camera,
@@ -122,11 +133,14 @@ caller omits them.
 
 #### `implements LyricPreset`
 
-Update `copyWith` as above and provide four new getters. A class using
+Update `copyWith` as above and provide five new getters. A class using
 `implements` must supply even the getters that `LyricPreset` computes.
-For a preset that starts with both effects off, use these defaults.
+These defaults keep translations visible and both effects off.
 
 ```dart
+@override
+bool get showTranslation => true;
+
 @override
 LyricEdgeTransform get edgeTransform => const LyricEdgeTransform();
 
@@ -142,8 +156,9 @@ bool get hasCamera =>
     displayMode == LyricDisplayMode.activeLine && camera.enabled;
 ```
 
-If your class stores custom effects, return those values from `edgeTransform`
-and `camera` so later copies retain them.
+If your class stores its own translation preference or effects, return those
+values from `showTranslation`, `edgeTransform` and `camera` so later copies
+retain them.
 
 #### `implements LyricView`
 

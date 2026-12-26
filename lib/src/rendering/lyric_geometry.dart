@@ -61,9 +61,9 @@ class LyricGeometry {
 
   // Vertical padding reserves reading space for overlaid player controls.
   // Keep the actual viewport intact so a travelling lyric can cross it.
-  EdgeInsets get _cameraInsets {
+  EdgeInsets get _readingInsets {
     final padding = style.padding;
-    return preset.hasCamera &&
+    return (preset.hasCamera || style.mist != null) &&
             padding.isNonNegative &&
             padding.vertical < size.height
         ? padding
@@ -71,7 +71,7 @@ class LyricGeometry {
   }
 
   double get activeAnchorY {
-    final insets = _cameraInsets;
+    final insets = _readingInsets;
     return insets.top +
         preset.activeAnchor.resolve(size.height - insets.vertical);
   }
@@ -105,7 +105,7 @@ class LyricGeometry {
     final metric = layout.metric(index);
     final width = math.max(
         metric.activeWidth,
-        metric.line.translation?.isNotEmpty == true
+        metric.hasTranslation
             ? metric.activeTranslationTextPainter.width
             : 0.0);
     return Rect.fromLTWH(
@@ -115,7 +115,7 @@ class LyricGeometry {
   /// Preserve the reserved reading area with motion disabled. Only shrink
   /// text if the laid-out block itself is too tall. Never animate this fit.
   Matrix4? _staticFit(Rect rect) {
-    final insets = _cameraInsets;
+    final insets = _readingInsets;
     final height = size.height - insets.vertical;
     if (height <= 0) return null;
     final scale = math.min(1.0, height / rect.height);
@@ -138,9 +138,11 @@ class LyricGeometry {
     if (camera != null) {
       if (!camera.contains(index)) return null;
       return camera.projection(index, size,
-          Offset(size.width / 2, activeAnchorY), rect, _cameraInsets);
+          Offset(size.width / 2, activeAnchorY), rect, _readingInsets);
     }
-    if (preset.hasCamera && reduceMotion) return _staticFit(rect);
+    if (style.mist != null || (preset.hasCamera && reduceMotion)) {
+      return _staticFit(rect);
+    }
     if (!_hasLineTransform) return null;
     final anchor = following ? preset.activeAnchor : preset.selectionAnchor;
     final targetY = rect.top +
@@ -188,6 +190,7 @@ class LyricGeometry {
       required bool following,
       required LyricCameraFrame? camera,
       double sigma = 0,
+      double ripple = 0,
       bool cull = false,
       bool content = false}) {
     // A trailing silence can be active in the controller while the camera
@@ -215,6 +218,7 @@ class LyricGeometry {
         top: top,
         visual: state,
         sigma: sigma,
+        ripple: ripple,
         bounds: bounds,
         projection: matrix,
         stableHighlight: camera != null);

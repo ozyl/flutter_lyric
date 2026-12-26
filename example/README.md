@@ -25,10 +25,21 @@ translations come from the song files and stay in their original languages.
   inactive. They share lyric scrolling and row motion, leaving no space when
   hidden. The LRC preview retains the same hint. For interludes, plain LRC
   needs a blank timestamp to mark silence. Timed words can supply their own ends.
-- The gallery opens on Apple Music and offers **18 presets**. Seven come from
+- The gallery opens on Apple Music and offers **19 presets**. Eight come from
   `LyricPresets`. Studio defines the [other 11](lib/demo_presets.dart) using
   public APIs. **Copy config** exports their lyric settings as
   `LyricPresets.moss.copyWith(...)`. The stage backgrounds stay in Studio.
+- Choose **Mist** (雾光) for large, centered lyrics over drifting clouds.
+  Each lyric blurs away before the next comes into focus. Wrapped rows tilt
+  slightly and straighten as they appear. Characters keep floating as the
+  track plays. Adjust **Motion → Float amplitude** (动效 → 逐字悬浮) or
+  set it to zero to turn off the wave. In **Immersive** (沉浸播放), tap the palette to
+  switch from violet to jade and see a beam of light follow the playhead.
+  **Text → Show translation** (文字 → 显示译文) controls the translation in
+  each preset. Mist hides it by default. **Copy config** includes the text
+  colors and translation preference. Your app supplies the clouds and beam.
+  With Reduce Motion enabled, lyrics switch immediately, the clouds stay
+  still and the beam disappears.
 - For single-line camera motion, choose **Spatial** (空间), **Afterglow** (暮海)
   or **Prism** (棱镜). Spatial tints a star field with the current cover.
   Afterglow sets serif lyrics over a sunset at sea and starts with lines off.
@@ -88,9 +99,9 @@ translations come from the song files and stay in their original languages.
   a plain LRC preview for every preset. The preview shares the player clock and
   leaves the original document intact. LRC uses the next line as its end; the
   final line highlights as a whole when no end is known.
-- **17 line transitions:** basic fade/scale/slide/blur plus Rise, Paper, Spring,
-  Orbit, Pendulum, Zoom, Step, Drift and Focus dissolve. Each has a motion
-  description in the inspector. When a camera handles single-line transitions,
+- The inspector describes **18 line transitions**. In scrolling mode, **Mist**
+  uses a gentle fade and blur to keep neighboring lyrics readable.
+  When a camera handles single-line transitions,
   the inspector hides the transition picker. Focus dissolve
   preserves neighboring rows in lists and fully fades outgoing single entries.
 - Complete presets use distinct combinations: Moss rises, Aurora sweeps in arcs,
@@ -103,8 +114,10 @@ translations come from the song files and stay in their original languages.
   period/stagger and clear-while-browsing are all in the shared motion inspector.
   Changing a scroll curve preserves its duration behavior.
 - Studio enlarges lyrics and translations together when the lyric area exceeds
-  520 × 360 logical pixels, up to 1.6×. Each preview uses its own available
-  space. The inspector and exported code keep the original font sizes.
+  520 × 360 logical pixels, up to 1.6×. In single-line mode, Mist scales the
+  text up or down to fit about six Chinese characters per row on a phone.
+  Each preview uses its own available space. The inspector and exported
+  code keep the original font sizes.
 - Each control explains its visible effect. Tap its code icon for the matching
   `LyricPreset` API field. Layout distinguishes rewrapping with active/inactive
   font sizes from keeping wraps measured at the active text style. The latter
@@ -144,6 +157,7 @@ translations come from the song files and stay in their original languages.
 - `studio_state.dart`: independent drafts and bounded undo/redo histories.
 - `preset_gallery.dart`: one gallery with desktop cards and a mobile strip.
 - `show_lyric.dart`: live stage, anchor guide and lyric selection overlays.
+- [`mist_backdrop.dart`](lib/mist_backdrop.dart) draws Mist's clouds and playhead beam.
 - [`spatial_backdrops.dart`](lib/spatial_backdrops.dart) draws the five new
   3D and camera backgrounds independently of the playback clock.
 - [`spatial_player.dart`](lib/spatial_player.dart) overlays the controls on a

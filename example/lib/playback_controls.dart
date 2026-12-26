@@ -1,9 +1,29 @@
 // @dart=3.8
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_songs.dart';
+import 'mist_backdrop.dart';
 import 'studio_localizations.dart';
 import 'studio_theme.dart';
+
+/// The transport is supplied by the audio host. Give only the immersive
+/// Mist instance access to the scene's playback clock and palette.
+class MistTransport extends InheritedWidget {
+  const MistTransport({
+    super.key,
+    required this.controller,
+    required this.jade,
+    required super.child,
+  });
+
+  final LyricController controller;
+  final bool jade;
+
+  @override
+  bool updateShouldNotify(MistTransport oldWidget) =>
+      oldWidget.controller != controller || oldWidget.jade != jade;
+}
 
 class PlaybackControls extends StatefulWidget {
   const PlaybackControls({
@@ -32,6 +52,8 @@ class PlaybackControls extends StatefulWidget {
   final List<DemoSong> songs;
   final ValueChanged<DemoSong>? onSongSelected;
 
+  static const immersiveInset = 24.0;
+
   static bool singleRow(double width, {required bool compact}) =>
       width >= (compact ? 330 : 480);
 
@@ -46,6 +68,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final mist = context.dependOnInheritedWidgetOfExactType<MistTransport>();
     final accent = Theme.of(context).colorScheme.primary;
     final muted = dark ? Colors.white70 : studioMuted;
     final timeStyle = TextStyle(
@@ -96,10 +119,20 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                   : context.tr('Play', '播放'),
               onPressed: ready ? widget.onPlay : null,
               style: IconButton.styleFrom(
-                backgroundColor: dark ? accent : studioInk,
-                foregroundColor: dark ? const Color(0xFF071B2F) : Colors.white,
+                backgroundColor: mist != null
+                    ? Colors.transparent
+                    : dark
+                    ? accent
+                    : studioInk,
+                foregroundColor: dark && mist == null
+                    ? const Color(0xFF071B2F)
+                    : Colors.white,
                 minimumSize: dark ? Size.square(stacked ? 58 : 48) : null,
-                iconSize: dark ? 30 : null,
+                iconSize: mist != null
+                    ? 36
+                    : dark
+                    ? 30
+                    : null,
               ),
               icon: widget.loading
                   ? SizedBox(
@@ -132,26 +165,28 @@ class _PlaybackControlsState extends State<PlaybackControls> {
         );
         final track = Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: widget.song.coverAsset != null
-                  ? Image.asset(
-                      widget.song.coverAsset!,
-                      width: coverSize,
-                      height: coverSize,
-                      fit: BoxFit.cover,
-                    )
-                  : Container(
-                      width: coverSize,
-                      height: coverSize,
-                      color: dark ? Colors.white12 : studioInk,
-                      child: const Icon(
-                        Icons.music_note_rounded,
-                        color: Colors.white,
+            if (mist == null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: widget.song.coverAsset != null
+                    ? Image.asset(
+                        widget.song.coverAsset!,
+                        width: coverSize,
+                        height: coverSize,
+                        fit: BoxFit.cover,
+                      )
+                    : Container(
+                        width: coverSize,
+                        height: coverSize,
+                        color: dark ? Colors.white12 : studioInk,
+                        child: const Icon(
+                          Icons.music_note_rounded,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-            ),
-            const SizedBox(width: 10),
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,37 +242,74 @@ class _PlaybackControlsState extends State<PlaybackControls> {
           ],
           child: track,
         );
-        final progress = Row(
-          children: [
-            Text(
-              _time(Duration(milliseconds: position.round())),
-              style: timeStyle,
-            ),
-            Expanded(
-              child: SizedBox(
-                height: stacked ? 40 : 28,
-                child: Slider(
-                  key: const ValueKey('playback-slider'),
-                  value: position,
-                  max: max > 0 ? max : 1,
-                  semanticFormatterCallback: (v) =>
-                      _time(Duration(milliseconds: v.round())),
-                  onChangeStart: ready
-                      ? (v) => setState(() => _drag = v)
-                      : null,
-                  onChanged: ready ? (v) => setState(() => _drag = v) : null,
-                  onChangeEnd: ready
-                      ? (v) {
-                          widget.onSeek(Duration(milliseconds: v.round()));
-                          setState(() => _drag = null);
-                        }
-                      : null,
-                ),
-              ),
-            ),
-            Text(_time(widget.duration), style: timeStyle),
-          ],
+        final time = Text(
+          _time(Duration(milliseconds: position.round())),
+          style: timeStyle,
         );
+        final total = Text(_time(widget.duration), style: timeStyle);
+        const trackInset = 6.0;
+        final sliderHeight = stacked ? 40.0 : 28.0;
+        final slider = SizedBox(
+          height: sliderHeight,
+          child: Slider(
+            key: const ValueKey('playback-slider'),
+            padding: mist == null
+                ? null
+                : const EdgeInsets.symmetric(horizontal: trackInset),
+            value: position,
+            max: max > 0 ? max : 1,
+            semanticFormatterCallback: (v) =>
+                _time(Duration(milliseconds: v.round())),
+            onChangeStart: ready ? (v) => setState(() => _drag = v) : null,
+            onChanged: ready ? (v) => setState(() => _drag = v) : null,
+            onChangeEnd: ready
+                ? (v) {
+                    widget.onSeek(Duration(milliseconds: v.round()));
+                    setState(() => _drag = null);
+                  }
+                : null,
+          ),
+        );
+        final progress = mist == null
+            ? Row(
+                children: [
+                  time,
+                  Expanded(child: slider),
+                  total,
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      // Anchor the cone to the actual track, even while the
+                      // user scrubs without committing a seek to the player.
+                      if (ready && mist.jade)
+                        Positioned(
+                          left: -PlaybackControls.immersiveInset,
+                          right: -PlaybackControls.immersiveInset,
+                          bottom: sliderHeight / 2,
+                          height: MediaQuery.sizeOf(context).height * .58,
+                          child: MistBeam(
+                            controller: mist.controller,
+                            jade: true,
+                            duration: widget.duration,
+                            trackInset:
+                                trackInset + PlaybackControls.immersiveInset,
+                            fraction: _drag == null ? null : position / max,
+                          ),
+                        ),
+                      slider,
+                    ],
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [time, total],
+                  ),
+                ],
+              );
         final controls = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -287,11 +359,24 @@ class _PlaybackControlsState extends State<PlaybackControls> {
         if (dark) {
           return SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 2,
-              activeTrackColor: accent,
-              inactiveTrackColor: Colors.white24,
+              trackHeight: mist == null ? 2 : 1.5,
+              trackShape: mist == null
+                  ? null
+                  : const RectangularSliderTrackShape(),
+              activeTrackColor: mist == null
+                  ? accent
+                  : accent.withValues(alpha: .66),
+              inactiveTrackColor: mist == null
+                  ? Colors.white24
+                  : Colors.white38,
               thumbColor: accent,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+              thumbShape: mist == null
+                  ? const RoundSliderThumbShape(enabledThumbRadius: 5)
+                  : const RoundSliderThumbShape(
+                      enabledThumbRadius: 4.5,
+                      elevation: 0,
+                      pressedElevation: 0,
+                    ),
               overlayColor: accent.withValues(alpha: .14),
             ),
             child: controls,

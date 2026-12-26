@@ -9,6 +9,7 @@ import 'package:flutter_lyric/src/model/lyric_gap.dart';
 import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_songs.dart';
 import 'package:flutter_lyric_example/main.dart';
+import 'package:flutter_lyric_example/mist_backdrop.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
 import 'package:flutter_lyric_example/show_lyric.dart';
@@ -303,6 +304,39 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Mist beam and transport use the same clock in plain LRC', (
+    tester,
+  ) async {
+    final player = await _mount(tester, const Size(390, 844));
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.isMist));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('timing-mode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plain LRC').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mist-palette')));
+    await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
+    await tester.pumpAndSettle();
+    controls(tester).onPlay();
+    await tester.pump();
+    final beam = tester.widget<MistBeam>(find.byType(MistBeam));
+    expect(beam.controller.document!.lines.first.words, isNull);
+    player.position = const Duration(seconds: 31);
+    player._positions.add(player.position);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(beam.controller.position, player.position);
+    expect(controls(tester).position, player.position);
+    await select(tester, stay);
+    final next = tester.widget<MistBeam>(find.byType(MistBeam));
+    expect(next.controller, same(beam.controller));
+    expect(next.duration, controls(tester).duration);
+    expect(controls(tester).song, stay);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('immersive switches preserve moving and paused strokes', (
     tester,

@@ -119,7 +119,10 @@ class RenderLyricViewport extends RenderBox {
     final line = session.controller.activeLine;
     config.label = line == null
         ? ''
-        : [line.text, if (line.translation != null) line.translation!]
-            .join('\n');
+        : [
+            line.text,
+            if (session.preset.showTranslation && line.translation != null)
+              line.translation!
+          ].join('\n');
   }
 }

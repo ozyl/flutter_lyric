@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'demo_presets.dart';
 import 'demo_songs.dart';
 import 'edit_preset.dart';
 import 'preset_gallery.dart';
@@ -58,6 +59,26 @@ class _LyricStudioState extends State<LyricStudio> {
   LyricController get _controller => _plainLrc
       ? (_preview ??= StudioPreview(widget.controller)).controller
       : widget.controller;
+
+  bool get _immersive =>
+      _state.preset.hasCamera ||
+      (_state.selected.isMist &&
+          _state.preset.displayMode == LyricDisplayMode.activeLine);
+
+  void _toggleMist() {
+    final preset = _state.preset;
+    final current = preset.activeTextStyle;
+    final color = _state.selected.usesJade(preset)
+        ? _state.selected.accent
+        : mistJade;
+    _state.update(
+      preset.copyWith(
+        activeTextStyle: current.copyWith(
+          color: color.withValues(alpha: current.color?.a ?? 1),
+        ),
+      ),
+    );
+  }
 
   @override
   void didUpdateWidget(LyricStudio oldWidget) {
@@ -175,7 +196,7 @@ class _LyricStudioState extends State<LyricStudio> {
         body: ListenableBuilder(
           listenable: _state,
           builder: (context, _) {
-            if (_focus && _state.preset.hasCamera) {
+            if (_focus && _immersive) {
               return SpatialPlayer(
                 lyricViewKey: _spatialViewKey,
                 controller: _controller,
@@ -186,6 +207,7 @@ class _LyricStudioState extends State<LyricStudio> {
                 playback: widget.playback,
                 onLineTap: widget.onLineTap,
                 onExit: () => setState(() => _focus = false),
+                onToggleMist: _toggleMist,
                 onToggleLines: () {
                   final camera = _state.preset.camera;
                   _state.update(
@@ -450,14 +472,14 @@ class _LyricStudioState extends State<LyricStudio> {
           _guide,
           () => setState(() => _guide = !_guide),
         ),
-        if (_state.preset.hasCamera && width < 370)
+        if (_immersive && width < 370)
           IconButton.filled(
             key: const ValueKey('open-spatial-player'),
             tooltip: context.tr('Immersive', '沉浸播放'),
             onPressed: () => setState(() => _focus = true),
             icon: const Icon(Icons.fullscreen_rounded, size: 20),
           )
-        else if (_state.preset.hasCamera)
+        else if (_immersive)
           FilledButton.icon(
             key: const ValueKey('open-spatial-player'),
             onPressed: () => setState(() => _focus = true),
@@ -534,6 +556,7 @@ class _LyricStudioState extends State<LyricStudio> {
         ? _state.selected.preset.hasPerspective
         : _state.showArtwork,
     showHeader: showHeader,
+    onToggleMist: original || !_state.selected.isMist ? null : _toggleMist,
     onExitComparison: onExitComparison,
     key: original ? const ValueKey('original') : _draftKey,
     controller: _controller,

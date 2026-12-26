@@ -14,6 +14,7 @@ class LyricWordRasterCache {
   final _entries = LinkedHashMap<LyricWordLine, LyricWordRaster>();
   final _rejected = LinkedHashSet<LyricWordLine>();
   double? _pixelRatio;
+  bool _originalColors = false;
   int _bytes = 0;
   bool _supported = true;
 
@@ -22,11 +23,12 @@ class LyricWordRasterCache {
   int get debugBytes => _bytes;
 
   LyricWordRaster? get(LyricWordLine line, double pixelRatio,
-      {LyricLineTransition? transition}) {
+      {LyricLineTransition? transition, bool originalColors = false}) {
     if (!_supported || !pixelRatio.isFinite || pixelRatio <= 0) return null;
-    if (_pixelRatio != pixelRatio) {
+    if (_pixelRatio != pixelRatio || _originalColors != originalColors) {
       clear();
       _pixelRatio = pixelRatio;
+      _originalColors = originalColors;
     }
     if (_rejected.contains(line)) return null;
     final previous = _entries.remove(line);
@@ -106,7 +108,7 @@ class LyricWordRasterCache {
       canvas.translate(-slice.destination.left, -slice.destination.top);
       // The character clip is already inset from the cell by the gutter.
       character.clip(canvas);
-      line.mask.paint(canvas, Offset.zero);
+      (originalColors ? line.text : line.mask).paint(canvas, Offset.zero);
       canvas.restore();
     }
     final picture = recorder.endRecording();
@@ -251,7 +253,7 @@ class LyricWordRaster {
     canvas.drawImageRect(image, slice.source, slice.destination, _neutral);
   }
 
-  void paintCharacter(Canvas canvas, int ordinal, double lift, Paint paint) {
+  void paintCharacter(Canvas canvas, int ordinal, double lift, Paint? paint) {
     final slice = _slices[ordinal];
     canvas.save();
     try {
@@ -260,7 +262,8 @@ class LyricWordRaster {
       // pixel phase, preventing double coverage at mixed highlight boundaries.
       // Keep one physical pixel vertically for the bilinear motion footprint.
       slice.clip(canvas);
-      canvas.drawImageRect(image, slice.source, slice.destination, paint);
+      canvas.drawImageRect(
+          image, slice.source, slice.destination, paint ?? _neutral);
     } finally {
       canvas.restore();
     }

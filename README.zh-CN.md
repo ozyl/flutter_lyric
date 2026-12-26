@@ -109,23 +109,30 @@ LyricView(
 
 ## 选择样式
 
-组件库内置 7 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
+组件库内置 8 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
 
 | 预设 | 显示效果 |
 | --- | --- |
 | `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色 |
 | `LyricPresets.appleMusic` · Apple Music | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
 | `LyricPresets.cinema` · 银幕 | 只显示当前句和译文，切句时交叉淡入淡出，默认关闭交互 |
+| `LyricPresets.mist` · 雾光 | 大字居中，旧句虚化消失后新句逐渐清晰。各行缓缓回正后，文字继续逐字上下浮动 |
 | `LyricPresets.moss` · 苔原 | 中文歌词左对齐，当前句向上浮入，配浅绿色高亮 |
 | `LyricPresets.cascade` · 瀑布 | 相邻行依次移动，分三步停稳 |
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供 [11 种示例样式](example/lib/demo_presets.dart)，共可预览 18 个预设。点击「复制配置」即可导出歌词设置，生成的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。舞台背景由应用自行提供。
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供 [11 种示例样式](example/lib/demo_presets.dart)，共可预览 19 个预设。点击「复制配置」即可导出歌词设置，生成的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。舞台背景由应用自行提供。
 
 ### 沉浸播放
 
-在 Lyric Studio 选择「空间」「暮海」或「棱镜」，点击「沉浸播放」即可体验[全屏播放器](example/lib/spatial_player.dart)。「空间」用当前封面为星空着色。「暮海」用衬线字搭配海上落日，默认隐藏线条。「棱镜」用粗体字搭配折射光，默认显示线条、隐藏光点。
+在 Lyric Studio 选择「雾光」「空间」「暮海」或「棱镜」，点击「沉浸播放」即可体验[全屏播放器](example/lib/spatial_player.dart)。
+
+「雾光」在[流动的薄雾](example/lib/mist_backdrop.dart)中一次显示一句歌词。点击调色盘从紫色切换到青绿色，进度条上的光点会向上投出光束。普通 LRC 的逐行时间戳就能驱动[切句动画](doc/api.md#雾光切句)。暂停时画面定格，拖动进度条松手后，歌词会切换到对应时刻。
+
+「雾光」默认隐藏译文。用 `LyricPresets.mist.copyWith(showTranslation: true)` 即可显示双语。共用同一控制器的多个视图可以分别设置是否显示译文。
+
+另外三种预设带有运镜效果。「空间」用当前封面为星空着色。「暮海」用衬线字搭配海上落日，默认隐藏线条。「棱镜」用粗体字搭配折射光，默认显示线条、隐藏光点。
 
 预览时线条铺满卡片，歌词留在标题和底栏之间。全屏时歌词与线条可移到屏幕边缘，阅读时避开顶栏和播放控件。启用线条后，首句从右侧移入时，线条向两端展开。暂停或切换预览和沉浸播放会保留动画进度。末句唱完后向左移出，歌曲播完后线条收起。
 

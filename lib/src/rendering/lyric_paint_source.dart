@@ -17,6 +17,7 @@ class LyricPaintRow {
   final LyricLineVisualState visual;
   final double top;
   final double sigma;
+  final double ripple;
   final Rect bounds;
   final Matrix4? projection;
 
@@ -31,6 +32,7 @@ class LyricPaintRow {
     required this.visual,
     required this.top,
     required this.sigma,
+    this.ripple = 0,
     required this.bounds,
     this.projection,
     this.stableHighlight = false,

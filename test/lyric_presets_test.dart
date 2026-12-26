@@ -78,6 +78,7 @@ void main() {
     'Moss': LyricPresets.moss,
     'Aurora': LyricPresets.aurora,
     'Cinema': LyricPresets.cinema,
+    'Mist': LyricPresets.mist,
     'Apple Music': LyricPresets.appleMusic,
     'Cascade': LyricPresets.cascade,
     'Pulse': LyricPresets.pulse,

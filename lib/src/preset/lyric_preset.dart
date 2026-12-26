@@ -15,6 +15,9 @@ class LyricPreset extends PresetValue {
   final TextStyle textStyle;
   final TextStyle activeTextStyle;
   final TextStyle translationTextStyle;
+
+  /// Hide translations in this view without changing the shared document.
+  final bool showTranslation;
   final bool translationInheritsTextStyle;
   final TextStyle activeTranslationTextStyle;
   final Color? selectedTextColor;
@@ -80,6 +83,7 @@ class LyricPreset extends PresetValue {
     this.displayMode = LyricDisplayMode.scrollable,
     this.textStyle = const TextStyle(fontSize: 14),
     this.activeTextStyle = const TextStyle(fontSize: 18),
+    this.showTranslation = true,
     this.translationInheritsTextStyle = true,
     this.translationTextStyle = const TextStyle(fontSize: 12),
     this.activeTranslationTextStyle = const TextStyle(),
@@ -122,6 +126,7 @@ class LyricPreset extends PresetValue {
     TextStyle? textStyle,
     TextStyle? activeTextStyle,
     TextStyle? translationTextStyle,
+    bool? showTranslation,
     bool? translationInheritsTextStyle,
     TextStyle? activeTranslationTextStyle,
     Color? selectedTextColor,
@@ -191,6 +196,7 @@ class LyricPreset extends PresetValue {
       textStyle: textStyle ?? this.textStyle,
       activeTextStyle: activeTextStyle ?? this.activeTextStyle,
       translationTextStyle: translationTextStyle ?? this.translationTextStyle,
+      showTranslation: showTranslation ?? this.showTranslation,
       translationInheritsTextStyle:
           translationInheritsTextStyle ?? this.translationInheritsTextStyle,
       activeTranslationTextStyle:
@@ -244,6 +250,7 @@ class LyricPreset extends PresetValue {
         textStyle,
         activeTextStyle,
         translationTextStyle,
+        showTranslation,
         translationInheritsTextStyle,
         activeTranslationTextStyle,
         selectedTextColor,

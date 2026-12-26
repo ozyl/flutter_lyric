@@ -1,0 +1,324 @@
+import 'dart:ui' as ui;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
+import 'package:flutter_lyric/src/view/lyric_viewport.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'test_support.dart';
+
+class _Canvas implements Canvas {
+  final slopes = <double>[];
+  int layers = 0;
+  @override
+  void skew(double sx, double sy) => slopes.add(sy);
+  @override
+  void saveLayer(Rect? bounds, Paint paint) => layers++;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+void main() {
+  const mist = LyricPresets.mist;
+  const lyrics = '[00:00]Start\n[00:02]Letters in the morning fog\n[00:05]Last';
+  testWidgets('Mist still tilts and focuses with character float turned off',
+      (tester) async {
+    final controller = LyricController()..load(lyrics);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller,
+        preset: mist.copyWith(wordEffects: const LyricWordEffects())));
+    final s = session(tester);
+    Future<void> seek(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+    }
+
+    _Canvas record() {
+      final canvas = _Canvas();
+      s.painter!.paint(canvas, s.size);
+      return canvas;
+    }
+
+    expect(s.paintRows.single.visual.opacity, 1);
+    await seek(1875);
+    expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
+    expect(s.blurFor(0), closeTo(4, .01));
+    await seek(2000);
+    expect(s.paintRows, isEmpty);
+    expect(s.visibleIndices, [1]);
+    expect(s.layoutFor(0), isNull);
+    await seek(2200);
+    final entrance = s.paintRows.single;
+    expect(entrance.visual.opacity, inExclusiveRange(0, 1));
+    expect(entrance.sigma, inExclusiveRange(0, 8));
+    expect(entrance.ripple, greaterThan(.5));
+    expect(record().layers, 1);
+    await tester.pump(const Duration(seconds: 5));
+    expect(s.paintRows.single.visual, entrance.visual);
+    expect(s.paintRows.single.ripple, entrance.ripple);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    await seek(2450);
+    expect(s.blurFor(1), 0);
+    final straightening = record();
+    expect(straightening.layers, 0);
+    expect(straightening.slopes.first, greaterThan(0));
+    expect(straightening.slopes.last, lessThan(0));
+    await seek(2800);
+    expect(record().slopes, isEmpty);
+    expect(s.layout, same(entrance.layout));
+    final viewport =
+        tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
+    controller.setPosition(const Duration(seconds: 4));
+    expect(viewport.debugNeedsPaint, isFalse);
+    await seek(9000);
+    expect(s.paintRows.single.index, 2);
+    await seek(2200);
+    expect(s.paintRows.single.visual, entrance.visual);
+    expect(s.paintRows.single.ripple, entrance.ripple);
+    expect(s.visibleIndices, [1]);
+  });
+
+  testWidgets('Mist floats across wraps after focus and freezes on pause',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]Start\n[00:02]AAAAAAAAAAAA\n[00:09]End')
+      ..setPosition(const Duration(milliseconds: 2450));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(devicePixelRatio: 1),
+        child: host(controller, preset: mist)));
+    final s = session(tester);
+    final viewport =
+        tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
+    final canvas = _Canvas();
+    s.painter!.paint(canvas, s.size);
+    expect(canvas.slopes.first, greaterThan(0));
+    expect(canvas.slopes.last, lessThan(0));
+    if (s.wordRasterCache.supported) {
+      expect(s.wordRasterCache.debugEntryCount, 1);
+      expect(canvas.layers, 0);
+    }
+
+    // Measure the actual alpha centers of the two rows of six Ahem glyphs.
+    // This catches a float sampled by the controller but skipped by paint.
+    Future<List<double>> centers() async {
+      final recorder = ui.PictureRecorder();
+      s.painter!.paint(Canvas(recorder), s.size);
+      final picture = recorder.endRecording();
+      final values = await tester.runAsync(() async {
+        final image = await picture.toImage(400, 240);
+        disposeNative(picture);
+        final data = (await image.toByteData())!.buffer.asUint8List();
+        disposeNative(image);
+        return List.generate(12, (i) {
+          final x = 60 + (i % 6) * 56;
+          final top = (i ~/ 6) * 120;
+          var weight = 0.0, sum = 0.0;
+          for (var y = top; y < top + 120; y++) {
+            final alpha = data[(400 * y + x) * 4 + 3];
+            weight += alpha;
+            sum += alpha * y;
+          }
+          return sum / weight;
+        });
+      });
+      return values!;
+    }
+
+    final layout = s.layout;
+    const start = Duration(milliseconds: 3140);
+    final period = mist.wordEffects.floatPeriod;
+    controller.setPosition(start);
+    await tester.pump();
+    expect(s.paintRows.single.ripple, 0);
+    expect(s.characterFloatLift(1, 0), closeTo(0, .001));
+    expect(s.characterFloatLift(1, 4), closeTo(1.6, .02));
+    final before = await centers();
+    await tester.pump(const Duration(seconds: 2));
+    expect(await centers(), before);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    controller.setPosition(start + period ~/ 2);
+    expect(viewport.debugNeedsPaint, isTrue);
+    await tester.pump();
+    final after = await centers();
+    for (var i = 0; i < before.length; i++) {
+      expect(
+          after[i] - before[i], closeTo(-2 * s.characterFloatLift(1, i), .1));
+    }
+    expect(after[4] - before[4], greaterThan(3));
+    expect(after[11] - before[11], lessThan(-3));
+    expect(s.layout, same(layout));
+    controller.setPosition(start + period);
+    await tester.pump();
+    expect(await centers(), before);
+    controller.setPosition(const Duration(seconds: 10));
+    await tester.pump();
+    controller.setPosition(start);
+    await tester.pump();
+    expect(await centers(), before);
+  });
+
+  testWidgets('Short cues, duplicate timestamps, retiming and reduced motion',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]A\n[00:02]B\n[00:02]C\n[00:02.30]D')
+      ..setPosition(const Duration(milliseconds: 2200));
+    addTearDown(controller.dispose);
+    Future<void> show(LyricPreset preset, {bool reduce = false}) =>
+        tester.pumpWidget(MediaQuery(
+            data: MediaQueryData(disableAnimations: reduce),
+            child: host(controller, preset: preset)));
+    await show(mist);
+    final s = session(tester);
+    expect(s.visibleIndices, [2]);
+    expect(s.characterFloatLift(2, 0), isNot(0));
+    expect(s.paintRows.single.ripple, 0);
+    expect(s.paintRows.single.visual.opacity, 1);
+    controller.setPosition(const Duration(milliseconds: 2270));
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, inExclusiveRange(0, 1));
+    await show(mist, reduce: true);
+    expect(s.characterFloatLift(2, 0), 0);
+    expect(s.paintRows.single.visual.opacity, 1);
+    expect(s.blurFor(2), 0);
+
+    final instant = mist.copyWith(
+        lineTransition: LyricLineTransitions.mist.copyWith(
+            enterDuration: Duration.zero, exitDuration: Duration.zero));
+    await show(instant);
+    controller.setPosition(const Duration(milliseconds: 2300));
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, 1);
+    expect(s.paintRows.single.ripple, 0);
+    controller.setPosition(const Duration(milliseconds: 2450));
+    await show(mist.copyWith(
+        lineTransition: LyricLineTransitions.mist
+            .copyWith(enterDuration: const Duration(milliseconds: 300))));
+    expect(s.paintRows.single.ripple, closeTo(.5, .001));
+    await show(mist.copyWith(camera: const LyricCamera.spatial()));
+    expect(s.cameraFrame, isNotNull);
+    expect(s.paintRows.every((row) => row.ripple == 0), isTrue);
+    await show(mist.copyWith(displayMode: LyricDisplayMode.scrollable));
+    expect(s.cameraFrame, isNull);
+    expect(s.visualState(2).opacity, greaterThan(.4));
+    expect(s.blurFor(2), lessThan(2));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Mist exits before a countdown and a timed ending',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      LyricLine(
+          start: Duration.zero, end: const Duration(seconds: 2), text: 'Here'),
+      LyricLine(
+          start: const Duration(seconds: 6),
+          end: const Duration(seconds: 9),
+          text: 'There'),
+    ]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: mist));
+    final s = session(tester);
+    controller.setPosition(const Duration(milliseconds: 2875));
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pump();
+    expect(s.hasCountdown, isTrue);
+    expect(s.paintRows, isEmpty);
+    controller.setPosition(const Duration(milliseconds: 8875));
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
+    controller.setPosition(const Duration(seconds: 9));
+    await tester.pump();
+    expect(s.paintRows, isEmpty);
+  });
+
+  testWidgets(
+      'Translations are per view, including layout, words and semantics',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]A\n[00:02]B', translation: '[00:00]Hello\n[00:02]World');
+    addTearDown(controller.dispose);
+    final semantics = tester.ensureSemantics();
+    final original = controller.document;
+    final bilingual = mist.copyWith(showTranslation: true);
+    expect(bilingual, isNot(mist));
+    expect(bilingual.copyWith(showTranslation: false), mist);
+    expect(const LyricPreset().showTranslation, isTrue);
+    for (final preset in [
+      mist,
+      bilingual,
+      LyricPresets.appleMusic.copyWith(showTranslation: false),
+      mist
+    ]) {
+      await tester.pumpWidget(host(controller, preset: preset));
+      final s = session(tester);
+      final layout = s.layout!;
+      final line = layout.metric(0);
+      // The replacement SemanticsController API is unavailable in Flutter 2.
+      // ignore: deprecated_member_use
+      final label = tester.getSemantics(find.byType(LyricViewport)).label;
+      expect(label, preset.showTranslation ? 'A\nHello' : 'A');
+      expect(line.hasTranslation, preset.showTranslation);
+      expect(
+          layout.wordLine(0, true).translation != null, preset.showTranslation);
+      if (preset.showTranslation) {
+        expect(layout.getLineHeight(true, 0), greaterThan(line.activeHeight));
+      } else {
+        expect(line.activeTranslationHeight, 0);
+        expect(line.translationHeight, 0);
+      }
+      expect(controller.document, same(original));
+      expect(controller.activeLine!.translation, 'Hello');
+    }
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Timed masks stay level before and after the first word',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[1000,3000]Sunrise(1300,1200) over the bay(2500,1500)')
+      ..setPosition(const Duration(milliseconds: 1200));
+    addTearDown(controller.dispose);
+    final preset =
+        mist.copyWith(highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)));
+    await tester.pumpWidget(host(controller, preset: preset));
+    final s = session(tester);
+    final word = s.layout!.wordLine(0, true).segments.first;
+    expect(s.paintRows.single.sigma, greaterThan(0));
+    expect(s.paintRows.single.ripple, 0);
+    expect(word.progress(s.positionFor(0)), 0);
+    expect(s.characterFloatLift(0, 0), isNot(0));
+    controller.setPosition(const Duration(milliseconds: 1500));
+    await tester.pump();
+    expect(word.progress(s.positionFor(0)), greaterThan(0));
+    expect(s.paintRows.single.ripple, 0);
+    await tester.pumpWidget(host(controller,
+        preset: preset.copyWith(wordEffects: const LyricWordEffects())));
+    expect(s.highlightWidth, greaterThan(0));
+    expect(s.paintRows.single.ripple, 0);
+    await tester.pumpWidget(host(controller, preset: mist));
+    expect(s.paintRows.single.ripple, greaterThan(0));
+  });
+
+  testWidgets('Wrapped paragraphs fit between reserved controls on resize',
+      (tester) async {
+    final controller = LyricController()
+      ..load(lyrics)
+      ..setPosition(const Duration(seconds: 3));
+    addTearDown(controller.dispose);
+    final inset =
+        mist.copyWith(padding: const EdgeInsets.fromLTRB(18, 45, 18, 90));
+    for (final size in const [Size(360, 510), Size(220, 215), Size(670, 400)]) {
+      await tester.pumpWidget(host(controller, preset: inset, size: size));
+      final s = session(tester);
+      final bounds = s.contentRect(1);
+      expect(bounds.top, greaterThanOrEqualTo(44.99));
+      expect(bounds.bottom, lessThanOrEqualTo(size.height - 89.99));
+      expect(bounds.center.dy, closeTo((size.height - 45) / 2, .01));
+      expect(bounds.width, greaterThan(0));
+    }
+  });
+}

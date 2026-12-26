@@ -27,6 +27,7 @@ const _transitions = <String, LyricLineTransition>{
   'drift': LyricLineTransitions.drift,
   'focus': LyricLineTransitions.focus,
   'cinematic': LyricLineTransitions.cinematic,
+  'mist': LyricLineTransitions.mist,
 };
 
 const _curves = <String, Curve>{
@@ -85,6 +86,7 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
   }
 
   add('displayMode', preset.displayMode, base.displayMode, literal);
+  add('showTranslation', preset.showTranslation, base.showTranslation, literal);
   add('textStyle', preset.textStyle, base.textStyle, _textStyle);
   add(
     'activeTextStyle',

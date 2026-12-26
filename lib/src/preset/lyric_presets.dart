@@ -9,6 +9,37 @@ import 'lyric_line_transitions.dart';
 /// Customize any style with [LyricPreset.copyWith]. Backgrounds, audio playback
 /// and selection controls belong to the application, not the preset.
 abstract class LyricPresets {
+  /// Mist / 雾光: one large paragraph emerges from the haze. Both focus
+  /// and the continuing wave across characters follow playback position.
+  static const LyricPreset mist = LyricPreset(
+    displayMode: LyricDisplayMode.activeLine,
+    textStyle: TextStyle(fontSize: 24, color: Color(0xFFCECFFF)),
+    activeTextStyle: TextStyle(
+        fontSize: 56,
+        fontWeight: FontWeight.w800,
+        height: 1.4,
+        color: Color(0xFFCECFFF)),
+    showTranslation: false,
+    translationTextStyle:
+        TextStyle(fontSize: 18, height: 1.35, color: Color(0xDAFFFFFF)),
+    padding: EdgeInsets.symmetric(horizontal: 24),
+    lineSpacing: 0,
+    translationSpacing: 10,
+    countdown: LyricCountdown(
+        dotSize: 8, dotSpacing: 12, spacing: 0, color: Color(0xFFCECFFF)),
+    edgeFade: LyricEdgeFade.none(),
+    scrollAnimation: LyricScrollAnimation.none(),
+    lineTransition: LyricLineTransitions.mist,
+    wordEffects: LyricWordEffects(
+        floatMode: LyricFloatMode.all,
+        floatAmplitude: 1.6,
+        floatPeriod: Duration(milliseconds: 1570),
+        floatStagger: Duration(milliseconds: 105)),
+    interactive: false,
+    selectionSnapMode: LyricSelectionSnapMode.none,
+    resumeDelay: null,
+  );
+
   /// Fixed wrapping, delayed row motion, distance blur and timed word lift.
   static const LyricPreset appleMusic = LyricPreset(
     countdown: LyricCountdown(

@@ -46,6 +46,7 @@ const LyricView({
 | displayMode | LyricDisplayMode | scrollable；activeLine 仅显示当前歌词条目，可换行并包含翻译 |
 | textStyle | TextStyle | fontSize: 14，合并 DefaultTextStyle |
 | activeTextStyle | TextStyle | fontSize: 18，合并已解析 textStyle |
+| showTranslation | bool | 默认 true，雾光默认 false。隐藏译文时不为译文和间距留位，不改变共享文档或其他视图 |
 | translationTextStyle | TextStyle | fontSize: 12，合并已解析 textStyle，支持用 `color` 或 `foreground` 设置译文颜色 |
 | activeTranslationTextStyle | TextStyle | 空样式，合并已解析 translationTextStyle；允许完整字体微调 |
 | selectedTextColor | Color? | null，回退到当前行颜色 |
@@ -97,7 +98,7 @@ preset.copyWith(
 
 吸附和恢复计时独立：afterScroll 等滚动停止后开始吸附倒计时；onDragPause 也允许拖动停顿时吸附；手指仍在拖动中时直接校正位置，以保留当前手势，松手后的吸附使用 scrollAnimation。resumeDelay 从本次浏览停止后计时。若恢复先发生，会取消尚未执行的吸附。新的手动交互重新开始计时。
 
-组件库内置以下七种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
+组件库内置以下八种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
 
 | 预设 | 文字与布局 | 高亮与动效 |
 | --- | --- | --- |
@@ -108,6 +109,7 @@ preset.copyWith(
 | `LyricPresets.pulse`（跃动） | 居中、固定折行、30px 主句 | 180ms / 5px 逐字上弹、弹簧回落，不启用悬浮 |
 | `LyricPresets.drift`（浮游） | 居中、固定折行、26px 主句、宽松行距 | ±2px 悬浮、7.2s 周期、斜向缓慢漂移 |
 | `LyricPresets.cinema`（银幕） | 仅当前条目，当前句 32 / 译文 14，译文间距 18 | 暖色逐字高亮，雾化对焦与交叉淡出；无滚动、无边缘淡出，默认不可交互 |
+| `LyricPresets.mist`（雾光） | 单句居中，当前句 56、w800，译文 18（默认隐藏），左右各留 24 | [虚化切句、分行回正、逐字悬浮](#雾光切句)，默认关闭逐字高亮和交互 |
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
 
@@ -326,13 +328,14 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 | `drift` | 余韵漂移 | 缓慢斜向运动，退出方向反转 |
 | `focus` | 雾化交叠（列表） | 略大的邻行缩小至正常尺寸并对焦，其他行保持可读 |
 | `cinematic` | 雾化交叠（单行） | 新句由远及近，旧句缩小淡出。焦点先于淡入淡出完成交接，默认入场 440 毫秒、退场 400 毫秒 |
+| `mist` | [雾光](#雾光切句) | 单句模式下，旧句在下一句开始前虚化消失，新句逐渐清晰，折行后的文字从轻微倾斜回到水平 |
 
 基础选项为 `none`、`classic`、`fade`、`scale`、`slide`、`blur`、`slideFade` 和
-`appleMusic`。Studio 共展示 17 个选项；雾化交叠根据当前显示模式选择 `focus`
+`appleMusic`。Studio 共展示 18 个选项。雾化交叠根据当前显示模式选择 `focus`
 或 `cinematic`。直接使用库时，`cinematic` 适合 `activeLine`，其失活透明度为 0。
 
 内置预设的默认切句动画为苔原 → rise，极光 → orbit，Apple Music → appleMusic，
-瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic。
+瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic，雾光 → mist。
 Studio 的「3D 曲面」「滚筒」「消失点」「折扇」分别使用 `fade`、`scale`、`slideFade`、`drift`。
 「字刊」「霓虹」「来信」「频率」分别使用 `paper`、`zoom`、`pendulum`、`step`。
 「空间」「暮海」「棱镜」由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
@@ -361,13 +364,39 @@ final custom = LyricLineTransition.custom((context) {
 
 连续切句从当前视觉状态重新定向，退场逐字进度冻结在上次采样的位置。没有 seek 原因字段，因此所有播放索引变化使用同一策略，不猜测是否为自然播放或播放器 seek。点击调用业务回调，可触发行波浪；恢复跟随和主动定位复用同一滚动策略。超过 jumpScrollThreshold 时清除残留行间位移，直接定位。双样式模式保留两套字体的折行/行高变化；要求长句切换时完全保持段落几何时使用 fixed。
 
-`activeLine` 使用带淡出的效果（失活 opacity < 1）或自定义回调时，每行从自身开始退场时计时，经过 `exitDuration` 后释放段落。连续切句不会延长其他行的退场时间。例如从第 0 行快速切到第 1 行再切到第 2 行，第 0 行的退场回调仍保留 `previousActiveIndex == 0` 和 `activeIndex == 1`，进度继续推进。要获取最新播放行，请读取 `controller.activeLineIndex`。
+除[雾光切句](#雾光切句)外，`activeLine` 使用带淡出的效果（失活 opacity < 1）或自定义回调时，每行从自身开始退场时计时，经过 `exitDuration` 后释放段落。连续切句不会延长其他行的退场时间。例如从第 0 行快速切到第 1 行再切到第 2 行，第 0 行的退场回调仍保留 `previousActiveIndex == 0` 和 `activeIndex == 1`，进度继续推进。要获取最新播放行，请读取 `controller.activeLineIndex`。
 
 退场中切回旧句，会复用段落并从当前视觉状态重新入场。倒计时出现时会结束所有旧句的退场动画，倒计时结束后只显示新句。Cinema 默认使用交叉淡出，退场完成后只保留当前条目。
 
-开启 `MediaQueryData.disableAnimations` 或关闭 `TickerMode` 会收敛动画，悬浮时钟停止；暂停播放器不会停止悬浮。上弹使用播放时间，悬浮使用本视图时钟，两者不推动播放。
+开启 `MediaQueryData.disableAnimations` 或关闭 `TickerMode` 会停止悬浮。上弹使用播放时间。悬浮通常使用视图时钟，播放暂停时仍会继续。[雾光单句模式](#雾光切句)的悬浮跟随播放时间，暂停时定格。
 
 未启用逐字效果时不建立字素缓存；字词/字素分片按需复用已排版段落。普通帧不重新测量文字。CPU picture recording benchmark 不能验证 GPU 模糊、离屏层或悬浮合成的开销，实际设备仍需 profile。
+
+### 雾光切句
+
+将 `LyricView` 的 `preset` 设为 `LyricPresets.mist` 即可使用。普通 LRC 只需逐行时间戳。暂停时动画定格，跳转时直接显示目标时间对应的画面。
+
+默认情况下，旧句在下一句开始前的 250 毫秒内虚化淡出。新句从自己的时间戳开始显现，约 420 毫秒后清晰，折行后的文字在入场的 780 毫秒内逐渐回正。短句会自动缩短过渡时间。播放开始时已经生效的首句直接清晰显示。
+
+各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。预设使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将振幅设为 0 或用 `LyricPresets.mist.copyWith(wordEffects: const LyricWordEffects())` 可单独关闭悬浮。
+
+遇到间奏倒计时，旧句会在圆点出现前淡出。末句有明确结束时间时会在结束前淡出。普通 LRC 可在末尾补一个空时间戳指定退场时机。
+
+下面的示例开启译文显示，并缩短入场和退场时间。主句和译文过高时会一起缩小，保留上下 `padding`。
+
+```dart
+final mist = LyricPresets.mist.copyWith(
+  showTranslation: true,
+  lineTransition: LyricLineTransitions.mist.copyWith(
+    enterDuration: const Duration(milliseconds: 600),
+    exitDuration: const Duration(milliseconds: 180),
+  ),
+);
+```
+
+开启逐字高亮或上弹后，入场时跳过分行倾斜，保留淡化、对焦和已配置的悬浮。在 `scrollable` 模式下，`LyricLineTransitions.mist` 只改变透明度和模糊程度。单句模式下启用[空间运镜](#lyriccamera)时由镜头接管切句。
+
+系统开启「减少动态效果」时会跳过雾光切句。Studio 的[云雾背景和进度条光束](../example/lib/mist_backdrop.dart)由示例应用绘制，此时背景静止，光束隐藏。
 
 ## Builder 上下文
 

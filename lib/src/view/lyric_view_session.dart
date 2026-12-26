@@ -8,6 +8,7 @@ import '../controller/lyric_controller.dart';
 import '../model/lyric_gap.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
+import '../preset/mist_transition.dart';
 import '../rendering/lyric_camera.dart';
 import '../rendering/lyric_countdown_painter.dart';
 import '../rendering/lyric_geometry.dart';
@@ -40,6 +41,7 @@ class LyricViewSession extends ChangeNotifier
   late LyricGeometry _geometry;
   List<LyricPaintRow>? _settledRows;
   SpatialScene? _scene;
+  MistFrame? _mist;
   SpatialScene? get spatialScene => _scene;
   LyricCameraFrame? get cameraFrame => _scene?.frame;
   bool paintLinesInScene = false;
@@ -119,7 +121,8 @@ class LyricViewSession extends ChangeNotifier
   bool get hasCountdown => _countdownGap != null;
   int? get countdownNextIndex => _countdownGap?.nextIndex;
   bool get activeOnly => preset.displayMode == LyricDisplayMode.activeLine;
-  bool get animateTransitions => _enabled && !reduceMotion && _scene == null;
+  bool get animateTransitions =>
+      _enabled && !reduceMotion && _scene == null && _style!.mist == null;
   bool get uniformActivity => cameraFrame != null;
 
   LyricLayout? layoutFor(int index) {
@@ -198,6 +201,30 @@ class LyricViewSession extends ChangeNotifier
     _transitions.clearFrame();
   }
 
+  MistFrame? _sampleMist() {
+    final mist = _style?.mist;
+    if (mist == null || _active < 0 || !_enabled) return null;
+    final lines = controller.document!.lines;
+    final line = lines[_active];
+    Duration? end = line.end;
+    if (_active + 1 < lines.length) {
+      end = lines[_active + 1].start;
+      // An interlude replaces the current paragraph before the next lyric.
+      final gap =
+          _gaps?.at(end - const Duration(microseconds: 1), preset.countdown);
+      if (gap != null) end = gap.displayStart(preset.countdown);
+    } else if (end != null && end <= line.start) {
+      end = null;
+    }
+    final position = controller.effectivePosition;
+    if (reduceMotion) {
+      return end != null && position >= end
+          ? MistFrame.hidden
+          : MistFrame.still;
+    }
+    return mist.sample(position, line.start, end);
+  }
+
   void configure(ResolvedPreset style,
       {bool enabled = true, bool disableAnimations = false}) {
     final old = _style;
@@ -245,6 +272,7 @@ class LyricViewSession extends ChangeNotifier
       _pendingFollow = following;
     }
     _syncScene();
+    _mist = _sampleMist();
     if (motionChanged && value.hasCamera) _viewport.invalidate();
     if (changed || (motionChanged && (!enabled || reduceMotion))) {
       _finishAnimations();
@@ -313,6 +341,7 @@ class LyricViewSession extends ChangeNotifier
     if (_disposed) return;
     _words.sync(_offset != null &&
         characterFloatEnabled &&
+        _style!.mist == null &&
         !isEmpty &&
         cameraFrame?.textOffscreen != true &&
         visibleIndices.any(_hasFloatingCharacters));
@@ -339,8 +368,12 @@ class LyricViewSession extends ChangeNotifier
   double activity(int index) => visualState(index).activity;
   double get focus => _transitions.focus;
   LyricLineVisualState visualState(int index) =>
-      _transitions.visualState(index);
-  double blurFor(int index) => _transitions.blurFor(index);
+      index == _active && _mist != null
+          ? _mist!.visual
+          : _transitions.visualState(index);
+  double blurFor(int index) => index == _active && _mist != null
+      ? _mist!.visual.blurSigma
+      : _transitions.blurFor(index);
 
   Iterable<int> get visibleIndices sync* {
     if (activeOnly) {
@@ -509,12 +542,15 @@ class LyricViewSession extends ChangeNotifier
       _animateFollow = !activeOnly;
     }
     _syncScene(newDocument: documentChanged);
+    final previousMist = _mist;
+    _mist = _sampleMist();
     if (documentChanged || activeChanged || countdownChanged) {
       _settledRows = null;
       _present();
     } else if (!needsLayout &&
         !hasCountdown &&
         cameraFrame == null &&
+        identical(previousMist, _mist) &&
         !preset.wordEffects.enabled &&
         (!preset.highlight.enabled ||
             controller.activeLine?.words?.isNotEmpty != true)) {
@@ -581,6 +617,13 @@ class LyricViewSession extends ChangeNotifier
         state: visual,
         following: following,
         camera: cameraFrame,
+        // The float follows the tilting row. Timed highlights and pop keep
+        // level baselines, even before the first word.
+        ripple: _mist != null &&
+                !preset.highlight.enabled &&
+                preset.wordEffects.lift == 0
+            ? _mist!.ripple
+            : 0,
         sigma: cull ? blurFor(index) : 0,
         cull: cull,
         content: content);

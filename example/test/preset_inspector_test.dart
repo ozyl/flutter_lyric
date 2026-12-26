@@ -150,6 +150,66 @@ void main() {
     },
   );
 
+  testWidgets('Mist exports translation visibility and adjusted focus timing', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    state.select(demoPresets.singleWhere((p) => p.id == 'mist'));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('toggle-showTranslation'));
+    await tester.scrollUntilVisible(toggle, 150);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(state.preset.showTranslation, isTrue);
+    await tester.tap(find.text('动效'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('choice-lineTransition-mist')),
+      findsOneWidget,
+    );
+    final slider = find.byKey(const ValueKey('slider-enterDuration'));
+    await tester.scrollUntilVisible(slider, 300);
+    tester.widget<Slider>(slider).onChanged!(600);
+    await tester.pumpAndSettle();
+    final code = exportPreset(state.selected, state.preset);
+    expect(code, contains('LyricPresets.mist.copyWith('));
+    expect(code, contains('showTranslation: true'));
+    expect(code, contains('LyricLineTransitions.mist.copyWith('));
+    expect(code, contains('enterDuration: Duration(milliseconds: 600)'));
+    state.reset();
+    expect(
+      exportPreset(state.selected, state.preset),
+      contains('LyricPresets.mist;'),
+    );
+  });
+
+  testWidgets('Mist exposes and exports the full-line float controls', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    state.select(demoPresets.singleWhere((p) => p.id == 'mist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('动效'));
+    await tester.pumpAndSettle();
+    final amplitude = find.byKey(const ValueKey('slider-floatAmplitude'));
+    await tester.scrollUntilVisible(amplitude, 200);
+    await tester.pumpAndSettle();
+    expect(find.text('当前句全部文字').hitTestable(), findsOneWidget);
+    expect(find.text('1570 ms'), findsOneWidget);
+    final period = find.byKey(const ValueKey('slider-floatPeriod'));
+    final slider = tester.widget<Slider>(period);
+    expect(slider.value, 1570);
+    slider.onChanged!(1800);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(period).value, 1800);
+    final code = exportPreset(state.selected, state.preset);
+    expect(code, contains('floatAmplitude: 1.6'));
+    expect(code, contains('floatMode: LyricFloatMode.all'));
+    expect(code, contains('floatPeriod: Duration(milliseconds: 1800)'));
+    expect(code, contains('floatStagger: Duration(milliseconds: 105)'));
+  });
+
   testWidgets('an open code preview follows the system locale', (tester) async {
     final dispatcher = tester.binding.platformDispatcher;
     addTearDown(dispatcher.clearLocalesTestValue);
