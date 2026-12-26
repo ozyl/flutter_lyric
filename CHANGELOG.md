@@ -22,6 +22,7 @@
 ### Fixed
 
 * Keep one highlight gradient across the lyric in Prism and other presets that animate words or characters. Splitting a lyric into timed words no longer restarts the gradient.
+* Keep the bottoms of letters like y, j and g attached to lifted words when lyrics wrap with tight line spacing.
 * Preserve the progress of paused spatial lines across hidden routes and countdowns.
 * Start the final spatial lyric’s exit at the later of the line and word end times. If neither is available, use the first trailing blank timestamp or four seconds after the lyric starts, whichever comes first.
 * With reduced motion enabled, shrink the static spatial lyric and its translation together only when they exceed the available height between player controls.

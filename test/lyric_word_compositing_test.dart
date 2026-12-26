@@ -188,6 +188,94 @@ void expectCoverage(Uint8List actual, Uint8List expected, String context) {
 }
 
 void main() {
+  test('overlapping font boxes keep one shared edge below the first descent',
+      () {
+    // Compress Ahem to make the natural selection boxes overlap, as they do
+    // for fonts with a taller natural line height than the Prism preset.
+    final layout = appleLayout(
+        LyricDocument.parse('[0,3000]yjg (0,1000)be(2000,1000)'),
+        quiet.copyWith(
+            textStyle:
+                const TextStyle(fontFamily: 'Ahem', fontSize: 42, height: .95)),
+        210);
+    addTearDown(layout.dispose);
+    final line = layout.wordLine(0, true);
+    final upper = line.segments.first;
+    final lower = line.segments.last;
+    final edge = upper.clips.first.bottom;
+    expect(edge, greaterThanOrEqualTo(upper.boxes.first.bottom));
+    expect(edge, lower.clips.first.top);
+    expect(edge, line.characters.first.clips.first.bottom);
+    expect(edge, line.characters.last.clips.first.top);
+  });
+
+  testWidgets('a lifted word keeps its descenders above a resting wrapped row',
+      (tester) async {
+    const white = Color(0xFFFFFFFF);
+    // Ahem has square glyphs. Extend their ink slightly below the font box
+    // to reproduce the overhang of a bold y, j or g on a tight baseline.
+    const style = TextStyle(
+        fontFamily: 'Ahem',
+        fontSize: 42,
+        height: 1.1,
+        color: white,
+        shadows: [Shadow(color: white, offset: Offset(0, 1))]);
+    final controller = LyricController(
+        initialPosition: const Duration(seconds: 1),
+        document: LyricDocument(lines: [
+          LyricLine(start: Duration.zero, text: 'yjg be', words: const [
+            LyricWord(
+                text: 'yjg ', start: Duration.zero, end: Duration(seconds: 1)),
+            LyricWord(
+                text: 'be',
+                start: Duration(seconds: 2),
+                end: Duration(seconds: 3)),
+          ]),
+        ]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller,
+        size: const Size(200, 240),
+        preset: const LyricPreset(
+            displayMode: LyricDisplayMode.activeLine,
+            camera: LyricCamera.spatial(),
+            activeTextStyle: style,
+            textAlign: TextAlign.start,
+            highlight: LyricHighlight.solid(white),
+            wordEffects: LyricWordEffects(lift: 3))));
+    final s = support.session(tester);
+    final line = s.layout!.wordLine(0, true);
+    final rows = line.text.computeLineMetrics();
+    expect(rows, hasLength(2));
+    expect(s.wordPopLift(0, line.segments.first), 3);
+    expect(s.wordPopLift(0, line.segments.last), 0);
+    final first = line.segments.first.clips.first;
+    final second = line.segments.last.clips.first;
+    expect(first.bottom, second.top);
+
+    // Compare to two unrestricted paragraphs, independent of the clip math.
+    TextPainter row(String text) {
+      final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      addTearDown(() => disposeTextPainter(painter));
+      return painter;
+    }
+
+    final top = row('yjg');
+    final bottom = row('be');
+    for (final scale in [1.0, 2.0, 2.75]) {
+      final actual = await render(
+          tester, (c) => LyricWordPainter(s).paint(c, line, 0, 1), scale);
+      final expected = await render(tester, (c) {
+        top.paint(c, const Offset(0, -3));
+        bottom.paint(c, Offset(0, rows.last.baseline - rows.first.baseline));
+      }, scale);
+      expectCoverage(actual, expected, 'scale=$scale');
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('splitting a lyric into timed words preserves its gradient',
       (tester) async {
     const text = 'you just go';

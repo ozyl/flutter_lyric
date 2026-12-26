@@ -328,31 +328,40 @@ class _LyricWordClips {
             TextSelection(baseOffset: 0, extentOffset: content.length));
 
   List<Rect> _computeRowClips() {
-    final lefts = List<double>.filled(rows.length, double.infinity);
-    final rights = List<double>.filled(rows.length, double.negativeInfinity);
+    final runs = List<Rect?>.filled(rows.length, null);
     for (final box in fullBoxes) {
       final row = lyricRowForBox(rows, box);
-      lefts[row] = math.min(lefts[row], box.left);
-      rights[row] = math.max(rights[row], box.right);
+      final rect = box.toRect();
+      runs[row] = runs[row]?.expandToInclude(rect) ?? rect;
     }
     final pad = text.preferredLineHeight;
+    var top = -pad;
     return List<Rect>.generate(rows.length, (row) {
-      // Shared non-antialiased boundaries preserve glyph coverage/overhang.
-      final top = row == 0
-          ? -pad
-          : (rows[row - 1].baseline +
-                  rows[row - 1].descent +
-                  rows[row].baseline -
-                  rows[row].ascent) /
-              2;
-      final bottom = row == rows.length - 1
-          ? text.height + pad
-          : (rows[row].baseline +
-                  rows[row].descent +
-                  rows[row + 1].baseline -
-                  rows[row + 1].ascent) /
-              2;
-      return Rect.fromLTRB(lefts[row], top, rights[row], bottom);
+      final run = runs[row];
+      var bottom = text.height + pad;
+      if (row + 1 < rows.length) {
+        final current = rows[row];
+        final next = rows[row + 1];
+        bottom =
+            (current.baseline + current.descent + next.baseline - next.ascent) /
+                2;
+        // A tight TextStyle.height can put the line edge through a
+        // descender. Keep the usual edge when it clears the font run by a
+        // pixel. Otherwise split the available gap or, for overlapping font
+        // boxes, keep the descent and its antialiasing with the upper row.
+        if (run != null && bottom < run.bottom + 1) {
+          final below = runs[row + 1];
+          final edge = below != null && below.top >= run.bottom
+              ? (run.bottom + below.top) / 2
+              : run.bottom + 1;
+          bottom = math.max(bottom, math.min(edge, next.baseline));
+        }
+      }
+      final clip = Rect.fromLTRB(run?.left ?? double.infinity, top,
+          run?.right ?? double.negativeInfinity, bottom);
+      // Use one shared edge so cutouts never overlap or leave a gap.
+      top = bottom;
+      return clip;
     });
   }
 
