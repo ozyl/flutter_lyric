@@ -94,28 +94,31 @@ class LyricPainter {
     debugPaintedLines = 0;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
+    final listProjection = state.listProjection;
+    if (listProjection != null) canvas.transform(listProjection.storage);
     final countdown = state.countdownPainter;
     var paintedCountdown = false;
     for (final index in state.visibleIndices) {
       if (!paintedCountdown &&
           countdown != null &&
           index >= countdown.frame.nextIndex) {
-        countdown.paint(canvas, size);
+        countdown.paint(canvas, state.flatViewport);
         paintedCountdown = true;
       }
       final current = state.layoutFor(index)!;
       final visual = state.visualState(index);
+      if (visual.opacity <= 0) continue;
       final sigma = state.blurFor(index);
-      if (visual.opacity <= 0 ||
-          !state
-              .lineRect(index)
-              .inflate(
-                  (sigma * 3 + style.preset.wordEffects.extent) * visual.scale)
-              .overlaps(Offset.zero & size)) {
+      final rect = state.flatLineRect(index);
+      if (!rect
+          .inflate((sigma * 3 + style.preset.wordEffects.extent) * visual.scale)
+          .overlaps(state.flatViewport)) {
         continue;
       }
       debugPaintedLines++;
       canvas.save();
+      final projection = state.localLineProjection(index, rect);
+      if (projection != null) canvas.transform(projection.storage);
       canvas.translate(style.padding.left + visual.offset.dx,
           state.lineTop(index) + visual.offset.dy);
       canvas.translate(state.pivotX, 0);
@@ -145,7 +148,7 @@ class LyricPainter {
       if (layered) canvas.restore();
       canvas.restore();
     }
-    if (!paintedCountdown) countdown?.paint(canvas, size);
+    if (!paintedCountdown) countdown?.paint(canvas, state.flatViewport);
     canvas.restore();
   }
 

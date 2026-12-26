@@ -176,6 +176,46 @@ enum PresetControl {
       '控制切换当前句时，新旧两句的缩放、位移和明暗变化。',
     ),
   ),
+  rotateX(
+    'edgeTransform.rotateX',
+    StudioText('X-axis tilt', '上下翻转 X'),
+    StudioText(
+      'Positive tilts the outer edge back. Negative tilts it forward.',
+      '外侧边缘随正值向后翻，随负值向前翻。',
+    ),
+  ),
+  rotateY(
+    'edgeTransform.rotateY',
+    StudioText('Y-axis tilt', '左右倾斜 Y'),
+    StudioText(
+      'All lines share one Y angle. Positive brings the left side closer, negative the right.',
+      '各行共用 Y 轴角度。正值左近右远，负值右近左远。',
+    ),
+  ),
+  rotateZ(
+    'edgeTransform.rotateZ',
+    StudioText('In-plane rotation Z', '平面旋转 Z'),
+    StudioText(
+      'Positive turns lower lines clockwise and upper lines counterclockwise.',
+      '正值时，下方顺时针旋转，上方逆时针旋转。',
+    ),
+  ),
+  offsetX(
+    'edgeTransform.offsetX',
+    StudioText('Horizontal offset', '横向偏移'),
+    StudioText(
+      'Both ends shift left for negative values and right for positive values.',
+      '上下两端一起移动，负值向左，正值向右。',
+    ),
+  ),
+  edgeScale(
+    'edgeTransform.scale',
+    StudioText('Edge scale', '远端缩放'),
+    StudioText(
+      '100% keeps the original size. 50% halves it.',
+      '100% 保持原大小，50% 缩至一半。',
+    ),
+  ),
   lineMotion(
     'lineMotion',
     StudioText('Row motion', '行间运动'),

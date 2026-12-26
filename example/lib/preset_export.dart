@@ -182,6 +182,12 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
   );
   add('layoutMode', preset.layoutMode, base.layoutMode, literal);
   add(
+    'edgeTransform',
+    preset.edgeTransform,
+    base.edgeTransform,
+    _edgeTransform,
+  );
+  add(
     'lineMotion',
     preset.lineMotion,
     base.lineMotion,
@@ -322,6 +328,17 @@ String _string(String value) => jsonEncode(value).replaceAll(r'$', r'\$');
 String _anchor(LyricAnchor v) =>
     'const LyricAnchor.${v.isFraction ? 'fraction' : 'pixels'}('
     '${v.position}, target: ${v.target})';
+
+String _edgeTransform(LyricEdgeTransform value) {
+  final fields = <String>[
+    if (value.rotateX != 0) 'rotateX: ${value.rotateX}',
+    if (value.rotateY != 0) 'rotateY: ${value.rotateY}',
+    if (value.rotateZ != 0) 'rotateZ: ${value.rotateZ}',
+    if (value.offsetX != 0) 'offsetX: ${value.offsetX}',
+    if (value.scale != 1) 'scale: ${value.scale}',
+  ];
+  return 'const LyricEdgeTransform(${fields.join(', ')})';
+}
 
 String _highlight(LyricHighlight value) {
   if (!value.enabled) return 'const LyricHighlight.none()';

@@ -92,6 +92,14 @@ final demoPresets = <DemoPreset>[
     preset: LyricPresets.appleMusic,
   ),
   DemoPreset(
+    id: 'curved-3d',
+    name: const StudioText('Curved 3D', '3D 曲面'),
+    libraryName: 'curved3D',
+    accent: const Color(0xFFF6EFFF),
+    background: const [Color(0xFF595570), Color(0xFF3A3D63), Color(0xFF6C5965)],
+    preset: LyricPresets.curved3D,
+  ),
+  DemoPreset(
     id: 'moss',
     name: const StudioText('Moss', '苔原'),
     libraryName: 'moss',

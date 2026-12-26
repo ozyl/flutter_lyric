@@ -109,19 +109,33 @@ A full-screen view and a mini player can share one `LyricController`. Each `Lyri
 
 ## Choose a style
 
-The library includes seven presets. The default is `LyricPresets.aurora`. All seven use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
+The library includes eight presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
 
 | Preset | Appearance and motion |
 | --- | --- |
 | `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight |
 | `LyricPresets.appleMusic` | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
+| `LyricPresets.curved3D` | The center of the list curves to the right. Lines above and below recede to the left, tilting, shrinking and fading as they go. |
 | `LyricPresets.cinema` | Crossfades between lines, showing only the current line and its translation. Interaction is off by default. |
 | `LyricPresets.moss` | Text aligned to the start of the line, with a gentle rise and pale green highlights |
 | `LyricPresets.cascade` | Rows move in sequence and settle in three steps |
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
 
-Use `copyWith` to fine-tune a preset. This example adds a spring transition to Aurora, places the current line 40% down the view and resumes following five seconds after scrolling stops.
+On any scrolling preset, [`edgeTransform`](doc/api.md#3d-变换) lets you tilt the entire lyric view around its vertical centerline. Every line, translation and countdown shares the same `rotateY` angle. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
+
+This example tilts Curved 3D by 35° with the left side closer. It turns off in-plane rotation while preserving the arc and scale.
+
+```dart
+final curve = LyricPresets.curved3D;
+final tilted = curve.copyWith(
+  edgeTransform: curve.edgeTransform.copyWith(rotateY: 35, rotateZ: 0),
+);
+```
+
+Use `const LyricEdgeTransform()` to clear all five adjustments. Single-line mode and reduced motion skip the transform.
+
+You can also use `copyWith` to add a spring transition to Aurora, place the current line 40% down the view and resume following five seconds after scrolling stops.
 
 ```dart
 final myPreset = LyricPresets.aurora.copyWith(

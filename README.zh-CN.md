@@ -109,19 +109,33 @@ LyricView(
 
 ## 选择样式
 
-组件库内置 7 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
+组件库内置 8 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
 
 | 预设 | 显示效果 |
 | --- | --- |
 | `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色 |
 | `LyricPresets.appleMusic` · Apple Music | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
+| `LyricPresets.curved3D` · 3D 曲面 | 歌词中部向右凸出。上下两侧的歌词越远离中心，就越往左收，逐渐倾斜、缩小并淡出 |
 | `LyricPresets.cinema` · 银幕 | 只显示当前句和译文，切句时交叉淡入淡出，默认关闭交互 |
 | `LyricPresets.moss` · 苔原 | 中文歌词左对齐，当前句向上浮入，配浅绿色高亮 |
 | `LyricPresets.cascade` · 瀑布 | 相邻行依次移动，分三步停稳 |
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
 
-用 `copyWith` 微调预设。下面的配置给极光加上切句回弹效果，让当前句停在距顶部 40% 的位置，并在用户停止浏览 5 秒后恢复跟随。
+任意滚动预设都能用 [`edgeTransform`](doc/api.md#3d-变换) 调节整块歌词的左右透视。所有歌词行、译文和倒计时都绕视图中央的竖直轴旋转相同的角度（`rotateY`）。X、Z 轴旋转、横移和缩放随每行到锚点的距离变化。
+
+下面的示例让 3D 曲面整体倾斜 35°，左近右远。它关闭了逐行的平面旋转，保留原有的弧线和缩放。
+
+```dart
+final curve = LyricPresets.curved3D;
+final tilted = curve.copyWith(
+  edgeTransform: curve.edgeTransform.copyWith(rotateY: 35, rotateZ: 0),
+);
+```
+
+传入 `const LyricEdgeTransform()` 即可清除这五项调整。单行模式或系统开启「减少动态效果」时，视图会跳过 3D 变换。
+
+还可以用 `copyWith` 给极光加上切句回弹效果，让当前句停在距顶部 40% 的位置，并在用户停止浏览 5 秒后恢复跟随。
 
 ```dart
 final myPreset = LyricPresets.aurora.copyWith(

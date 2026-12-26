@@ -106,7 +106,7 @@ class RenderLyricViewport extends RenderBox {
       painter.paint(canvas, size);
     } else {
       // Active-line intros have a countdown before the first lyric paragraph.
-      session.countdownPainter?.paint(canvas, size);
+      session.countdownPainter?.paint(canvas, Offset.zero & size);
     }
     canvas.restore();
   }

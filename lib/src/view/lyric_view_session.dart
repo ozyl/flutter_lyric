@@ -55,6 +55,12 @@ class LyricViewSession extends ChangeNotifier {
   LyricLayout? layout;
   ViewportOffset? _offset;
   Size size = Size.zero;
+  Matrix4? _listProjection;
+  Matrix4? _inverseListProjection;
+  Matrix4? get listProjection => _listProjection;
+  bool _hasLineTransform = false;
+  Rect _flatViewport = Rect.zero;
+  Rect get flatViewport => _flatViewport;
   bool needsLayout = true;
   bool following = true;
   bool dragging = false;
@@ -184,6 +190,13 @@ class LyricViewSession extends ChangeNotifier {
   LyricLayout? layoutFor(int index) =>
       layout?.contains(index) == true ? layout : _outgoing[index]?.layout;
 
+  static void _checkRange(double value, String name, double min, double max) {
+    if (!value.isFinite || value < min || value > max) {
+      throw ArgumentError.value(value, 'edgeTransform.$name',
+          'Expected a finite value in [$min, $max].');
+    }
+  }
+
   void configure(ResolvedPreset style,
       {bool enabled = true, bool disableAnimations = false}) {
     final old = _style;
@@ -215,6 +228,12 @@ class LyricViewSession extends ChangeNotifier {
     if (value.countdown.dotDuration <= Duration.zero) {
       throw ArgumentError('Countdown dotDuration must be positive.');
     }
+    final edge = value.edgeTransform;
+    _checkRange(edge.rotateX, 'rotateX', -75, 75);
+    _checkRange(edge.rotateY, 'rotateY', -60, 60);
+    _checkRange(edge.rotateZ, 'rotateZ', -30, 30);
+    _checkRange(edge.offsetX, 'offsetX', -double.maxFinite, double.maxFinite);
+    _checkRange(edge.scale, 'scale', .5, 1);
     final gap = _countdownAtPosition();
     if (!identical(gap, _countdownGap)) {
       _countdownGap = gap;
@@ -252,6 +271,11 @@ class LyricViewSession extends ChangeNotifier {
     reduceMotion = disableAnimations;
     _enabled = enabled;
     connection.enabled = enabled;
+    if (motionChanged ||
+        old?.preset.edgeTransform != value.edgeTransform ||
+        old?.preset.displayMode != value.displayMode) {
+      _updateProjection();
+    }
     if (motionChanged) {
       if (!enabled || reduceMotion) {
         _finishAnimations();
@@ -664,10 +688,12 @@ class LyricViewSession extends ChangeNotifier {
     final current = layout;
     if (current == null || current.metrics.isEmpty) return;
     final margin = paintMargin;
-    for (var i = current.lineAtOffset(scrollY - margin, _active);
+    for (var i =
+            current.lineAtOffset(scrollY + flatViewport.top - margin, _active);
         i < current.firstIndex + current.metrics.length;
         i++) {
-      if (current.lineTop(i, _active) - scrollY > size.height + margin) {
+      if (current.lineTop(i, _active) - scrollY >
+          flatViewport.bottom + margin) {
         break;
       }
       yield i;
@@ -817,6 +843,7 @@ class LyricViewSession extends ChangeNotifier {
               }
             : const <int, double>{};
     size = viewportSize;
+    if (changedSize) _updateProjection();
     if (document == null ||
         document.lines.isEmpty ||
         (activeOnly && _active < 0)) {
@@ -1366,8 +1393,12 @@ class LyricViewSession extends ChangeNotifier {
         current.getLineHeight(paintsActive(index), index));
   }
 
-  Rect contentRect(int index) => _transformRect(index, baseRect(index));
-  Rect lineRect(int index) {
+  Rect contentRect(int index) =>
+      _projectRect(index, _transformRect(index, baseRect(index)));
+
+  Rect lineRect(int index) => _projectRect(index, flatLineRect(index));
+
+  Rect flatLineRect(int index) {
     final rect = baseRect(index);
     return _transformRect(
         index,
@@ -1385,6 +1416,95 @@ class LyricViewSession extends ChangeNotifier {
         rect.top + state.offset.dy,
         rect.width * state.scale,
         rect.height * state.scale);
+  }
+
+  Rect _projectRect(int index, Rect rect) {
+    final projection = lineProjection(index, rect);
+    return projection == null
+        ? rect
+        : MatrixUtils.transformRect(projection, rect);
+  }
+
+  void _updateProjection() {
+    _listProjection = _inverseListProjection = null;
+    _hasLineTransform = false;
+    final viewport = Offset.zero & size;
+    _flatViewport = viewport;
+    if (!preset.hasPerspective || reduceMotion || size.isEmpty) return;
+    final edge = preset.edgeTransform;
+    if (edge.rotateY != 0) {
+      // A single camera and vertical axis for the entire scrolling surface.
+      // Restrict the rotation to z = 0 so we can invert it for taps. The
+      // focal length keeps the vanishing point outside the view up to 60°.
+      final yaw = edge.rotateY * math.pi / 180;
+      final focal = math.max(2 * size.width, size.height);
+      final center = viewport.center;
+      final projection = Matrix4.translationValues(center.dx, center.dy, 0)
+        ..multiply(Matrix4.identity()
+          ..setEntry(0, 0, math.cos(yaw))
+          ..setEntry(3, 0, math.sin(yaw) / focal))
+        ..multiply(Matrix4.translationValues(-center.dx, -center.dy, 0));
+      _listProjection = projection;
+      final inverse = Matrix4.inverted(projection);
+      _inverseListProjection = inverse;
+      // Rows beyond the flat viewport can be visible on the far side.
+      _flatViewport = MatrixUtils.transformRect(inverse, viewport);
+    }
+    _hasLineTransform = edge.rotateX != 0 ||
+        edge.rotateZ != 0 ||
+        edge.offsetX != 0 ||
+        edge.scale != 1;
+    if (!_hasLineTransform) return;
+    final reach = size.width * (edge.rotateX == 0 ? 1 : 2);
+    final dy = reach * math.sin(edge.rotateZ.abs() * math.pi / 180);
+    _flatViewport = _flatViewport.inflate(dy);
+    final dx = edge.offsetX.abs();
+    _flatViewport = Rect.fromLTRB(_flatViewport.left - dx, _flatViewport.top,
+        _flatViewport.right + dx, _flatViewport.bottom);
+  }
+
+  /// Match the canvas order for selection and content bounds. Compose
+  /// before bounding the corners to keep perspective geometry exact.
+  Matrix4? lineProjection(int index, Rect rect) {
+    final line = localLineProjection(index, rect);
+    final list = _listProjection;
+    if (line == null) return list;
+    if (list == null) return line;
+    return Matrix4.copy(list)..multiply(line);
+  }
+
+  /// Only these row effects depend on the distance to the current anchor.
+  Matrix4? localLineProjection(int index, Rect rect) {
+    if (!_hasLineTransform || rect.isEmpty) return null;
+    final anchor = following ? preset.activeAnchor : preset.selectionAnchor;
+    final state = visualState(index);
+    final targetY = rect.top +
+        layout!.anchorOffsetY(index, paintsActive(index), anchor.target) *
+            state.scale;
+    final distance = targetY - anchor.resolve(size.height);
+    if (distance.abs() < .001) return null;
+    final edge = preset.edgeTransform;
+    final t = (2 * distance / size.height).clamp(-1.0, 1.0);
+    final radians = t * math.pi / 180;
+    final scale = 1 + (edge.scale - 1) * t.abs();
+    final x = _style!.padding.left + pivotX + state.offset.dx;
+    final y = rect.center.dy;
+    final plane = Matrix4.diagonal3Values(scale, scale, 1);
+    if (edge.rotateX != 0) {
+      // Keep W >= 1/2 and W >= cos(pitch) so pitch alone never expands
+      // the original vertical hit area, even for tall wrapped entries.
+      final pitch = edge.rotateX * radians;
+      final cosine = math.cos(pitch);
+      final slope = math.sin(pitch) / math.max(size.height, rect.height);
+      final limit = 2 * (1 - cosine) / rect.height;
+      plane
+        ..setEntry(1, 1, scale * cosine)
+        ..setEntry(3, 1, slope.clamp(-limit, limit));
+    }
+    return Matrix4.translationValues(x + edge.offsetX * t * t, y, 0)
+      ..rotateZ(edge.rotateZ * radians)
+      ..multiply(plane)
+      ..multiply(Matrix4.translationValues(-x, -y, 0));
   }
 
   double blurFor(int index) {
@@ -1443,10 +1563,23 @@ class LyricViewSession extends ChangeNotifier {
 
   void tapAt(Offset position) {
     if (!preset.interactive || (layout == null && _outgoing.isEmpty)) return;
+    final inverse = _inverseListProjection;
+    if (inverse != null) {
+      position = MatrixUtils.transformPoint(inverse, position);
+    }
     // Reverse painting order makes overlapping animated lines deterministic.
     for (final index in visibleIndices.toList().reversed) {
-      if (visualState(index).opacity > 0 &&
-          lineRect(index).contains(position)) {
+      if (visualState(index).opacity <= 0) continue;
+      final rect = flatLineRect(index);
+      if (preset.edgeTransform.rotateZ == 0 &&
+          (position.dy < rect.top || position.dy >= rect.bottom)) {
+        continue;
+      }
+      final projection = localLineProjection(index, rect);
+      final point = projection == null
+          ? position
+          : MatrixUtils.transformPoint(Matrix4.inverted(projection), position);
+      if (rect.contains(point)) {
         _tap(index);
         return;
       }

@@ -34,6 +34,14 @@ final preset = LyricPresets.appleMusic.copyWith(
 For `AppleMusicLyricStyle`, use `wordLift: 2.5`, `characterFloatAmplitude: 1.4`
 and `characterFloatStagger: const Duration(milliseconds: 180)`.
 
+**3D drafts from early 4.2 development builds only.** Apps upgrading from
+4.1 have no 3D settings to migrate. In draft code, replace the mode and
+strength arguments with [`edgeTransform`](api.md#3d-变换). The old strengths
+have no exact conversion to degrees, logical pixels or scale factors.
+Start with `const LyricEdgeTransform(rotateX: 30)` for a backward tilt or
+`LyricPresets.curved3D.edgeTransform` for the built-in curve. To reverse
+the curve, use `LyricPresets.curved3D.edgeTransform.mirrored()`.
+
 ## Upgrading from 4.0 to 4.1
 
 4.1.0 adds public APIs while retaining the published 4.0 constructors, methods

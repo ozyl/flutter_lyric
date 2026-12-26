@@ -32,6 +32,7 @@ void main() {
     'Cascade': LyricPresets.cascade,
     'Pulse': LyricPresets.pulse,
     'Drift': LyricPresets.drift,
+    'Curved 3D': LyricPresets.curved3D,
   }.entries) {
     final preset = entry.value;
     test('${entry.key} enables dots adapted to its spacing and accent', () {

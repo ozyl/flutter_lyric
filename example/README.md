@@ -25,12 +25,25 @@ translations come from the song files and stay in their original languages.
   inactive. They share lyric scrolling and row motion, leaving no space when
   hidden. The LRC preview retains the same hint. For interludes, plain LRC
   needs a blank timestamp to mark silence. Timed words can supply their own ends.
-- **11 presets in one gallery:** Apple Music, Moss, Aurora, Cascade, Pulse,
-  Editorial, Cinema, Neon, Letter, Terminal and Drift (浮游).
+- Choose from **12 presets** in the gallery, including Apple Music,
+  Curved 3D (3D 曲面), Moss, Aurora, Cascade, Pulse, Editorial, Cinema,
+  Neon, Letter, Terminal and Drift (浮游).
 - Apple Music is the first gallery entry and is selected when Studio opens.
-- Moss, Aurora, Apple Music, Cascade, Pulse, Cinema and Drift use the library's
-  `LyricPresets` directly. Cascade settles in three steps; Pulse springs past its
-  target; Drift drifts diagonally; Cinema dissolves through a focus pull.
+- Eight styles use the library's `LyricPresets` directly. Editorial, Neon, Letter
+  and Terminal are custom Studio styles.
+- On any scrolling preset, open **Motion** → **3D transform** (动效 → 3D 变换).
+  Combine **X-axis tilt** (±75°), **Y-axis tilt** (±60°),
+  **In-plane rotation Z** (±30°), **Horizontal offset** (±80 logical pixels)
+  and **Edge scale** (50–100%).
+  **Y-axis tilt** rotates the entire view, including the current line,
+  translations and countdown, by the same angle. The other four settings
+  reach their slider values half a view height from the anchor.
+  Reduced motion skips the transform.
+- Try **Curved 3D** and set **In-plane rotation Z** to 0° to turn off
+  per-line rotation. Set **Y-axis tilt** to 35° to bring the left
+  side closer or −35° to bring the right side closer. Tap a value to reset
+  just that slider. **Flatten** (归零) resets all three angles and the
+  horizontal offset to zero and the scale to 100%.
 - Apple Music shares the stage and inspector with every other preset. There is
   no separate demo route or laboratory group.
 - The stage's timing selector switches between the original word timestamps and

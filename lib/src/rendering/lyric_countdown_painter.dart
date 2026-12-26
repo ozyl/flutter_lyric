@@ -42,9 +42,9 @@ class LyricCountdownPainter {
 
   const LyricCountdownPainter(this.style, this.frame, {this.animate = true});
 
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Rect viewport) {
     final rect = frame.rect;
-    if (rect.isEmpty || !rect.overlaps(Offset.zero & size)) return;
+    if (rect.isEmpty || !rect.overlaps(viewport)) return;
     final config = style.preset.countdown;
     final active = config.color ??
         style.activeTextStyle.color ??
@@ -83,7 +83,7 @@ class LyricCountdownPainter {
     final radius = config.dotSize / 2 * scale * (1 - .14 * breath);
     final paint = Paint();
     canvas.save();
-    canvas.clipRect(Offset.zero & size);
+    canvas.clipRect(viewport);
     for (var i = 0; i < config.dotCount; i++) {
       final column = ltr ? i : config.dotCount - 1 - i;
       paint.color = Color.lerp(lit, inactive,

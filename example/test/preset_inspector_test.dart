@@ -269,6 +269,175 @@ void main() {
     );
   });
 
+  testWidgets('3D sliders combine in whole steps on a narrow phone', (
+    tester,
+  ) async {
+    final state = await mount(
+      tester,
+      const Size(320, 568),
+      locale: const Locale('en'),
+    );
+    await tester.tap(find.text('Motion'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('3D transform'), 150);
+    expect(state.preset.edgeTransform.isIdentity, isTrue);
+    final reset = find.byKey(const ValueKey('reset-edge-transform'));
+    expect(tester.widget<TextButton>(reset).onPressed, isNull);
+
+    for (final (key, field, min, max, divisions, value) in [
+      ('rotateX', 'rotateX', -75, 75, 150, -42.2),
+      ('rotateY', 'rotateY', -60, 60, 120, -22.8),
+      ('rotateZ', 'rotateZ', -30, 30, 60, 24.1),
+      ('offsetX', 'offsetX', -80, 80, 160, -31.8),
+      ('edgeScale', 'scale', .5, 1, 50, .809),
+    ]) {
+      final finder = find.byKey(ValueKey('slider-$key'));
+      await tester.scrollUntilVisible(finder, 130);
+      final slider = tester.widget<Slider>(finder);
+      expect((slider.min, slider.max, slider.divisions), (min, max, divisions));
+      expect(
+        find.byTooltip('LyricPreset.edgeTransform.$field'),
+        findsOneWidget,
+      );
+      slider.onChanged!(value);
+      await tester.pumpAndSettle();
+    }
+    expect(
+      state.preset.edgeTransform,
+      const LyricEdgeTransform(
+        rotateX: -42,
+        rotateY: -23,
+        rotateZ: 24,
+        offsetX: -32,
+        scale: .81,
+      ),
+    );
+    final code = exportPreset(state.selected, state.preset);
+    expect(code, contains('edgeTransform: const LyricEdgeTransform('));
+    expect(code, contains('rotateX: -42.0'));
+    expect(code, contains('rotateY: -23.0'));
+    expect(code, contains('rotateZ: 24.0'));
+    expect(code, contains('offsetX: -32.0'));
+    expect(code, contains('scale: 0.81'));
+    final scale = find.byKey(const ValueKey('reset-edgeScale'));
+    await tester.scrollUntilVisible(scale, -80);
+    await tester.pumpAndSettle();
+    final beforeReset = state.preset.edgeTransform;
+    await tester.tap(scale);
+    await tester.pumpAndSettle();
+    expect(state.preset.edgeTransform, beforeReset.copyWith(scale: 1));
+    final yaw = find.byKey(const ValueKey('reset-rotateY'));
+    await tester.scrollUntilVisible(yaw, -100);
+    await tester.pumpAndSettle();
+    final tilted = state.preset.edgeTransform;
+    await tester.tap(yaw);
+    await tester.pumpAndSettle();
+    expect(state.preset.edgeTransform, tilted.copyWith(rotateY: 0));
+    expect(
+      exportPreset(state.selected, state.preset),
+      isNot(contains('rotateY:')),
+    );
+    state.undo();
+    await tester.pumpAndSettle();
+    expect(state.preset.edgeTransform, tilted);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a single 3D gesture survives preset and display mode changes', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    final selected = state.selected;
+    await tester.tap(find.text('动效'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('3D 变换'), 200);
+    final finder = find.byKey(const ValueKey('slider-rotateX'));
+    final slider = tester.widget<Slider>(finder);
+    slider.onChangeStart!(slider.value);
+    slider.onChanged!(-12);
+    slider.onChanged!(38);
+    slider.onChangeEnd!(38);
+    await tester.pumpAndSettle();
+    expect(find.text('38°'), findsOneWidget);
+    expect(
+      exportPreset(selected, state.preset),
+      contains('edgeTransform: const LyricEdgeTransform(rotateX: 38.0)'),
+    );
+    state.undo();
+    expect(state.preset, selected.preset);
+    state.redo();
+    state.select(demoPresets.singleWhere((v) => v.id == 'curved-3d'));
+    await tester.pumpAndSettle();
+    // The previous preset was scrolled down to its transform controls.
+    // This preset starts with them at the top of the Motion tab.
+    expect(finder.hitTestable(), findsOneWidget);
+    expect(tester.widget<Slider>(finder).value, 0);
+    state.select(selected);
+    state.update(
+      state.preset.copyWith(displayMode: LyricDisplayMode.activeLine),
+    );
+    await tester.pumpAndSettle();
+    expect(finder, findsNothing);
+    expect(find.text('3D 变换'), findsNothing);
+    expect(state.preset.edgeTransform.rotateX, 38);
+    state.update(
+      state.preset.copyWith(displayMode: LyricDisplayMode.scrollable),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(finder).value, 38);
+  });
+
+  testWidgets('flattening a 3D preset is a local, undoable change', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    state.select(demoPresets.singleWhere((v) => v.id == 'curved-3d'));
+    await tester.pumpAndSettle();
+    expect(
+      exportPreset(state.selected, state.preset),
+      contains('final lyricPreset = LyricPresets.curved3D;'),
+    );
+    await tester.tap(find.text('动效'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('3D 变换'), 200);
+    for (final label in ['上下翻转 X', '左右倾斜 Y', '平面旋转 Z', '横向偏移', '远端缩放']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('13°'), findsOneWidget);
+    expect(find.text('-28 px'), findsOneWidget);
+    expect(find.text('68%'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('slider-rotateZ')));
+    await tester.pumpAndSettle();
+    expect(
+      state.preset.edgeTransform,
+      const LyricEdgeTransform(offsetX: -28, scale: .68),
+    );
+    expect(
+      exportPreset(state.selected, state.preset),
+      contains('const LyricEdgeTransform(offsetX: -28.0, scale: 0.68)'),
+    );
+    await tester.tap(find.text('-28 px'));
+    await tester.pumpAndSettle();
+    expect(state.preset.edgeTransform, const LyricEdgeTransform(scale: .68));
+    state.update(state.preset.copyWith(lineSpacing: 42));
+    await tester.pumpAndSettle();
+    final beforeReset = state.preset;
+    await tester.tap(find.byKey(const ValueKey('reset-edge-transform')));
+    await tester.pumpAndSettle();
+    expect(state.preset.lineSpacing, 42);
+    expect(state.preset.edgeTransform.isIdentity, isTrue);
+    expect(find.text('100%'), findsOneWidget);
+    expect(
+      exportPreset(state.selected, state.preset),
+      contains('edgeTransform: const LyricEdgeTransform()'),
+    );
+    state.undo();
+    await tester.pumpAndSettle();
+    expect(state.preset, beforeReset);
+    expect(find.text('68%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('float mode can be edited, retained, undone and exported', (
     tester,
   ) async {

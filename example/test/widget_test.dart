@@ -7,6 +7,7 @@ import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
+import 'package:flutter_lyric_example/preset_gallery.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/scroll_tuning.dart';
 import 'package:flutter_lyric_example/studio_localizations.dart';
@@ -28,6 +29,7 @@ void main() {
     addTearDown(state.dispose);
     expect(state.selected.id, 'apple-music');
     expect(state.preset, same(LyricPresets.appleMusic));
+    expect(state.catalog[1].preset, same(LyricPresets.curved3D));
     expect(
       demoPresets.singleWhere((e) => e.id == 'moss').preset,
       same(LyricPresets.moss),
@@ -398,9 +400,14 @@ void main() {
       }
       await tester.tap(find.byTooltip('关闭调节面板'));
       await pumpStudio(tester);
-      await tester.ensureVisible(find.byKey(const ValueKey('preset-aurora')));
+      final aurora = find.byKey(const ValueKey('preset-aurora'));
+      await tester.dragUntilVisible(
+        aurora,
+        find.byType(PresetGallery),
+        const Offset(-140, 0),
+      );
       await pumpStudio(tester);
-      await tester.tap(find.byKey(const ValueKey('preset-aurora')));
+      await tester.tap(aurora);
       await pumpStudio(tester);
       expect(state.selected.id, 'aurora');
       expect(find.text('极光'), findsWidgets);

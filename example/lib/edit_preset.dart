@@ -15,6 +15,7 @@ import 'studio_theme.dart';
 
 const _curves = <Curve, StudioText>{
   Curves.easeOutCubic: StudioText('Ease out', '平滑减速'),
+  Curves.easeOut: StudioText('Gentle ease out', '缓慢减速'),
   Curves.linear: StudioText('Linear', '匀速'),
   Curves.easeInCubic: StudioText('Ease in', '渐入'),
   Curves.easeInOutCubic: StudioText('Ease in and out', '渐入渐出'),
@@ -217,7 +218,12 @@ class _EditPresetState extends State<EditPreset> {
           const SizedBox(height: 6),
           Expanded(
             child: ListView(
-              key: PageStorageKey('inspector-$_tab'),
+              // Motion starts with different controls on the 3D preset.
+              key: PageStorageKey(
+                _tab == 2
+                    ? 'motion-${widget.state.selected.id}'
+                    : 'inspector-$_tab',
+              ),
               controller: widget.scrollController,
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               children: [
@@ -642,8 +648,108 @@ class _EditPresetState extends State<EditPreset> {
     );
   }
 
+  List<Widget> _edgeTransform() {
+    final transform = p.edgeTransform;
+    void apply(LyricEdgeTransform value) =>
+        update(p.copyWith(edgeTransform: value));
+
+    return [
+      Row(
+        key: const ValueKey('edge-transform-header'),
+        children: [
+          Expanded(
+            child: Text(
+              context.tr('3D transform', '3D 变换'),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('reset-edge-transform'),
+            onPressed: transform.isIdentity
+                ? null
+                : () => apply(const LyricEdgeTransform()),
+            child: Text(
+              context.tr('Flatten', '归零'),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Text(
+          context.tr(
+            'Y tilts the whole view. Other values apply half a view height from the anchor. Tap a value to reset it.',
+            'Y 轴控制整体倾斜，其余四项在距锚点半屏处达到设定值。点按数值可单独复原。',
+          ),
+          style: const TextStyle(fontSize: 11, height: 1.6, color: studioMuted),
+        ),
+      ),
+      if (MediaQuery.disableAnimationsOf(context))
+        _note(
+          context.tr(
+            'Reduce Motion is on. The preview skips 3D transforms.',
+            '系统已开启「减少动态效果」，预览中不会显示 3D 变换。',
+          ),
+        ),
+      _slider(
+        PresetControl.rotateX,
+        transform.rotateX,
+        -75,
+        75,
+        (v) => apply(p.edgeTransform.copyWith(rotateX: v.round().toDouble())),
+        divisions: 150,
+        resetValue: 0,
+        unit: '°',
+      ),
+      _slider(
+        PresetControl.rotateY,
+        transform.rotateY,
+        -60,
+        60,
+        (v) => apply(p.edgeTransform.copyWith(rotateY: v.round().toDouble())),
+        divisions: 120,
+        resetValue: 0,
+        unit: '°',
+      ),
+      _slider(
+        PresetControl.rotateZ,
+        transform.rotateZ,
+        -30,
+        30,
+        (v) => apply(p.edgeTransform.copyWith(rotateZ: v.round().toDouble())),
+        divisions: 60,
+        resetValue: 0,
+        unit: '°',
+      ),
+      _slider(
+        PresetControl.offsetX,
+        transform.offsetX,
+        -80,
+        80,
+        (v) => apply(p.edgeTransform.copyWith(offsetX: v.round().toDouble())),
+        divisions: 160,
+        resetValue: 0,
+        unit: 'px',
+      ),
+      _slider(
+        PresetControl.edgeScale,
+        transform.scale,
+        .5,
+        1,
+        (v) => apply(p.edgeTransform.copyWith(scale: (v * 100).round() / 100)),
+        divisions: 50,
+        resetValue: 1,
+        percent: true,
+      ),
+    ];
+  }
+
   List<Widget> _motion() {
     final scroll = p.scrollAnimation.resolve(100);
+    // Keep controls in place even when the last nonzero value is reset.
+    final showTransform = p.displayMode == LyricDisplayMode.scrollable;
+    final transformFirst = widget.state.selected.preset.hasPerspective;
     final transition = demoLineTransitions.where((item) {
       final candidate = item.forMode(p.displayMode);
       return candidate.enabled == p.lineTransition.enabled &&
@@ -652,6 +758,7 @@ class _EditPresetState extends State<EditPreset> {
           listEquals(candidate.effects, p.lineTransition.effects);
     }).firstOrNull;
     return [
+      if (showTransform && transformFirst) ..._edgeTransform(),
       _choice<DemoLineTransition?>(
         PresetControl.lineTransition,
         transition,
@@ -672,6 +779,7 @@ class _EditPresetState extends State<EditPreset> {
               '可单独调整时长，保留自定义效果。',
             ),
       ),
+      if (showTransform && !transformFirst) ..._edgeTransform(),
       _section(context.tr('Line and word motion', '行间与逐字运动')),
       _choice(
         PresetControl.lineMotion,
@@ -1233,6 +1341,8 @@ class _EditPresetState extends State<EditPreset> {
     ValueChanged<double> change, {
     String unit = '',
     bool percent = false,
+    int? divisions,
+    double? resetValue,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: Column(
@@ -1246,20 +1356,10 @@ class _EditPresetState extends State<EditPreset> {
                 style: const TextStyle(fontSize: 12),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFFECEEE6),
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: Text(
-                _sliderValue(value, unit, percent),
-                style: const TextStyle(
-                  fontSize: 10,
-                  color: studioAccent,
-                  fontFamily: 'monospace',
-                ),
-              ),
+            _valueBadge(
+              control,
+              _sliderValue(value, unit, percent),
+              resetValue == null ? null : () => change(resetValue),
             ),
           ],
         ),
@@ -1272,6 +1372,7 @@ class _EditPresetState extends State<EditPreset> {
               value: value.clamp(min, max),
               min: min,
               max: max,
+              divisions: divisions,
               label: _sliderValue(value, unit, percent),
               semanticFormatterCallback: (v) => _sliderValue(v, unit, percent),
               onChangeStart: (_) {
@@ -1291,10 +1392,45 @@ class _EditPresetState extends State<EditPreset> {
     ),
   );
 
-  String _sliderValue(double value, String unit, bool percent) => percent
-      ? '${(value * 100).round()}%'
-      : '${value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')} $unit'
-            .trim();
+  Widget _valueBadge(PresetControl control, String value, VoidCallback? reset) {
+    final radius = BorderRadius.circular(5);
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECEEE6),
+        borderRadius: radius,
+      ),
+      child: Text(
+        value,
+        style: const TextStyle(
+          fontSize: 10,
+          color: studioAccent,
+          fontFamily: 'monospace',
+        ),
+      ),
+    );
+    if (reset == null) return badge;
+    final label = control.label.of(context);
+    return Tooltip(
+      message: context.tr('Reset $label', '复原「$label」'),
+      child: InkWell(
+        key: ValueKey('reset-${control.name}'),
+        onTap: reset,
+        borderRadius: radius,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 32),
+          child: Center(widthFactor: 1, heightFactor: 1, child: badge),
+        ),
+      ),
+    );
+  }
+
+  String _sliderValue(double value, String unit, bool percent) {
+    if (percent) return '${(value * 100).round()}%';
+    if (unit == '°') return '${value.round()}°';
+    return '${value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')} $unit'
+        .trim();
+  }
 
   String _choiceKey(Object? value) => value is Enum ? value.name : '$value';
 

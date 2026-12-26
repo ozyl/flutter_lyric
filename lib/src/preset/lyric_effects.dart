@@ -4,6 +4,68 @@ import 'value.dart';
 
 enum LyricDisplayMode { scrollable, activeLine }
 
+/// Y rotates the entire scrolling view. The other values apply progressively
+/// to each row, reaching their full effect half a viewport from the anchor.
+class LyricEdgeTransform extends PresetValue {
+  /// Pitch in degrees. Positive angles tip the outer edge away from the viewer.
+  final double rotateX;
+
+  /// Constant yaw about the view's vertical centerline, in degrees.
+  /// Positive angles bring the left side closer to the viewer.
+  final double rotateY;
+
+  /// In-plane rotation in degrees, clockwise below the anchor when positive.
+  final double rotateZ;
+
+  /// Horizontal shift in logical pixels, positive to the right on both sides
+  /// of the anchor. It grows with squared distance to form an arc.
+  final double offsetX;
+
+  /// Uniform scale at the outer rows, interpolated linearly from 1.
+  final double scale;
+
+  const LyricEdgeTransform({
+    this.rotateX = 0,
+    this.rotateY = 0,
+    this.rotateZ = 0,
+    this.offsetX = 0,
+    this.scale = 1,
+  })  : assert(rotateX >= -75 && rotateX <= 75),
+        assert(rotateY >= -60 && rotateY <= 60),
+        assert(rotateZ >= -30 && rotateZ <= 30),
+        assert(offsetX > double.negativeInfinity && offsetX < double.infinity),
+        assert(scale >= .5 && scale <= 1);
+
+  bool get isIdentity =>
+      rotateX == 0 &&
+      rotateY == 0 &&
+      rotateZ == 0 &&
+      offsetX == 0 &&
+      scale == 1;
+
+  /// Reverse the horizontal direction without flipping the glyphs.
+  LyricEdgeTransform mirrored() =>
+      copyWith(rotateY: -rotateY, rotateZ: -rotateZ, offsetX: -offsetX);
+
+  LyricEdgeTransform copyWith({
+    double? rotateX,
+    double? rotateY,
+    double? rotateZ,
+    double? offsetX,
+    double? scale,
+  }) =>
+      LyricEdgeTransform(
+        rotateX: rotateX ?? this.rotateX,
+        rotateY: rotateY ?? this.rotateY,
+        rotateZ: rotateZ ?? this.rotateZ,
+        offsetX: offsetX ?? this.offsetX,
+        scale: scale ?? this.scale,
+      );
+
+  @override
+  List<Object?> get values => [rotateX, rotateY, rotateZ, offsetX, scale];
+}
+
 enum LyricContentAlignment { start, center, end }
 
 enum LyricSelectionSnapMode { none, afterScroll, onDragPause }

@@ -122,7 +122,7 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      for (final id in ['apple-music', 'cascade', 'pulse']) {
+      for (final id in ['apple-music', 'curved-3d', 'cascade', 'pulse']) {
         final card = find.byKey(ValueKey('preset-$id'));
         await tester.scrollUntilVisible(card, 140, scrollable: gallery);
         await pumpMotion(tester);
@@ -131,10 +131,9 @@ void main() {
         await tester.tap(card);
         await pumpMotion(tester);
         expect(state.selected.id, id);
-        expect(
-          tester.widget<LyricView>(find.byType(LyricView)).preset!.wordEffects,
-          state.preset.wordEffects,
-        );
+        final preset = tester.widget<LyricView>(find.byType(LyricView)).preset!;
+        expect(preset.wordEffects, state.preset.wordEffects);
+        expect(preset.edgeTransform, state.preset.edgeTransform);
         expect(find.byType(LyricStudio), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
