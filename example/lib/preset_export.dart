@@ -181,14 +181,7 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
     _transition,
   );
   add('layoutMode', preset.layoutMode, base.layoutMode, literal);
-  add(
-    'camera',
-    preset.camera,
-    base.camera,
-    (v) => v.enabled
-        ? 'const LyricCamera.spatial(showLines: ${v.showLines})'
-        : 'const LyricCamera.none()',
-  );
+  add('camera', preset.camera, base.camera, _camera);
   add(
     'edgeTransform',
     preset.edgeTransform,
@@ -336,6 +329,20 @@ String _string(String value) => jsonEncode(value).replaceAll(r'$', r'\$');
 String _anchor(LyricAnchor v) =>
     'const LyricAnchor.${v.isFraction ? 'fraction' : 'pixels'}('
     '${v.position}, target: ${v.target})';
+
+String _camera(LyricCamera value) {
+  if (!value.enabled) return 'const LyricCamera.none()';
+  final fields = <String>[
+    if (!value.showLines) 'showLines: false',
+    if (value.lineColor != null) 'lineColor: ${_color(value.lineColor!)}',
+    if (value.lineWidthFactor != 1) 'lineWidthFactor: ${value.lineWidthFactor}',
+    if (value.lineOpacity != 1) 'lineOpacity: ${value.lineOpacity}',
+    if (!value.showLineLights) 'showLineLights: false',
+  ];
+  // Colors with fractional channels need a runtime withValues call.
+  final prefix = value.lineColor == null ? 'const ' : '';
+  return '${prefix}LyricCamera.spatial(${fields.join(', ')})';
+}
 
 String _edgeTransform(LyricEdgeTransform value) {
   final fields = <String>[

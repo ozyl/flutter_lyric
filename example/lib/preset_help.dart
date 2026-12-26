@@ -184,6 +184,38 @@ enum PresetControl {
       '隐藏线条后，镜头仍会在歌词之间移动。',
     ),
   ),
+  lineColor(
+    'camera.lineColor',
+    StudioText('Line color', '线条颜色'),
+    StudioText(
+      'Match the active lyric’s color and opacity or pick a separate color.',
+      '默认跟随当前句的文字颜色和透明度，也可以单独选色。',
+    ),
+  ),
+  lineWidthFactor(
+    'camera.lineWidthFactor',
+    StudioText('Line thickness', '线条粗细'),
+    StudioText(
+      'Scale all strokes together. 100% keeps their original widths.',
+      '按比例调整所有线条的粗细，100% 保持原始线宽。',
+    ),
+  ),
+  lineOpacity(
+    'camera.lineOpacity',
+    StudioText('Line opacity', '线条透明度'),
+    StudioText(
+      'Dim the lines and their lights together. 100% keeps the original brightness.',
+      '同时调暗线条和光点，100% 保留原始亮度。',
+    ),
+  ),
+  showLineLights(
+    'camera.showLineLights',
+    StudioText('Glowing dots', '线条光点'),
+    StudioText(
+      'Show a point of light on the nearest stroke.',
+      '在靠近镜头的线条上显示发光的圆点。',
+    ),
+  ),
   rotateX(
     'edgeTransform.rotateX',
     StudioText('X-axis tilt', '上下翻转 X'),

@@ -142,7 +142,7 @@ LyricView(
 )
 ```
 
-要隐藏线条并保留[镜头运动](doc/api.md#lyriccamera)，点击播放器右上角的星形按钮，或在工作室的「动效」中关闭「空间线条」。应用中可使用下面的预设。
+在「动效」→「空间线条」中可以调整[颜色、粗细、透明度和光点](doc/api.md#lyriccamera)。点击播放器右上角的星形按钮可以隐藏线条，保留运镜和已选样式。应用中可使用下面的预设。
 
 ```dart
 final textOnly = LyricPresets.spatial.copyWith(

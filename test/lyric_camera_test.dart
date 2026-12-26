@@ -8,6 +8,9 @@ import 'test_support.dart';
 
 class _RecordingCanvas implements Canvas {
   final lines = <Offset>[];
+  final widths = <double>[];
+  final colors = <Color>[];
+  final lights = <Color>[];
   final clips = <Rect>[];
   int layers = 0;
 
@@ -28,7 +31,13 @@ class _RecordingCanvas implements Canvas {
   void drawLine(Offset a, Offset b, Paint paint) {
     expect(a.isFinite && b.isFinite, isTrue);
     lines.addAll([a, b]);
+    widths.add(paint.strokeWidth);
+    colors.add(paint.color);
   }
+
+  @override
+  void drawCircle(Offset center, double radius, Paint paint) =>
+      lights.add(paint.color);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -43,6 +52,43 @@ List<Offset> _strokes(LyricViewSession state) {
 void main() {
   const spatial = LyricPresets.spatial;
   const lyrics = '[00:00]Here\n[00:03]There\n[00:06]Beyond';
+
+  testWidgets('line styling changes strokes and lights without moving lyrics',
+      (tester) async {
+    final controller = LyricController()
+      ..load(lyrics)
+      ..setPosition(const Duration(milliseconds: 1500));
+    addTearDown(controller.dispose);
+    Future<_RecordingCanvas> paint(LyricCamera camera) async {
+      await tester.pumpWidget(
+          host(controller, preset: spatial.copyWith(camera: camera)));
+      final s = session(tester);
+      final canvas = _RecordingCanvas();
+      s.painter!.paint(canvas, s.size);
+      return canvas;
+    }
+
+    final original = await paint(spatial.camera);
+    final bounds = session(tester).cameraTextBounds(0);
+    expect(original.lights.last, colorCloseTo(spatial.activeTextStyle.color!));
+    const color = Color(0x80FF8800);
+    final camera = spatial.camera
+        .copyWith(lineColor: color, lineWidthFactor: 1.5, lineOpacity: .5);
+    final styled = await paint(camera);
+    expect(styled.lines, original.lines);
+    for (var i = 0; i < styled.widths.length; i++) {
+      expect(styled.widths[i], closeTo(original.widths[i] * 1.5, .001));
+    }
+    expect(styled.colors.first, colorCloseTo(withAlphaValue(color, .25 * .46)));
+    expect(styled.lights.last, colorCloseTo(withAlphaValue(color, .25)));
+    final plain = await paint(camera.copyWith(showLineLights: false));
+    expect(plain.colors, styled.colors);
+    expect(plain.lights, isEmpty);
+    final hidden = await paint(camera.copyWith(lineOpacity: 0));
+    expect(hidden.lines, isEmpty);
+    expect(hidden.lights, isEmpty);
+    expect(session(tester).cameraTextBounds(0), bounds);
+  });
 
   testWidgets('spatial text leaves the line background intact', (tester) async {
     final controller = LyricController()..load(lyrics);

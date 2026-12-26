@@ -24,7 +24,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  test('Spatial can hide foreground lines without disabling its camera', () {
+  test('Spatial can hide background lines without disabling its camera', () {
     const spatial = LyricPresets.spatial;
     expect(spatial.displayMode, LyricDisplayMode.activeLine);
     expect(spatial.hasCamera, isTrue);
@@ -42,6 +42,24 @@ void main() {
     expect(plain.copyWith().hashCode, plain.hashCode);
     expect(plain.copyWith(camera: plain.camera.copyWith(showLines: true)),
         spatial);
+    const color = Color(0xFF90E9EE);
+    final camera = spatial.camera;
+    for (final styled in [
+      camera.copyWith(lineColor: color),
+      camera.copyWith(lineWidthFactor: .5),
+      camera.copyWith(lineOpacity: .6),
+      camera.copyWith(showLineLights: false),
+    ]) {
+      expect(styled, isNot(camera));
+      expect(
+          styled.copyWith(showLines: false).copyWith(showLines: true), styled);
+    }
+    expect(camera.copyWith(lineColor: color).copyWith(clearLineColor: true),
+        camera);
+    expect(() => camera.copyWith(lineColor: color, clearLineColor: true),
+        throwsArgumentError);
+    expect(() => camera.copyWith(lineWidthFactor: 0), throwsAssertionError);
+    expect(() => camera.copyWith(lineOpacity: 1.1), throwsAssertionError);
   });
 
   test('Camera motion is opt-in and only applies to single-line display', () {

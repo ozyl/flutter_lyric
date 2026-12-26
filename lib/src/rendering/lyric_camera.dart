@@ -5,6 +5,7 @@ import '../compat/painting.dart';
 import '../model/lyric_document.dart';
 import '../model/lyric_gap.dart';
 import '../preset/lyric_countdown.dart';
+import '../preset/lyric_effects.dart';
 
 /// Sample the same shot on a seek and during continuous playback. At the
 /// timestamp both lyrics are in view, on opposite sides of the camera.
@@ -257,7 +258,10 @@ class LyricCameraFrame {
       ..multiply(Matrix4.translationValues(-anchor.dx, -anchor.dy, 0));
   }
 
-  void paintLines(Canvas canvas, Size size, Color color) {
+  void paintLines(
+      Canvas canvas, Size size, LyricCamera camera, Color textColor) {
+    final color = camera.lineColor ?? textColor;
+    final alpha = colorOpacity(color) * camera.lineOpacity;
     final paint = Paint();
     final unit = math.min(size.width, 800.0) / 1000;
     Offset project(_Point v) => Offset(
@@ -275,10 +279,10 @@ class LyricCameraFrame {
         if (a.z < near) a = a + (b - a) * ((near - a.z) / (b.z - a.z));
         if (b.z < near) b = b + (a - b) * ((near - b.z) / (a.z - b.z));
         final distance = (a.z + b.z) / 2;
-        final intensity =
-            colorOpacity(color) * opacity * _smooth((distance - near) / 180);
+        final intensity = alpha * opacity * _smooth((distance - near) / 180);
         final width =
-            (line.width * unit * line.depth / distance).clamp(.7, 4.0);
+            (line.width * unit * line.depth / distance).clamp(.7, 4.0) *
+                camera.lineWidthFactor;
         paint
           ..strokeWidth = width
           ..color =
@@ -286,7 +290,7 @@ class LyricCameraFrame {
         canvas.drawLine(project(a), project(b), paint);
         // A small point of light on the nearest stroke makes its parallax
         // visible even when the camera travels parallel to the line.
-        if (line.width > 3) {
+        if (camera.showLineLights && line.width > 3) {
           final light = _view.local(line.light);
           if (light.z < near) continue;
           final center = project(light);

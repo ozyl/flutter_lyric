@@ -142,7 +142,7 @@ LyricView(
 )
 ```
 
-To hide the lines and keep the [camera motion](doc/api.md#lyriccamera), tap the sparkles in the player’s top-right corner or turn off **Motion → Spatial lines** in Studio. In your app, use this preset.
+Use **Motion → Spatial lines** to adjust [color, thickness, opacity and lights](doc/api.md#lyriccamera). Tap the sparkles in the player’s top-right corner to hide the lines while keeping the camera motion and your settings. In your app, use this preset.
 
 ```dart
 final textOnly = LyricPresets.spatial.copyWith(

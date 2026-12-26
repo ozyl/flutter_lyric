@@ -10,19 +10,68 @@ class LyricCamera extends PresetValue {
   final bool enabled;
   final bool showLines;
 
+  /// Defaults to the active lyric color, including its alpha.
+  final Color? lineColor;
+
+  /// Positive multiplier applied after perspective and viewport scaling.
+  final double lineWidthFactor;
+
+  /// Multiplies the opacity of both strokes and lights, from 0 to 1.
+  final double lineOpacity;
+
+  /// Draw a point of light on the nearest stroke of each shot.
+  final bool showLineLights;
+
   const LyricCamera.none()
       : enabled = false,
-        showLines = false;
+        showLines = false,
+        lineColor = null,
+        lineWidthFactor = 1,
+        lineOpacity = 1,
+        showLineLights = true;
 
-  const LyricCamera.spatial({this.showLines = true}) : enabled = true;
+  const LyricCamera.spatial({
+    this.showLines = true,
+    this.lineColor,
+    this.lineWidthFactor = 1,
+    this.lineOpacity = 1,
+    this.showLineLights = true,
+  })  : enabled = true,
+        assert(lineWidthFactor > 0 && lineWidthFactor < double.infinity),
+        assert(lineOpacity >= 0 && lineOpacity <= 1);
 
-  /// Changes line visibility without enabling a disabled camera.
-  LyricCamera copyWith({bool? showLines}) => enabled
-      ? LyricCamera.spatial(showLines: showLines ?? this.showLines)
-      : this;
+  /// Keeps a disabled camera off. Set [clearLineColor] to follow the
+  /// active lyric color again.
+  LyricCamera copyWith({
+    bool? showLines,
+    Color? lineColor,
+    bool clearLineColor = false,
+    double? lineWidthFactor,
+    double? lineOpacity,
+    bool? showLineLights,
+  }) {
+    if (clearLineColor && lineColor != null) {
+      throw ArgumentError('Cannot set and clear lineColor together.');
+    }
+    if (!enabled) return this;
+    return LyricCamera.spatial(
+      showLines: showLines ?? this.showLines,
+      lineColor: clearLineColor ? null : (lineColor ?? this.lineColor),
+      lineWidthFactor: lineWidthFactor ?? this.lineWidthFactor,
+      lineOpacity: lineOpacity ?? this.lineOpacity,
+      showLineLights: showLineLights ?? this.showLineLights,
+    );
+  }
 
   @override
-  List<Object?> get values => [enabled, showLines];
+  List<Object?> get values => [
+        enabled,
+        showLines,
+        lineColor,
+        lineWidthFactor,
+        lineOpacity,
+        showLineLights
+      ];
 }
 
 /// Y rotates the entire scrolling view. The other values apply progressively

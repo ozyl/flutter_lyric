@@ -208,9 +208,15 @@ class LyricViewSession extends ChangeNotifier {
 
   void paintCameraLines(Canvas canvas, Size bounds) {
     final frame = _cameraFrame;
-    if (frame == null || !preset.camera.showLines || bounds.isEmpty) return;
+    final camera = preset.camera;
+    if (frame == null ||
+        !camera.showLines ||
+        camera.lineOpacity == 0 ||
+        bounds.isEmpty) {
+      return;
+    }
     final text = _style!.activeTextStyle;
-    frame.paintLines(canvas, bounds,
+    frame.paintLines(canvas, bounds, camera,
         text.color ?? text.foreground?.color ?? const Color(0xFFFFFFFF));
   }
 
@@ -285,6 +291,16 @@ class LyricViewSession extends ChangeNotifier {
     _checkRange(edge.rotateZ, 'rotateZ', -30, 30);
     _checkRange(edge.offsetX, 'offsetX', -double.maxFinite, double.maxFinite);
     _checkRange(edge.scale, 'scale', .5, 1);
+    final camera = value.camera;
+    if (!camera.lineWidthFactor.isFinite || camera.lineWidthFactor <= 0) {
+      throw ArgumentError(
+          'camera.lineWidthFactor must be finite and positive.');
+    }
+    if (!camera.lineOpacity.isFinite ||
+        camera.lineOpacity < 0 ||
+        camera.lineOpacity > 1) {
+      throw ArgumentError('camera.lineOpacity must be between 0 and 1.');
+    }
     final gap = _countdownAtPosition();
     if (!identical(gap, _countdownGap)) {
       _countdownGap = gap;

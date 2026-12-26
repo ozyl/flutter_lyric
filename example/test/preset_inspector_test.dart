@@ -310,6 +310,77 @@ void main() {
     expect(tester.widget<Switch>(lines).value, isFalse);
   });
 
+  testWidgets('Spatial line styling survives hiding and exports the draft', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(320, 568));
+    final demo = demoPresets.singleWhere((v) => v.id == 'spatial');
+    state.select(demo);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('动效'));
+    await tester.pumpAndSettle();
+
+    final inherit = find.byKey(const ValueKey('inherit-lineColor'));
+    expect(tester.widget<ChoiceChip>(inherit).selected, isTrue);
+    final ice = find.byTooltip('冰蓝').first;
+    await tester.scrollUntilVisible(ice, 100);
+    await tester.pumpAndSettle();
+    await tester.tap(ice);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(inherit).selected, isFalse);
+    for (final (name, value) in [
+      ('lineWidthFactor', 1.5),
+      ('lineOpacity', .6),
+    ]) {
+      final slider = find.byKey(ValueKey('slider-$name'));
+      await tester.scrollUntilVisible(slider, 100);
+      tester.widget<Slider>(slider).onChanged!(value);
+      await tester.pumpAndSettle();
+    }
+    final lights = find.byKey(const ValueKey('toggle-showLineLights'));
+    await tester.scrollUntilVisible(lights, 100);
+    await tester.pumpAndSettle();
+    await tester.tap(lights);
+    await tester.pumpAndSettle();
+    const styled = LyricCamera.spatial(
+      lineColor: Color(0xFF90E9EE),
+      lineWidthFactor: 1.5,
+      lineOpacity: .6,
+      showLineLights: false,
+    );
+    expect(state.preset, demo.preset.copyWith(camera: styled));
+
+    final lines = find.byKey(const ValueKey('toggle-spatialLines'));
+    await tester.scrollUntilVisible(lines, -100);
+    await tester.pumpAndSettle();
+    await tester.tap(lines);
+    await tester.pumpAndSettle();
+    expect(inherit, findsNothing);
+    final code = exportPreset(demo, state.preset);
+    for (final field in [
+      "import 'package:flutter/material.dart';",
+      'showLines: false',
+      'lineColor: const Color(0xFF90E9EE)',
+      'lineWidthFactor: 1.5',
+      'lineOpacity: 0.6',
+      'showLineLights: false',
+    ]) {
+      expect(code, contains(field));
+    }
+    await tester.tap(lines);
+    await tester.pumpAndSettle();
+    expect(state.preset.camera, styled);
+    await tester.ensureVisible(inherit);
+    await tester.pumpAndSettle();
+    await tester.tap(inherit);
+    await tester.pumpAndSettle();
+    expect(state.preset.camera.lineColor, isNull);
+    expect(exportPreset(demo, state.preset), isNot(contains('lineColor:')));
+    state.undo();
+    expect(state.preset.camera, styled);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('3D sliders combine in whole steps on a narrow phone', (
     tester,
   ) async {

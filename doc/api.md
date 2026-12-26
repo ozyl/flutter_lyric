@@ -250,7 +250,22 @@ final spatial = LyricPresets.spatial;
 final textOnly = spatial.copyWith(
   camera: spatial.camera.copyWith(showLines: false),
 );
+final styled = spatial.copyWith(
+  camera: spatial.camera.copyWith(
+    lineColor: const Color(0xFF90E9EE),
+    lineWidthFactor: 1.5,
+    lineOpacity: .7,
+    showLineLights: false,
+  ),
+);
 ```
+
+| 线条参数 | 默认值 | 效果 |
+| --- | --- | --- |
+| `lineColor` | `null` | 跟随当前句的文字颜色和透明度。指定颜色后可用 `copyWith(clearLineColor: true)` 恢复跟随 |
+| `lineWidthFactor` | `1` | 在远近透视计算后按倍率调整线宽，取有限正数 |
+| `lineOpacity` | `1` | 线条和光点的不透明度倍率，范围 0 到 1，与颜色的透明度相乘 |
+| `showLineLights` | `true` | 显示近处线条上的发光点 |
 
 当 `displayMode` 为 `LyricDisplayMode.activeLine` 且 `camera.enabled` 为 true 时，`preset.hasCamera` 为 true。此时镜头围绕 `activeAnchor` 移动，切句时跳过 `lineTransition`。传入 `const LyricCamera.none()` 可关闭运镜，恢复预设的 `lineTransition`。滚动模式忽略 `camera`。
 

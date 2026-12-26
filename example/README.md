@@ -38,7 +38,9 @@ translations come from the song files and stay in their original languages.
   or system Back.
 - Tap the sparkles at the top right to toggle the lines while keeping the
   camera motion. This updates **Motion → Spatial lines** (动效 → 空间线条)
-  in the draft. **Copy config** includes this setting. Keep
+  in the draft. In **Motion**, choose a line color or match the active lyric,
+  adjust thickness (50–200%) and opacity, and toggle the glowing dots.
+  Hiding the lines preserves these settings. **Copy config** includes them. Keep
   **Layout → Active line only** selected for camera motion.
 - On any scrolling preset, open **Motion** → **3D transform** (动效 → 3D 变换).
   Combine **X-axis tilt** (±75°), **Y-axis tilt** (±60°),

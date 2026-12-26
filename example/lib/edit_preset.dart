@@ -759,6 +759,7 @@ class _EditPresetState extends State<EditPreset> {
         p.camera.showLines,
         (v) => update(p.copyWith(camera: p.camera.copyWith(showLines: v))),
       ),
+      if (p.camera.showLines) ..._spatialLineStyle(),
       if (MediaQuery.disableAnimationsOf(context))
         _note(
           context.tr(
@@ -773,6 +774,45 @@ class _EditPresetState extends State<EditPreset> {
     if (!p.hasCamera) ..._timingAndFade(),
     ..._countdown(),
   ];
+
+  List<Widget> _spatialLineStyle() {
+    void apply(LyricCamera camera) => update(p.copyWith(camera: camera));
+
+    return [
+      _palette(
+        PresetControl.lineColor,
+        p.camera.lineColor,
+        (v) => apply(p.camera.copyWith(lineColor: v)),
+        onInherit: () => apply(p.camera.copyWith(clearLineColor: true)),
+      ),
+      _slider(
+        PresetControl.lineWidthFactor,
+        p.camera.lineWidthFactor,
+        .5,
+        2,
+        (v) =>
+            apply(p.camera.copyWith(lineWidthFactor: (v * 100).round() / 100)),
+        divisions: 30,
+        resetValue: 1,
+        percent: true,
+      ),
+      _slider(
+        PresetControl.lineOpacity,
+        p.camera.lineOpacity,
+        0,
+        1,
+        (v) => apply(p.camera.copyWith(lineOpacity: (v * 100).round() / 100)),
+        divisions: 100,
+        resetValue: 1,
+        percent: true,
+      ),
+      _toggle(
+        PresetControl.showLineLights,
+        p.camera.showLineLights,
+        (v) => apply(p.camera.copyWith(showLineLights: v)),
+      ),
+    ];
+  }
 
   List<Widget> _rowMotion() {
     // Keep controls in place even when the last nonzero value is reset.
@@ -1561,9 +1601,10 @@ class _EditPresetState extends State<EditPreset> {
 
   Widget _palette(
     PresetControl control,
-    Color color,
-    ValueChanged<Color> change,
-  ) => Padding(
+    Color? color,
+    ValueChanged<Color> change, {
+    VoidCallback? onInherit,
+  }) => Padding(
     padding: const EdgeInsets.only(bottom: 20),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1573,7 +1614,19 @@ class _EditPresetState extends State<EditPreset> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            if (onInherit != null)
+              ChoiceChip(
+                key: ValueKey('inherit-${control.name}'),
+                label: Text(context.tr('Match lyrics', '跟随当前句')),
+                labelStyle: const TextStyle(fontSize: 11),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                showCheckmark: false,
+                selected: color == null,
+                onSelected: (_) => onInherit(),
+              ),
             for (final (name, swatch) in [
               (context.tr('White', '白色'), const Color(0xFFFFFFFF)),
               (context.tr('Moss green', '苔绿'), const Color(0xFFD5EDAD)),
@@ -1599,10 +1652,10 @@ class _EditPresetState extends State<EditPreset> {
                         color: swatch,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: color.withValues(alpha: 1) == swatch
+                          color: color?.withValues(alpha: 1) == swatch
                               ? studioInk
                               : studioLine,
-                          width: color.withValues(alpha: 1) == swatch ? 2 : 1,
+                          width: color?.withValues(alpha: 1) == swatch ? 2 : 1,
                         ),
                       ),
                     ),
