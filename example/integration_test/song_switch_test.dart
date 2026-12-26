@@ -42,7 +42,10 @@ void main() {
     expectAudio(beWhatYouWannaBe);
 
     Future<void> select(DemoSong song, {required bool playing}) async {
-      await tester.tap(find.byKey(const ValueKey('song-selector')));
+      final selector = find.byKey(const ValueKey('song-selector'));
+      await tester.ensureVisible(selector);
+      await tester.pump();
+      await tester.tap(selector);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(ValueKey('song-${song.id}')));
       await waitFor(() => !controls().loading);
