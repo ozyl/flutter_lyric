@@ -50,8 +50,11 @@ abstract class LyricPresets {
         waveDuration: Duration(milliseconds: 600),
         waveAmplitude: 12,
         maxLag: 64),
-    wordEffects:
-        LyricWordEffects(lift: 2.5, floatAmplitude: 1.4, simulateTiming: true),
+    wordEffects: LyricWordEffects(
+        lift: 2,
+        floatAmplitude: .5,
+        floatStagger: Duration(milliseconds: 40),
+        simulateTiming: true),
     distanceBlur: LyricDistanceBlur(maxSigma: 4, whenBrowsing: false),
     jumpScrollThreshold: 1,
     selectionSnapMode: LyricSelectionSnapMode.none,

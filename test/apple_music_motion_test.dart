@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
@@ -159,6 +161,24 @@ void main() {
         (i) => sample(2000 + i * style.characterFloatPeriod.inMilliseconds, 0));
     expect(cycles.toSet().length, 6);
     expect((cycles[0] - cycles[1]).abs(), greaterThan(.002));
+  });
+
+  test('fully highlighted Apple Music phrases float together', () {
+    final effects = LyricPresets.appleMusic.wordEffects;
+    var maxSpread = 0.0;
+    // Once the word lift has settled, only float separates the baselines.
+    for (var ms = 0; ms < 30000; ms += 32) {
+      final elapsed = Duration(milliseconds: ms);
+      final heights = List.generate(
+          20,
+          (i) =>
+              effects.floatAmplitude *
+              lyricCharacterFloat(
+                  elapsed, effects.floatPeriod, effects.floatStagger, i, 0));
+      final spread = heights.reduce(math.max) - heights.reduce(math.min);
+      maxSpread = math.max(maxSpread, spread);
+    }
+    expect(maxSpread, lessThan(.6));
   });
 
   test('completed pop remains the center of the signed float range', () {

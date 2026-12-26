@@ -99,7 +99,7 @@ preset.copyWith(
 | --- | --- | --- |
 | `LyricPresets.moss`（苔原） | 起始侧对齐，正文 23 / 当前句 30，主句锚点 40% | 浅绿逐字高亮，轻盈浮升，550ms 滚动 |
 | `LyricPresets.aurora`（极光，默认） | 居中，正文 23 / 当前句 28，主句锚点 50% | 薄荷绿至淡紫渐变，反向弧线交接，550ms 滚动 |
-| `LyricPresets.appleMusic` | 起始侧对齐、固定折行、32px 主句、38% 锚点 | 错位、波浪、距离模糊、2.5px 上弹、±1.4px 悬浮 |
+| `LyricPresets.appleMusic` | 起始侧对齐、固定折行、32px 主句、38% 锚点 | 错位、波浪、距离模糊、2px 上弹、±0.5px 悬浮 |
 | `LyricPresets.cascade`（瀑布） | 起始侧对齐、固定折行、28px 主句 | 65ms 行间延迟、三段落位，不启用字词运动 |
 | `LyricPresets.pulse`（跃动） | 居中、固定折行、30px 主句 | 180ms / 5px 逐字上弹、弹簧回落，不启用悬浮 |
 | `LyricPresets.drift`（浮游） | 居中、固定折行、26px 主句、宽松行距 | ±2px 悬浮、7.2s 周期、斜向缓慢漂移 |
@@ -400,10 +400,10 @@ final spl = LyricDocument.parse('[00:01]Hello\n[00:01]你好', parser: SplParser
 | `inactiveScale` / `inactiveOpacity` | 0.92 / 0.45；比例分别限制为 (0, 1] 和 [0, 1] |
 | `maxBlurSigma` / `blurSigmaPerLine` | 4 / 1；与焦点相隔的行数决定模糊，设 maxBlurSigma 为 0 关闭 |
 | `blurWhenBrowsing` | false；默认在拖动、滚动和停留选择期间保持所有歌词及翻译清晰，恢复播放跟随后重新启用距离模糊；设为 true 可在浏览时保留模糊 |
-| `wordLift` / `wordPopDuration` | Word Pop：唱到字词时上弹并保持，默认高度 2.5 逻辑像素、上升时长 900ms，行失活时回到原位；幅度或时长设 0 单独关闭 |
-| `characterFloatAmplitude` | Character Float：围绕上弹后位置的上下偏移幅度，默认 ±1.4 逻辑像素，不改变上弹高度；设 0 关闭漂浮并保留上弹高度 |
+| `wordLift` / `wordPopDuration` | 唱到字词时用 900ms 上弹 2 个逻辑像素并保持，行失活时回到原位。高度或时长设为 0 可关闭上弹 |
+| `characterFloatAmplitude` | 围绕上弹后的位置上下浮动，默认幅度为 ±0.5 个逻辑像素。设为 0 可关闭悬浮并保留上弹 |
 | `characterFloatPeriod` | 悬空后的微动标称周期 6000ms，周期之间轻微变化，不会每轮落回原位；设 0 关闭 |
-| `characterFloatStagger` | 相邻字素簇沿阅读顺序连续错相 180ms；不受逐字时间片段边界影响 |
+| `characterFloatStagger` | 每个字素簇的浮动比前一个晚 40ms，跨词时延续同一波形 |
 | `characterFloatMode` | `LyricFloatMode.highlighted`；默认只悬浮高亮已到达的字符，随高亮进度柔和启用；`all` 让当前句全部文字悬浮，包括未高亮文字；对应统一预设的 `wordEffects.floatMode` |
 | `simulateWordTiming` | true；只为缺少真实 words 的行模拟时间 |
 | `lineAnimation` | 250ms，easeOutCubic；控制大小、透明度和模糊焦点过渡 |
@@ -416,7 +416,7 @@ final spl = LyricDocument.parse('[00:01]Hello\n[00:01]你好', parser: SplParser
 | `resumeDelay` | 浏览停止 3 秒后恢复跟随；设 null 关闭自动恢复 |
 | `emptyBuilder` / selection builders | 默认 null；沿用 LyricSelectionDetails，几何坐标相对于当前 view，跟随动画更新 |
 
-距离和时长须非负、距离须有限。关闭全部位移动画可将 `lineAnimation.duration`、`scrollAnimation` 的时长和 `waveDuration` 设为零，并将 `wordLift`、`characterFloatAmplitude` 设为零；将 `inactiveScale` 设为 1 取消大小差异。Word Pop 与 Character Float 的位移相加，参数分别独立控制：上弹完成后，抬升量在 `wordLift ± characterFloatAmplitude` 内变化（默认 1.1–3.9px）；`waveAmplitude` 等参数控制行切换/点击时的整行波浪。
+距离和时长须非负、距离须有限。关闭全部位移动画可将 `lineAnimation.duration`、`scrollAnimation` 的时长和 `waveDuration` 设为零，并将 `wordLift`、`characterFloatAmplitude` 设为零。将 `inactiveScale` 设为 1 可取消大小差异。Word Pop 与 Character Float 的位移相加，参数独立控制。上弹完成后，抬升量在 `wordLift ± characterFloatAmplitude` 内变化（默认 1.5–2.5px）。`waveAmplitude` 等参数控制行切换或点击时的整行波浪。
 
 ### 时间与绘制行为
 

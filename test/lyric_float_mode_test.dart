@@ -167,8 +167,10 @@ void main() {
         style: style.copyWith(
             highlight: const LyricHighlight.none(),
             characterFloatMode: LyricFloatMode.all)));
+    // A floating character can cross its baseline on any single frame.
+    final resumed = s.characterFloatLift(0, 2);
     await tester.pump(const Duration(milliseconds: 500));
-    expect(s.characterFloatLift(0, 2).abs(), greaterThan(.01));
+    expect((s.characterFloatLift(0, 2) - resumed).abs(), greaterThan(.01));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

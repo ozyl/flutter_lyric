@@ -6,6 +6,10 @@
 * Opt into Apple Music / AMLL TTML with `LyricParser.withTtml()` for all ten formats or `TtmlParser()` for TTML alone. The nine-format default allows release builds to discard unused XML code.
 * Distinguish repeated LRC timestamps from word timing and check word syntax for millisecond-based formats. See [parser selection](doc/migration.md#upgrading-to-420) for ambiguous files.
 
+### Changed
+
+* Keep highlighted characters closer together in Apple Music with a 2px word lift, ±0.5px float and 40ms stagger. The [upgrade notes](doc/migration.md#upgrading-to-420) show how to restore the previous motion.
+
 ### Fixed
 
 * Use the new song’s lyrics and latest position when a song change and a seek occur in the same frame. Stop any drag or fling from the previous song.

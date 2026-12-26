@@ -17,6 +17,23 @@ in an SPL file, select `parser: SplParser()`. For LYL without the standard
 `LyricParser.autoDetect(parsers: ...)` list still replaces the defaults and
 uses the first match. See [supported formats](api.md#文档与解析).
 
+Apple Music now uses a gentler word lift and less stagger between characters.
+To keep the 4.1 motion, set the previous values explicitly.
+
+```dart
+final preset = LyricPresets.appleMusic.copyWith(
+  wordEffects: const LyricWordEffects(
+    lift: 2.5,
+    floatAmplitude: 1.4,
+    floatStagger: Duration(milliseconds: 180),
+    simulateTiming: true,
+  ),
+);
+```
+
+For `AppleMusicLyricStyle`, use `wordLift: 2.5`, `characterFloatAmplitude: 1.4`
+and `characterFloatStagger: const Duration(milliseconds: 180)`.
+
 ## Upgrading from 4.0 to 4.1
 
 4.1.0 adds public APIs while retaining the published 4.0 constructors, methods
