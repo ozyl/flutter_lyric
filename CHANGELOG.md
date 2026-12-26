@@ -38,6 +38,7 @@
 
 ### Performance
 
+* Share masks between adjacent, equally lifted letters with the same solid highlight in flat lyrics, including Pulse's simulated word timing.
 * Skip progress-only repaints for static text when highlighting and word effects are off, even if the song supplies word timing. Skip word lift calculations when the lift is zero.
 * Measure spatial lyrics, translations and word gaps once in the active style when distance blur is off.
 * Stop character float when the last spatial lyric leaves the screen and detach the full-screen line painter when its retraction finishes.

@@ -33,12 +33,14 @@ class LyricWordSegment {
   final Duration end;
   final List<ui.TextBox> boxes;
   final List<Rect> clips;
+  final bool canJoin;
   late final Path clipPath = _pathFor(clips);
   late final Rect bounds = _boundsFor(clips);
   late final double highlightWidth =
       boxes.fold<double>(0, (sum, box) => sum + box.right - box.left);
   LyricWordSegment(this.startOffset, this.endOffset, this.start, this.end,
-      this.boxes, this.clips);
+      this.boxes, this.clips,
+      {this.canJoin = false});
 
   double progress(Duration position) => position < start
       ? 0
@@ -160,11 +162,17 @@ class LyricWordLine {
 
   List<LyricWordSegment> _computeSegments() {
     final result = <LyricWordSegment>[];
-    void add(int begin, int end, Duration start, Duration finish) {
+    void add(int begin, String part, Duration start, Duration finish) {
+      final end = begin + part.length;
       final boxes = text.getBoxesForSelection(
           TextSelection(baseOffset: begin, extentOffset: end));
-      result.add(LyricWordSegment(begin, end, start, finish, boxes,
-          boxes.map(_clipGeometry.clipFor).toList()));
+      final clips = boxes.map(_clipGeometry.clipFor).toList();
+      // A space at a soft wrap can extend past the painted row. Keep its
+      // own clip so joining masks cannot reveal a neighboring glyph's edge.
+      result.add(LyricWordSegment(begin, end, start, finish, boxes, clips,
+          canJoin: clips.length == 1 &&
+              !clips.single.isEmpty &&
+              part.trim().length == part.length));
     }
 
     final words = source.words;
@@ -178,7 +186,7 @@ class LyricWordLine {
         offset = begin + word.text.length;
         final next = i + 1 < words.length ? words[i + 1].start : inferredEnd;
         final end = word.end ?? next ?? word.start;
-        add(begin, offset, word.start, end < word.start ? word.start : end);
+        add(begin, word.text, word.start, end < word.start ? word.start : end);
       }
     } else if (style.effects.simulateTiming &&
         inferredEnd != null &&
@@ -187,15 +195,14 @@ class LyricWordLine {
       final duration = (inferredEnd! - source.start).inMicroseconds;
       var offset = 0;
       for (var i = 0; i < clusters.length; i++) {
-        final end = offset + clusters[i].length;
         add(
             offset,
-            end,
+            clusters[i],
             source.start +
                 Duration(microseconds: duration * i ~/ clusters.length),
             source.start +
                 Duration(microseconds: duration * (i + 1) ~/ clusters.length));
-        offset = end;
+        offset += clusters[i].length;
       }
     }
     return result;

@@ -34,13 +34,42 @@ class LyricWordPainter {
     line.text.paint(canvas, Offset.zero);
     canvas.restore();
     final position = source.positionFor(index);
-    for (final segment in segments) {
+    final preset = source.preset;
+    final flat = !preset.hasCamera && !preset.hasPerspective;
+    final solid = flat && preset.highlight.gradient == null;
+    for (var i = 0; i < segments.length; i++) {
+      final segment = segments[i];
+      if (segment.clips.isEmpty) continue;
       final progress = segment.progress(position);
       final lift = source.wordPopLift(index, segment);
+      var bounds = segment.bounds;
+      // Adjacent pieces of the same shaped paragraph can share one mask
+      // once they have the same solid color and vertical displacement.
+      // Keep soft edges, gaps, wrapped words and moving pieces independent.
+      if (solid && segment.canJoin && (progress == 0 || progress == 1)) {
+        while (i + 1 < segments.length) {
+          final next = segments[i + 1];
+          if (!next.canJoin) break;
+          final rect = next.clips.single;
+          if (rect.top != bounds.top ||
+              rect.bottom != bounds.bottom ||
+              (rect.left != bounds.right && rect.right != bounds.left) ||
+              next.progress(position) != progress ||
+              source.wordPopLift(index, next) != lift) {
+            break;
+          }
+          bounds = bounds.expandToInclude(rect);
+          i++;
+        }
+      }
       canvas.save();
       canvas.translate(0, -lift);
-      canvas.clipPath(segment.clipPath, doAntiAlias: false);
-      _coloredMask(canvas, line, segment, progress, activity);
+      if (flat && segment.clips.length == 1) {
+        canvas.clipRect(bounds, doAntiAlias: false);
+      } else {
+        canvas.clipPath(segment.clipPath, doAntiAlias: false);
+      }
+      _coloredMask(canvas, line, segment, progress, activity, bounds: bounds);
       canvas.restore();
     }
   }
@@ -189,13 +218,13 @@ class LyricWordPainter {
 
   void _coloredMask(Canvas canvas, LyricWordLine line,
       LyricWordSegment? segment, double progress, double activity,
-      {bool isolated = false, bool maskPainted = false}) {
+      {Rect? bounds, bool isolated = false, bool maskPainted = false}) {
     final highlight = source.preset.highlight;
     final base = baseColor ??
         line.style.text.foreground?.color ??
         line.style.text.color ??
         const Color(0xFF000000);
-    final bounds = segment == null || segment.boxes.isEmpty
+    bounds ??= segment == null || segment.boxes.isEmpty
         ? line.paintBounds
         : segment.bounds;
     if (!isolated) canvas.saveLayer(bounds, Paint());
