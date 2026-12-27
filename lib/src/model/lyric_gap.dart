@@ -81,27 +81,28 @@ class LyricGapTimeline {
             hasVocalStart: !hadLyrics && vocalStart != null));
       }
       hadLyrics = true;
-      var end = line.end;
-      if (end == null || end < line.start) {
-        final words = line.words;
-        end = null;
-        if (words != null && words.isNotEmpty) {
-          var complete = true;
-          for (final word in words) {
-            final wordEnd = word.end;
-            if (wordEnd == null || wordEnd < word.start) {
-              complete = false;
-              break;
-            }
-            if (end == null || wordEnd > end) end = wordEnd;
-          }
-          if (!complete || (end != null && end < line.start)) end = null;
-        }
-        end ??= nextStarts[i] ?? line.start;
-      }
+      final end = _vocalEnd(line, nextStarts[i] ?? line.start);
       if (end > occupiedUntil) occupiedUntil = end;
     }
     return result;
+  }
+
+  // A header can end before a sung word. Keep the original timestamps for
+  // playback, but count silence only after every known vocal has finished.
+  static Duration _vocalEnd(LyricLine line, Duration nextStart) {
+    final header = line.end;
+    final lineEnd = header != null && header > line.start ? header : null;
+    final words = line.words;
+    if (words == null || words.isEmpty) return lineEnd ?? nextStart;
+    var latest = lineEnd;
+    for (final word in words) {
+      var end = word.end;
+      if (end == null || end < word.start) {
+        end = lineEnd != null && lineEnd > word.start ? lineEnd : nextStart;
+      }
+      if (latest == null || end > latest) latest = end;
+    }
+    return latest == null || latest < line.start ? nextStart : latest;
   }
 
   LyricGap? at(Duration position, LyricCountdown config) {

@@ -1,4 +1,5 @@
 import 'lrc_parser.dart' show LrcParser;
+import 'parser_utils.dart' show extractLyricTag, splitLyricLines;
 
 abstract class LrcToQrcUtil {
   /// [totalDuration]歌词总时长 可选传
@@ -15,10 +16,8 @@ abstract class LrcToQrcUtil {
     final tags = <String>[];
     final entries = <_LrcEntry>[];
 
-    for (final line in lrc.split('\n')) {
-      // 标签
-      final tag = RegExp(r'^\[(\D*?):(.*?)\]').firstMatch(line);
-      if (tag != null) {
+    for (final line in splitLyricLines(lrc)) {
+      if (extractLyricTag(line) != null) {
         tags.add(line);
         continue;
       }

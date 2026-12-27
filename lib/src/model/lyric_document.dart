@@ -110,6 +110,36 @@ class LyricWord {
   String toString() => 'LyricWord($text, $start–$end)';
 }
 
+/// A parser can distinguish a timed substring from identical untimed text.
+/// Keep this hint internal so ordinary words need no additional storage.
+class PositionedLyricWord extends LyricWord {
+  final int textOffset;
+
+  const PositionedLyricWord({
+    required this.textOffset,
+    required String text,
+    required Duration start,
+    Duration? end,
+  }) : super(text: text, start: start, end: end);
+}
+
+// Text order can differ from playback order. An open word needs a later
+// boundary, while an explicit zero duration means an instant highlight.
+Duration? lyricWordEnd(LyricWord word, Duration? nextStart) =>
+    word.end ??
+    (nextStart != null && nextStart > word.start ? nextStart : null);
+
+int lyricWordOffset(String text, LyricWord word, int from) {
+  // Apps can reuse a parsed word in a different line.
+  if (word is PositionedLyricWord &&
+      word.textOffset >= from &&
+      word.textOffset <= text.length &&
+      text.startsWith(word.text, word.textOffset)) {
+    return word.textOffset;
+  }
+  return text.indexOf(word.text, from);
+}
+
 /// Internal parser result for an LRC metadata tag.
 class LyricTag {
   final String tag;

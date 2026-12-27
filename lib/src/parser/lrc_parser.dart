@@ -4,13 +4,34 @@ import 'lrc_line.dart';
 import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
 
+// Capture only the milliseconds used by plain LRC. Longer fractions are
+// still part of the timestamp, including in external translations.
+const _pattern = r'\[(\d+):(\d{2})(?:[.:](\d{1,3})\d*)?\]';
+final _stamp = RegExp(_pattern);
+final _leadingStamp = RegExp('^' + _pattern, multiLine: true);
+
+// Plain and inline LRC share the same clock, with different capture precision.
+Duration? readLrcTime(Match match, {int group = 1}) {
+  final minutes = int.tryParse(match[group]!);
+  if (minutes == null ||
+      minutes > maxLyricMicroseconds ~/ Duration.microsecondsPerMinute) {
+    return null;
+  }
+  final fraction = match[group + 2] ?? '';
+  final time = Duration(
+    minutes: minutes,
+    seconds: int.parse(match[group + 1]!),
+    microseconds: int.parse(fraction.padRight(6, '0')),
+  );
+  return time.inMicroseconds <= maxLyricMicroseconds ? time : null;
+}
+
 class LrcParser extends LyricParser {
   @override
   bool canParse(String mainLyric) {
-    return RegExp(
-      r'^\[(\d{1,}):(\d{2})(?:[.:](\d{1,}))?\]',
-      multiLine: true,
-    ).hasMatch(mainLyric);
+    return _leadingStamp
+        .allMatches(stripLyricBom(mainLyric))
+        .any((match) => readLrcTime(match) != null);
   }
 
   @override
@@ -19,7 +40,7 @@ class LrcParser extends LyricParser {
     final lines = <LyricLine>[];
     // 提取翻译歌词
     var translationMap = extractTranslationMap(translationLyric);
-    for (var line in mainLyric.split('\n')) {
+    for (final line in splitLyricLines(mainLyric)) {
       // 提取标签内容
       final tagInfo = extractLyricTag(line);
       if (tagInfo != null) {
@@ -47,12 +68,11 @@ class LrcParser extends LyricParser {
   static Map<int, String> extractTranslationMap(String? translationLyric) {
     // 提取翻译歌词
     var translationMap = <int, String>{};
-    for (var line in translationLyric?.split('\n') ?? []) {
+    for (final line in splitLyricLines(translationLyric ?? '')) {
       final lineInfo = LrcParser.extractLine(line);
       if (lineInfo != null) {
         final lrcLine = lineInfo;
-        //剔除无效歌词
-        if (['', '//'].contains(lrcLine.text)) continue;
+        if (isTranslationPlaceholder(lrcLine.text)) continue;
         for (var duration in lrcLine.durations) {
           translationMap[duration.inMilliseconds] = lrcLine.text;
         }
@@ -79,28 +99,14 @@ class LrcParser extends LyricParser {
   }
 
   static LrcLine? extractLine(String line) {
-    final regexp = RegExp(
-      r'\[(\d{1,}):(\d{2})(?:[.:](\d{1,}))?\]',
-      multiLine: true,
-    );
-    final matches = regexp.allMatches(line);
-    if (matches.isEmpty) return null;
     final durations = <Duration>[];
-    for (var match in matches) {
-      final minutes = match.group(1);
-      final seconds = match.group(2);
-      var milliseconds = match.group(3) ?? '0';
-      if (milliseconds.length > 3) {
-        milliseconds = milliseconds.substring(0, 3);
-      }
-      Duration duration = Duration(
-        minutes: int.parse(minutes!),
-        seconds: int.parse(seconds!),
-        milliseconds: int.parse(milliseconds.padRight(3, '0')),
-      );
-      durations.add(duration);
-      line = line.replaceAll(match.group(0)!, '');
-    }
-    return LrcLine(durations: durations, text: line);
+    final text = line.replaceAllMapped(_stamp, (match) {
+      final time = readLrcTime(match);
+      if (time == null) return match[0]!;
+      durations.add(time);
+      return '';
+    });
+    if (durations.isEmpty) return null;
+    return LrcLine(durations: durations, text: text);
   }
 }

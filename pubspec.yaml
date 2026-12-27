@@ -1,5 +1,5 @@
 name: flutter_lyric
-description: Canvas-based Flutter lyrics with Apple Music-style motion, word highlighting, translations, countdowns, customizable presets and LRC/QRC/YRC parsing.
+description: Canvas-based Flutter lyrics with word highlighting, translations, countdowns, customizable presets, nine auto-detected formats and optional TTML parsing.
 version: 4.1.0
 homepage: https://github.com/ozyl/flutter_lyric
 repository: https://github.com/ozyl/flutter_lyric
@@ -17,6 +17,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  xml: '>=5.0.0 <8.0.0'
 
 dev_dependencies:
   flutter_test:

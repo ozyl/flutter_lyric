@@ -3,7 +3,19 @@ export 'src/controller/lyric_controller.dart'
 export 'src/controller/lyric_progress_source.dart';
 export 'src/model/lyric_document.dart' show LyricDocument, LyricLine, LyricWord;
 export 'src/parser/lyric_parser.dart'
-    show LyricParser, LrcParser, QrcParser, YrcParser, FallbackParser;
+    show
+        LyricParser,
+        LrcParser,
+        EnhancedLrcParser,
+        EslrcParser,
+        SplParser,
+        QrcParser,
+        YrcParser,
+        KrcParser,
+        TtmlParser,
+        LysParser,
+        LylParser,
+        FallbackParser;
 export 'src/parser/lrc_to_qrc.dart' show LrcToQrcUtil;
 export 'src/preset/lyric_effects.dart';
 export 'src/preset/lyric_countdown.dart';

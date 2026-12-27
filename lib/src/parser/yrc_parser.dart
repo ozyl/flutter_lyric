@@ -7,20 +7,17 @@ import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
 
 class YrcParser extends LyricParser {
-  static final _syllable = RegExp(r'\((\d+),(\d+),\d+\)([^(]*)');
-  static final _lineHeader = RegExp(r'^\[(\d+),(\d+)\](.*)$');
+  static final _lineHeader = RegExp(r'^\[(\d+),(\d+)\]');
 
   @override
-  bool canParse(String mainLyric) {
-    return _syllable.hasMatch(mainLyric);
-  }
+  bool canParse(String mainLyric) => hasYrcTimedLine(mainLyric);
 
   @override
   LyricDocument parse(String mainLyric, {String? translationLyric}) {
     final idTags = <String, String>{};
     final translationMap = LrcParser.extractTranslationMap(translationLyric);
     final lines = <LyricLine>[];
-    for (final line in mainLyric.split('\n')) {
+    for (final line in splitLyricLines(mainLyric)) {
       final tagInfo = extractLyricTag(line);
       if (tagInfo != null) {
         idTags[tagInfo.tag] = tagInfo.value;
@@ -51,6 +48,7 @@ class YrcParser extends LyricParser {
       final t = decoded['t'];
       final c = decoded['c'];
       if (t is! num || c is! List) return null;
+      if (t < -maxLyricMilliseconds || t > maxLyricMilliseconds) return null;
       final text = c
           .whereType<Map<String, dynamic>>()
           .map((item) => item['tx'])
@@ -78,20 +76,27 @@ class YrcParser extends LyricParser {
   ) {
     final header = _lineHeader.firstMatch(line);
     if (header == null) return null;
-    final startMs = int.parse(header.group(1)!);
-    final durationMs = int.parse(header.group(2)!);
-    final rest = header.group(3)!;
+    final startMs = parseLyricMilliseconds(header[1]!);
+    if (startMs == null) return null;
+    final durationMs = parseLyricMilliseconds(header[2]!, base: startMs);
+    if (durationMs == null) return null;
+    // Only a complete timing marker closes a word. Keep literal parentheses.
+    final markers = yrcSyllable.allMatches(line, header.end).toList();
     final words = <LyricWord>[];
     final text = StringBuffer();
-    for (final match in _syllable.allMatches(rest)) {
-      final wordStart = Duration(milliseconds: int.parse(match.group(1)!));
-      final wordDur = Duration(milliseconds: int.parse(match.group(2)!));
-      final wordText = match.group(3)!;
+    for (var i = 0; i < markers.length; i++) {
+      final match = markers[i];
+      final wordStart = parseLyricMilliseconds(match[1]!);
+      if (wordStart == null) continue;
+      final wordDur = parseLyricMilliseconds(match[2]!, base: wordStart);
+      if (wordDur == null) continue;
+      final end = i + 1 < markers.length ? markers[i + 1].start : line.length;
+      final wordText = line.substring(match.end, end);
       text.write(wordText);
       words.add(LyricWord(
         text: wordText,
-        start: wordStart,
-        end: wordStart + wordDur,
+        start: Duration(milliseconds: wordStart),
+        end: Duration(milliseconds: wordStart + wordDur),
       ));
     }
     if (words.isEmpty) return null;
