@@ -4,6 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 
+enum PresetFilter {
+  all,
+  immersive,
+  threeD,
+  singleLine,
+  scrolling;
+
+  // Use the original effects so a card stays put while its draft changes.
+  bool matches(DemoPreset item) => switch (this) {
+    all => true,
+    immersive => item.supportsImmersive(item.preset),
+    threeD => !item.preset.edgeTransform.isIdentity,
+    singleLine => item.preset.displayMode == LyricDisplayMode.activeLine,
+    scrolling => item.preset.displayMode == LyricDisplayMode.scrollable,
+  };
+}
+
 /// Each gallery entry owns its draft and history for this studio session.
 class StudioState extends ChangeNotifier {
   StudioState({List<DemoPreset>? catalog}) : catalog = catalog ?? demoPresets;
@@ -16,6 +33,18 @@ class StudioState extends ChangeNotifier {
   String? _gestureId;
   DemoPreset get selected => catalog[_index];
   LyricPreset get preset => _drafts[selected.id] ?? selected.preset;
+
+  PresetFilter _filter = PresetFilter.all;
+  PresetFilter get filter => _filter;
+  List<DemoPreset> get filteredCatalog => _filter == PresetFilter.all
+      ? catalog
+      : catalog.where(_filter.matches).toList(growable: false);
+
+  void setFilter(PresetFilter value) {
+    if (_filter == value) return;
+    _filter = value;
+    notifyListeners();
+  }
 
   // Keep the preview width fixed while a signed slider passes through zero.
   bool get showArtwork {

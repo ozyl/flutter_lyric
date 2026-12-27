@@ -48,9 +48,79 @@ void main() {
         'drift': LyricPresets.drift,
       },
     );
-    expect(state.catalog[1].preset, same(curved3DPreset));
-    expect(state.catalog[2].preset, same(spatialPreset));
+    expect(state.catalog, hasLength(20));
+    expect(state.catalog.first.id, 'apple-music');
+    expect(state.catalog[1].id, 'prism');
+    expect(state.catalog[2].preset, same(curved3DPreset));
+    expect(state.catalog[3].preset, same(spatialPreset));
+    expect(state.catalog.map((item) => item.id), contains('afterglow'));
   });
+
+  test('gallery filters overlap and preserve catalog order', () {
+    final state = StudioState();
+    addTearDown(state.dispose);
+    expect(state.filter, PresetFilter.all);
+    expect(state.filteredCatalog, state.catalog);
+
+    List<String> ids(PresetFilter filter) {
+      state.setFilter(filter);
+      return state.filteredCatalog.map((item) => item.id).toList();
+    }
+
+    expect(ids(PresetFilter.immersive), [
+      'prism',
+      'spatial',
+      'mist',
+      'afterglow',
+    ]);
+    expect(ids(PresetFilter.threeD), [
+      'curved-3d',
+      'reel',
+      'vanishing-point',
+      'silk-fan',
+      'vinyl',
+    ]);
+    final singleLine = ids(PresetFilter.singleLine);
+    expect(singleLine, [
+      'prism',
+      'spatial',
+      'mist',
+      'reel',
+      'afterglow',
+      'cinema',
+    ]);
+    expect(
+      ids(PresetFilter.scrolling),
+      state.catalog
+          .map((item) => item.id)
+          .where((id) => !singleLine.contains(id)),
+    );
+  });
+
+  test(
+    'gallery filters use original settings and preserve the selected draft',
+    () {
+      final state = StudioState();
+      addTearDown(state.dispose);
+      final prism = state.catalog.singleWhere((item) => item.id == 'prism');
+      state.select(prism);
+      final draft = prism.preset.copyWith(
+        displayMode: LyricDisplayMode.scrollable,
+      );
+      state.update(draft);
+
+      state.setFilter(PresetFilter.scrolling);
+      expect(state.filteredCatalog, isNot(contains(prism)));
+      expect(state.selected, prism);
+      expect(state.preset, draft);
+      state.setFilter(PresetFilter.immersive);
+      expect(state.filteredCatalog, contains(prism));
+      expect(state.selected, prism);
+      expect(state.preset, draft);
+      state.undo();
+      expect(state.preset, prism.preset);
+    },
+  );
 
   test(
     'drafts, grouped slider undo, redo and reset stay local to each preset',
@@ -159,6 +229,39 @@ void main() {
     await pumpStudio(tester);
     return (state, controller);
   }
+
+  testWidgets('phone and desktop share the filter without switching playback', (
+    tester,
+  ) async {
+    final (state, controller) = await mount(tester, const Size(320, 568));
+    const position = Duration(seconds: 4);
+    controller.setPosition(position);
+    final prism = find.byKey(const ValueKey('preset-prism'));
+    final apple = find.byKey(const ValueKey('preset-apple-music'));
+    await tester.tap(find.text('沉浸'));
+    await pumpStudio(tester);
+    expect(apple, findsNothing);
+    expect(state.selected.id, 'apple-music');
+    await tester.tap(prism);
+    await tester.pumpAndSettle();
+    expect(state.selected.id, 'prism');
+
+    tester.view.physicalSize = const Size(1440, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('预设 · 4'), findsOneWidget);
+    expect(prism, findsOneWidget);
+    await tester.tap(find.text('3D'));
+    await tester.pumpAndSettle();
+    expect(prism, findsNothing);
+    expect(find.byKey(const ValueKey('preset-curved-3d')), findsOneWidget);
+    expect(state.selected.id, 'prism');
+    await tester.tap(find.text('全部'));
+    await tester.pumpAndSettle();
+    expect(apple, findsOneWidget);
+    expect(prism, findsOneWidget);
+    expect(controller.position, position);
+    expect(controller.attachedViewIds, hasLength(1));
+  });
 
   for (final id in ['curved-3d', 'spatial']) {
     testWidgets('$id follows playback across phone and desktop layouts', (

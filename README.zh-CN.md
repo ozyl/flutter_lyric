@@ -124,11 +124,13 @@ LyricView(
 
 [Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供 [12 种示例样式](example/lib/demo_presets.dart)，共可预览 20 个预设。点击「复制配置」即可导出歌词设置，生成的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。舞台背景由应用自行提供。
 
+预设列表默认显示「全部」，前两项是 Apple Music 和「棱镜」。可以按「沉浸」「3D」「单句」「滚动」筛选，同一预设可出现在多个分组中。筛选只改变列表，保留当前预览和草稿。点击卡片即可切换预设。
+
 「黑胶」让唱片从左侧露出直径的 2/3，专辑封面随播放旋转，歌词沿右侧盘缘排列。要在自己的应用里复用，复制 [VinylStage](example/lib/vinyl_record.dart)，传入导出的预设、歌词控制器和封面资源路径即可。
 
 ### 沉浸播放
 
-在 Lyric Studio 选择「雾光」「空间」「暮海」或「棱镜」，点击「沉浸播放」即可体验[全屏播放器](example/lib/spatial_player.dart)。
+在 Lyric Studio 选择「棱镜」「空间」「雾光」或「暮海」，点击预览区上方的「沉浸播放」即可体验[全屏播放器](example/lib/spatial_player.dart)。
 
 「雾光」在[流动的薄雾](example/lib/mist_backdrop.dart)中一次显示一句歌词。点击调色盘从紫色切换到青绿色，进度条上的光点会向上投出光束。普通 LRC 的逐行时间戳就能驱动[切句动画](doc/api.md#雾光切句)。暂停时画面定格，拖动进度条松手后，歌词会切换到对应时刻。
 

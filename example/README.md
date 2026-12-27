@@ -25,11 +25,17 @@ translations come from the song files and stay in their original languages.
   inactive. They share lyric scrolling and row motion, leaving no space when
   hidden. The LRC preview retains the same hint. For interludes, plain LRC
   needs a blank timestamp to mark silence. Timed words can supply their own ends.
-- The gallery opens on Apple Music and offers **20 presets**. Eight come from
-  `LyricPresets`. Studio defines the [other 12](lib/demo_presets.dart) using
-  public APIs. **Copy config** exports their lyric settings as
+- The gallery opens on **All** (全部) with Apple Music selected and Prism
+  second. Eight of the **20 presets** come from `LyricPresets`. Studio defines
+  the [other 12](lib/demo_presets.dart) using public APIs.
+  **Copy config** exports their lyric settings as
   `LyricPresets.moss.copyWith(...)`. The backgrounds and playback controls
   stay in Studio.
+- Filters use each preset's original effects. **Immersive** (沉浸) includes
+  Prism, Spatial, Mist and Afterglow. Reel appears in both **3D** and
+  **Single line** (单句), while Vinyl appears in **3D** and **Scrolling** (滚动).
+  Filtering changes only the list. Your preview and drafts stay intact.
+  Tap a card to switch presets.
 - The player sits inside the preview. Each preset sets the cover treatment,
   typography, play button and seek bar. Reel uses a dial, Pulse has a
   decorative wave and Aurora carries the lyric gradient into the controls.

@@ -61,10 +61,7 @@ class _LyricStudioState extends State<LyricStudio> {
       ? (_preview ??= StudioPreview(widget.controller)).controller
       : widget.controller;
 
-  bool get _immersive =>
-      _state.preset.hasCamera ||
-      (_state.selected.isMist &&
-          _state.preset.displayMode == LyricDisplayMode.activeLine);
+  bool get _immersive => _state.selected.supportsImmersive(_state.preset);
 
   void _toggleMist() {
     final preset = _state.preset;
@@ -256,9 +253,9 @@ class _LyricStudioState extends State<LyricStudio> {
                       _header(constraints.maxWidth),
                       if (!_focus && !rail)
                         SizedBox(
-                          height: 88,
+                          height: 124,
                           child: Padding(
-                            padding: const EdgeInsets.only(top: 12),
+                            padding: const EdgeInsets.only(top: 6),
                             child: PresetGallery(
                               state: _state,
                               horizontal: true,

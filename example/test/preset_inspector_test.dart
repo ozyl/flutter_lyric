@@ -84,7 +84,7 @@ void main() {
           state.undo,
           state.redo,
           state.reset,
-          () => state.select(demoPresets[2]),
+          () => state.select(demoPresets.singleWhere((p) => p.id == 'spatial')),
         ]) {
           change();
           await tester.pumpAndSettle();

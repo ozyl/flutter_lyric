@@ -33,9 +33,11 @@ void main() {
     LyricView view() => tester.widget<LyricView>(find.byType(LyricView));
     LyricPreset preset() => view().preset!;
 
+    // The initial Apple Music preset can keep floating while paused.
+    await tester.tap(find.byKey(const ValueKey('preset-filter-immersive')));
+    await tester.pump();
     final card = find.byKey(const ValueKey('preset-spatial'));
     await tester.ensureVisible(card);
-    // The initial Apple Music preset can keep floating while paused.
     await tester.pump();
     await tester.tap(card);
     await tester.pumpAndSettle();

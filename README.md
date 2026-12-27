@@ -124,11 +124,13 @@ The library includes eight presets. The default is `LyricPresets.aurora`. All us
 
 [Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers [12 additional styles](example/lib/demo_presets.dart), bringing the gallery to 20. **Copy config** exports the lyric settings using only public Flutter and `flutter_lyric` APIs. Your app supplies the background.
 
+The gallery opens on **All**, with Apple Music first and Prism second. Filter by **Immersive**, **3D**, **Single line** or **Scrolling**. A preset can match several filters. Filtering keeps your preview and drafts intact. Tap a card to switch presets.
+
 **Vinyl** shows two thirds of a record on the left. The album cover spins with playback and the lyrics follow the rim. To use the same layout in your app, copy [VinylStage](example/lib/vinyl_record.dart) and pass it the exported preset, controller and cover asset.
 
 ### Immersive playback
 
-Choose **Mist**, **Spatial**, **Afterglow** or **Prism** in Lyric Studio, then select **Immersive** to try the [full-screen player](example/lib/spatial_player.dart).
+Choose **Prism**, **Spatial**, **Mist** or **Afterglow** in Lyric Studio, then tap **Immersive** above the preview to try the [full-screen player](example/lib/spatial_player.dart).
 
 **Mist** shows one lyric at a time over [drifting clouds](example/lib/mist_backdrop.dart). Tap the palette to switch from violet to jade and see a beam of light follow the playhead. The [transition](doc/api.md#雾光切句) follows the playback position, so pausing freezes it and seeking restores the frame at that point. Plain LRC timestamps are enough.
 

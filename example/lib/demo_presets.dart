@@ -54,6 +54,10 @@ class DemoPreset {
   bool get isMist => libraryName == 'mist';
   bool get isVinyl => id == 'vinyl';
 
+  bool supportsImmersive(LyricPreset value) =>
+      value.hasCamera ||
+      (isMist && value.displayMode == LyricDisplayMode.activeLine);
+
   // Keep the scene in sync with the editable text color, including undo,
   // comparison and reset. Changing opacity alone preserves the palette.
   bool usesJade(LyricPreset draft) =>
@@ -199,6 +203,51 @@ final demoPresets = <DemoPreset>[
     accent: const Color(0xFFFFCCD5),
     background: const [Color(0xFF603B46), Color(0xFF251E29)],
     preset: LyricPresets.appleMusic,
+  ),
+  DemoPreset(
+    id: 'prism',
+    name: const StudioText('Prism', '棱镜'),
+    caption: const StudioText('Camera · Refraction', '运镜 · 折射光束'),
+    player: const PlayerStyle(PlayerArt.cover, PlayButton.tile),
+    accent: const Color(0xFF94F7FF),
+    background: const [Color(0xFF364FAD), Color(0xFF100F2B)],
+    backdrop: prismBackdrop,
+    preset: spatialPreset.copyWith(
+      camera: const LyricCamera.spatial(
+        lineColor: Color(0xFF91ECFF),
+        lineWidthFactor: 1.65,
+        lineOpacity: .72,
+        showLineLights: false,
+      ),
+      textAlign: TextAlign.start,
+      contentAlignment: LyricContentAlignment.start,
+      activeTextStyle: const TextStyle(
+        fontSize: 42,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1.2,
+        height: 1.1,
+        color: Color(0xBDBBC9F5),
+      ),
+      translationTextStyle: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        color: Color(0xDDCCD9FF),
+      ),
+      countdown: spatialPreset.countdown.copyWith(
+        dotSize: 9,
+        dotSpacing: 7,
+        color: const Color(0xFF94F7FF),
+      ),
+      highlight: const LyricHighlight.gradient(
+        LinearGradient(colors: [Color(0xFF88FCFF), Color(0xFFE7C2FF)]),
+        tailFadeWidth: 14,
+      ),
+      wordEffects: const LyricWordEffects(
+        lift: 3,
+        liftDuration: Duration(milliseconds: 260),
+        simulateTiming: true,
+      ),
+    ),
   ),
   DemoPreset(
     id: 'curved-3d',
@@ -488,51 +537,6 @@ final demoPresets = <DemoPreset>[
       highlight: const LyricHighlight.solid(
         Color(0xFFFFDEA9),
         tailFadeWidth: 34,
-      ),
-    ),
-  ),
-  DemoPreset(
-    id: 'prism',
-    name: const StudioText('Prism', '棱镜'),
-    caption: const StudioText('Camera · Refraction', '运镜 · 折射光束'),
-    player: const PlayerStyle(PlayerArt.cover, PlayButton.tile),
-    accent: const Color(0xFF94F7FF),
-    background: const [Color(0xFF364FAD), Color(0xFF100F2B)],
-    backdrop: prismBackdrop,
-    preset: spatialPreset.copyWith(
-      camera: const LyricCamera.spatial(
-        lineColor: Color(0xFF91ECFF),
-        lineWidthFactor: 1.65,
-        lineOpacity: .72,
-        showLineLights: false,
-      ),
-      textAlign: TextAlign.start,
-      contentAlignment: LyricContentAlignment.start,
-      activeTextStyle: const TextStyle(
-        fontSize: 42,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -1.2,
-        height: 1.1,
-        color: Color(0xBDBBC9F5),
-      ),
-      translationTextStyle: const TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w500,
-        color: Color(0xDDCCD9FF),
-      ),
-      countdown: spatialPreset.countdown.copyWith(
-        dotSize: 9,
-        dotSpacing: 7,
-        color: const Color(0xFF94F7FF),
-      ),
-      highlight: const LyricHighlight.gradient(
-        LinearGradient(colors: [Color(0xFF88FCFF), Color(0xFFE7C2FF)]),
-        tailFadeWidth: 14,
-      ),
-      wordEffects: const LyricWordEffects(
-        lift: 3,
-        liftDuration: Duration(milliseconds: 260),
-        simulateTiming: true,
       ),
     ),
   ),

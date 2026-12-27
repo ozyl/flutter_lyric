@@ -16,15 +16,17 @@ class PresetGallery extends StatelessWidget {
   });
   final StudioState state;
   final bool horizontal;
+
   @override
   Widget build(BuildContext context) {
-    final entries = state.catalog;
+    final entries = state.filteredCatalog;
+    final inset = horizontal ? 16.0 : 4.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!horizontal)
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Row(
               children: [
                 const Icon(
@@ -39,14 +41,15 @@ class PresetGallery extends StatelessWidget {
               ],
             ),
           ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
+          child: _filters(context),
+        ),
         Expanded(
           child: ListView.separated(
-            key: PageStorageKey('gallery-$horizontal'),
+            key: PageStorageKey('gallery-$horizontal-${state.filter.name}'),
             scrollDirection: horizontal ? Axis.horizontal : Axis.vertical,
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontal ? 16 : 4,
-              vertical: 2,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: inset, vertical: 2),
             itemCount: entries.length,
             separatorBuilder: (_, _) => SizedBox(
               width: horizontal ? 10 : 0,
@@ -63,6 +66,51 @@ class PresetGallery extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Widget _filters(BuildContext context) {
+    final buttons = [
+      for (final filter in PresetFilter.values) _filterButton(context, filter),
+    ];
+    if (!horizontal) return Wrap(spacing: 2, runSpacing: 4, children: buttons);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Row(children: buttons),
+    );
+  }
+
+  Widget _filterButton(BuildContext context, PresetFilter filter) {
+    final selected = state.filter == filter;
+    final label = switch (filter) {
+      PresetFilter.all => context.tr('All', '全部'),
+      PresetFilter.immersive => context.tr('Immersive', '沉浸'),
+      PresetFilter.threeD => '3D',
+      PresetFilter.singleLine => context.tr('Single line', '单句'),
+      PresetFilter.scrolling => context.tr('Scrolling', '滚动'),
+    };
+    final button = Semantics(
+      selected: selected,
+      child: TextButton(
+        key: ValueKey('preset-filter-${filter.name}'),
+        onPressed: () => state.setFilter(filter),
+        style: TextButton.styleFrom(
+          foregroundColor: selected ? Colors.white : studioInk,
+          backgroundColor: selected ? studioAccent : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: const Size(40, 34),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
+    if (!horizontal) return button;
+    return Expanded(flex: label.length > 3 ? 2 : 1, child: button);
   }
 }
 
