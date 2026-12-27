@@ -682,6 +682,20 @@ class LyricViewSession extends ChangeNotifier
             current, index, paintsActive(index), _lineTop(index, current));
   }
 
+  Matrix4? _lineRoll(int index) {
+    final peer = _transitions.rollPeer(index);
+    if (peer == null) return null;
+    final value = activity(index);
+    final rect = baseRect(index);
+    // From silence, turn in from below. With no next lyric, turn out above.
+    if (peer < 0) {
+      return _geometry.lineRoll(rect, value, index == _active, rect, 1 - value);
+    }
+    final other = baseRect(peer);
+    return _geometry.lineRoll(
+        rect, value, index > peer, other, other.isEmpty ? 0 : activity(peer));
+  }
+
   LyricPaintRow? _row(int index, {bool cull = false, bool content = false}) {
     final current = layoutFor(index);
     if (current == null) return null;
@@ -692,6 +706,7 @@ class LyricViewSession extends ChangeNotifier
         top: _lineTop(index, current),
         state: visual,
         following: following,
+        lineRoll: _lineRoll(index),
         countdown:
             index == _previewIndex ? countdownPainter?.spatialExtent : null,
         camera: cameraFrame,
@@ -744,6 +759,7 @@ class LyricViewSession extends ChangeNotifier
         active: paintsActive(index),
         state: visualState(index),
         following: following,
+        lineRoll: _lineRoll(index),
         countdown:
             index == _previewIndex ? countdownPainter?.spatialExtent : null,
         camera: cameraFrame);

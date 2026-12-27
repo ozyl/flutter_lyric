@@ -53,6 +53,14 @@ void main() {
         duration: Duration(milliseconds: 400), curve: Curves.linear),
     resumeOnTap: false,
   );
+  final singleReel = reel.copyWith(
+      displayMode: LyricDisplayMode.activeLine,
+      scrollAnimation: const LyricScrollAnimation.none(),
+      lineTransition: const LyricLineTransition(
+          enterDuration: Duration(milliseconds: 400),
+          exitDuration: Duration(milliseconds: 400),
+          enterCurve: Curves.linear,
+          exitCurve: Curves.linear));
 
   test('edge transforms compose, mirror and default to flat rows', () {
     const defaults = LyricPreset();
@@ -236,6 +244,165 @@ void main() {
       expect(canvas.strips[i].top, canvas.strips[i - 1].bottom);
     }
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a single-line roll turns whole paragraphs only during a change',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      LyricLine(start: Duration.zero, text: 'A'),
+      LyricLine(
+          start: const Duration(seconds: 1), text: 'B\nC', translation: 'D'),
+    ]));
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    await tester.pumpWidget(host(controller,
+        preset: singleReel,
+        size: size,
+        onLineTap: (line) => taps.add(line.index)));
+    final view = session(tester);
+    final first = view.layout;
+    expect(view.paintRows.single.projection, isNull);
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    expect(view.paintRows.single.index, 0);
+    await tester.pump(const Duration(milliseconds: 200));
+    final canvas = _ProjectionCanvas();
+    view.painter!.paint(canvas, size);
+    expect(canvas.strips, isEmpty);
+    expect(canvas.projections, hasLength(2));
+    final top = view.lineRect(0);
+    final bottom = view.lineRect(1);
+    expect(top.bottom, lessThan(bottom.top));
+    for (final i in [0, 1]) {
+      final base = view.baseRect(i);
+      final projection = canvas.projections[i];
+      expect(MatrixUtils.transformRect(projection, base), view.lineRect(i));
+      expect(view.lineRect(i).height, inExclusiveRange(0, base.height));
+      expect(projection.entry(3, 1).sign, i == 0 ? -1 : 1);
+      view.tapAt(view.lineRect(i).center);
+    }
+    view.tapAt(Offset(size.width / 2, (top.bottom + bottom.top) / 2));
+    expect(taps, [0, 1]);
+
+    // Reversing while both faces are visible should retrace the same turn.
+    controller.setPosition(Duration.zero);
+    await tester.pump();
+    expect(view.layout, same(first));
+    expect(view.lineRect(0), top);
+    expect(view.lineRect(1), bottom);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(view.lineRect(0).center.dy, greaterThan(top.center.dy));
+    expect(view.lineRect(1).center.dy, greaterThan(bottom.center.dy));
+    await tester.pumpAndSettle();
+    expect(view.paintRows.single.projection, isNull);
+    expect(view.lineRect(0), view.baseRect(0));
+    expect(view.layoutFor(1), isNull);
+  });
+
+  testWidgets('single-line curvature and spacing tune the turn independently',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    final heights = <double>[];
+    final gaps = <double>[];
+    for (final curvature in [.5, 1.0, 2.0, 2.0]) {
+      final spacing = heights.length == 3 ? 48.0 : 16.0;
+      await tester.pumpWidget(host(controller,
+          preset: singleReel.copyWith(
+              edgeTransform: LyricEdgeTransform(cylinderCurvature: curvature),
+              lineSpacing: spacing)));
+      final i = heights.length;
+      controller.setPosition(Duration(seconds: i + 1));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      final view = session(tester);
+      heights.add(view.lineRect(i).height);
+      gaps.add(view.lineRect(i + 1).top - view.lineRect(i).bottom);
+      await tester.pumpAndSettle();
+      expect(view.lineRect(i + 1), view.baseRect(i + 1));
+    }
+    expect(heights[0], greaterThan(heights[1]));
+    expect(heights[1], greaterThan(heights[2]));
+    expect(heights[3], closeTo(heights[2], .001));
+    expect(gaps[3], greaterThan(gaps[2]));
+  });
+
+  testWidgets('rapid seeks never pile up faces or lose the visible lyric',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: singleReel));
+    final view = session(tester);
+    for (var i = 1; i <= 8; i++) {
+      final previous = view.lineRect(0);
+      controller.setPosition(Duration(seconds: i));
+      await tester.pump();
+      expect(view.lineRect(0).top, closeTo(previous.top, .001));
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(view.paintRows.first.index, 0);
+      expect(view.visibleIndices, [0, i]);
+    }
+    await tester.pump(const Duration(milliseconds: 240));
+    controller.setPosition(const Duration(seconds: 9));
+    await tester.pump();
+    expect(view.visibleIndices, [8, 9]);
+    await tester.pumpAndSettle();
+    expect(view.paintRows.single.index, 9);
+  });
+
+  testWidgets('a shorter roll exit releases its layout during the entrance',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller,
+        preset: singleReel.copyWith(
+            activeAnchor: const LyricAnchor.fraction(.4,
+                target: LyricAnchorTarget.mainText),
+            lineTransition: singleReel.lineTransition
+                .copyWith(exitDuration: const Duration(milliseconds: 160)))));
+    final view = session(tester);
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(view.lineRect(0).bottom, lessThan(view.lineRect(1).top));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(view.layoutFor(0), isNull);
+    expect(view.paintRows.single.projection, isNotNull);
+    expect(view.lineRect(1).top, greaterThan(view.baseRect(1).top));
+    await tester.pumpAndSettle();
+    expect(view.lineRect(1), view.baseRect(1));
+  });
+
+  testWidgets('countdown and reduced motion bypass a single-line roll',
+      (tester) async {
+    final controller = LyricController()..load('[00:03]A\n[00:05]B');
+    addTearDown(controller.dispose);
+    Future<void> show(LyricPreset preset, {bool reduced = false}) =>
+        tester.pumpWidget(MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: host(controller, preset: preset)));
+    await show(singleReel);
+    final view = session(tester);
+    expect(view.paintRows, isEmpty);
+    expect(countdownDots(tester), hasLength(3));
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(view.lineRect(0).center.dy, greaterThan(view.size.height / 2));
+    controller.setPosition(Duration.zero);
+    await tester.pump();
+    expect(view.paintRows, isEmpty);
+    expect(countdownDots(tester), hasLength(3));
+    await show(singleReel, reduced: true);
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pump();
+    expect(view.paintRows.single.projection, isNull);
+    await show(singleReel.copyWith(edgeTransform: const LyricEdgeTransform()));
+    controller.setPosition(const Duration(seconds: 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(view.paintRows.single.projection, isNull);
   });
 
   testWidgets('countdown dots roll out of sight with the lyrics',
@@ -661,7 +828,7 @@ void main() {
     preset.copyWith(edgeTransform: const LyricEdgeTransform(rotateY: 45))
   ]) {
     testWidgets(
-        'reduced motion, single-line mode and identity stay flat for curvature=${style.edgeTransform.cylinderCurvature}, X=${style.edgeTransform.rotateX}, Y=${style.edgeTransform.rotateY}',
+        'reduced motion, settled single lines and identity stay flat for curvature=${style.edgeTransform.cylinderCurvature}, X=${style.edgeTransform.rotateX}, Y=${style.edgeTransform.rotateY}',
         (tester) async {
       final controller = LyricController(document: lines());
       addTearDown(controller.dispose);

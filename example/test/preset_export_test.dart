@@ -134,9 +134,17 @@ void main() {
     }
 
     final reel = code('reel');
+    expect(reel, contains('displayMode: LyricDisplayMode.activeLine'));
     expect(reel, contains('const LyricEdgeTransform(cylinderCurvature: 1.0)'));
     expect(reel, contains('layoutMode: LyricLayoutMode.fixed'));
-    expect(reel, contains('lineTransition: LyricLineTransitions.classic'));
+    expect(
+      reel,
+      contains('lineTransition: LyricLineTransitions.classic.copyWith('),
+    );
+    for (final phase in ['enter', 'exit']) {
+      expect(reel, contains('${phase}Duration: Duration(milliseconds: 440)'));
+      expect(reel, contains('${phase}Curve: Curves.easeInOut'));
+    }
     expect(code('vanishing-point'), contains('rotateY: -11.0'));
     final fan = code('silk-fan');
     expect(fan, contains('TextAlign.end'));

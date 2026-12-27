@@ -148,13 +148,47 @@ class LyricGeometry {
       ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
   }
 
+  /// Turn two flat paragraphs around a horizontal axis. Each face moves
+  /// past the projected edge of its neighbor, so different wrapping, anchor
+  /// targets and entrance/exit durations don't put text on top of text.
+  Matrix4 lineRoll(
+      Rect rect, double activity, bool below, Rect peer, double peerActivity) {
+    final curvature = preset.edgeTransform.cylinderCurvature;
+    double heightFactor(double value) {
+      final cosine = math.sin(value * math.pi / 2);
+      // At 100% this is a quarter turn. Keep the same endpoints for
+      // shallower or tighter rolls, including values close to zero.
+      return cosine * (1 + (1 - curvature) * (1 - cosine));
+    }
+
+    final axis = activeAnchorY;
+    final extent =
+        peer.isEmpty ? 0.0 : (below ? peer.bottom - axis : axis - peer.top);
+    final sine = math.cos(activity * math.pi / 2);
+    final travel =
+        extent * heightFactor(peerActivity) + preset.lineSpacing / 2 * sine;
+    final scale = math.max(.0001, heightFactor(activity));
+    // The inner edge stays on the hinge. Only the far edge recedes, so
+    // the projected bounds and inverse used for taps remain well defined.
+    final x = size.width / 2;
+    final y = below ? rect.top : rect.bottom;
+    final hinge = axis + (y - axis) * scale + (below ? travel : -travel);
+    final focal = math.max(1.5 * size.width, 4 * rect.height);
+    final slope = (below ? sine : -sine) / focal;
+    return Matrix4.translationValues(x, hinge, 0)
+      ..multiply(Matrix4.diagonal3Values(1, scale, 1)..setEntry(3, 1, slope))
+      ..multiply(Matrix4.translationValues(-x, -y, 0));
+  }
+
   Matrix4? localProjection(int index, Rect rect, LyricLayout layout,
       {required bool active,
       required LyricLineVisualState state,
       required bool following,
+      Matrix4? lineRoll,
       Rect? countdown,
       required LyricCameraFrame? camera}) {
     if (rect.isEmpty) return null;
+    if (lineRoll != null) return lineRoll;
     // The camera fits both, but the lyric alone remains tappable.
     if (countdown != null) rect = rect.expandToInclude(countdown);
     if (camera != null) {
@@ -220,6 +254,7 @@ class LyricGeometry {
       required LyricLineVisualState state,
       required bool following,
       required LyricCameraFrame? camera,
+      Matrix4? lineRoll,
       Rect? countdown,
       double sigma = 0,
       double ripple = 0,
@@ -228,23 +263,36 @@ class LyricGeometry {
     // A trailing silence can be active in the controller while the camera
     // still shows only the departing lyric.
     if (camera != null && !camera.contains(index)) return null;
+    if (lineRoll != null) {
+      if (state.activity <= .12) return null;
+      // Fade edge-on faces before individual strokes collapse to hairlines.
+      if (state.activity < .56) {
+        final t = (state.activity - .12) / .44;
+        state = LyricLineVisualState(
+            offset: state.offset,
+            scale: state.scale,
+            opacity: state.opacity * t * t * (3 - 2 * t),
+            blurSigma: state.blurSigma,
+            activity: state.activity);
+      }
+    }
     final bounds = _flatBounds(
         index, layout, baseRect(layout, index, active, top), state,
         content: content);
     final padding = (sigma * 3 + preset.wordEffects.extent) * state.scale;
     final padded = padding == 0 ? bounds : bounds.inflate(padding);
-    if (cull &&
-        !preset.hasCamera &&
-        !padded.overlaps(flatViewport(following))) {
+    final projectFirst = preset.hasCamera || lineRoll != null;
+    if (cull && !projectFirst && !padded.overlaps(flatViewport(following))) {
       return null;
     }
     final matrix = localProjection(index, bounds, layout,
         active: active,
         state: state,
         following: following,
+        lineRoll: lineRoll,
         camera: camera,
         countdown: countdown);
-    if (cull && preset.hasCamera) {
+    if (cull && projectFirst) {
       final projected =
           matrix == null ? padded : MatrixUtils.transformRect(matrix, padded);
       if (!projected.overlaps(_flatViewport)) return null;

@@ -33,6 +33,7 @@ const _transitions = <String, LyricLineTransition>{
 const _curves = <String, Curve>{
   'linear': Curves.linear,
   'easeIn': Curves.easeIn,
+  'easeInOut': Curves.easeInOut,
   'easeOut': Curves.easeOut,
   'easeOutCubic': Curves.easeOutCubic,
   'easeInCubic': Curves.easeInCubic,

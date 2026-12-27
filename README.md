@@ -165,11 +165,17 @@ final textOnly = LyricPresets.cinema.copyWith(
 );
 ```
 
+### Roll one lyric at a time
+
+Studio’s **Reel** defaults to **Active line only**. The current lyric rests flat. When the next lyric starts, each lyric rolls with its wrapped lines and translation. In **Motion → Single-line roll → Cylinder curvature**, increase the default 100% (`LyricEdgeTransform(cylinderCurvature: 1)`) for stronger vertical compression or set it to 0% to turn off the roll.
+
+Adjust **Enter duration** and **Exit duration** to change the speed. Reel uses 440 ms for both. Increase **Layout → Line spacing** for more room between the two lyrics as they turn. See the [Dart example](doc/api.md#3d-变换).
+
 ### Customize scrolling presets
 
 On any scrolling preset, [`edgeTransform`](doc/api.md#3d-变换) lets you tilt the entire lyric view around its vertical centerline. Every line, translation and countdown shares the same `rotateY` angle. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
 
-Studio’s **Reel** wraps lyrics and translations around one horizontal cylinder. As it rolls, both text and gaps compress near the top and bottom, then disappear behind the cylinder. In **Motion → 3D transform**, set **Cylinder curvature** to 100% (`LyricEdgeTransform(cylinderCurvature: 1)`) to match the diameter to the view height. Raise it for a tighter roll or set it to 0% to turn it off.
+Switch Reel to **Layout → Multiline list** to wrap the entire list around a horizontal cylinder. Text and gaps compress near the top and bottom. In **Motion → 3D transform**, 100% curvature matches the cylinder diameter to the view height.
 
 For two other perspectives, try **Vanishing Point**, which tilts the entire list and staggers the rows as they scroll, or **Silk Fan**, which spreads the lyrics out from the right.
 
@@ -184,9 +190,9 @@ final tilted = curve.copyWith(
 );
 ```
 
-Use `const LyricEdgeTransform()` to clear all 3D transforms. Single-line mode ignores `edgeTransform`. Reduced motion disables both the scrolling transform and the camera.
+Use `const LyricEdgeTransform()` to clear all 3D transforms. Single-line mode uses only `cylinderCurvature`. Reduced motion disables 3D transforms and the camera.
 
-In a wide landscape preview with `edgeTransform` enabled, Lyric Studio starts with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork show lyrics only. In your app, supply your own artwork and background.
+In a wide landscape preview of a scrolling preset with `edgeTransform` enabled, Lyric Studio starts with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork show lyrics only. In your app, supply your own artwork and background.
 
 You can also use `copyWith` to add a spring transition to Aurora, place the current line 40% down the view and resume following five seconds after scrolling stops.
 

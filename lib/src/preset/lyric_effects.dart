@@ -77,10 +77,11 @@ class LyricCamera extends PresetValue {
 /// The cylinder and Y rotation affect the entire scrolling view. The other
 /// values reach their full effect half a viewport from the anchor.
 class LyricEdgeTransform extends PresetValue {
-  /// Wrap the scrolling layout around a horizontal cylinder. Zero is flat.
-  /// From 0 to 2, larger values make a tighter roll. At 1 the diameter
-  /// equals the viewport height. Scrolling advances every row by the same
-  /// angle, with the active or selection anchor facing the viewer.
+  /// Roll lyrics around a horizontal axis. Zero is flat. Values up to 2
+  /// increase the foreshortening. In a list, 1 matches the cylinder diameter
+  /// to the viewport height. In [LyricDisplayMode.activeLine], each paragraph
+  /// turns as one flat face during a line transition. Camera motion and the
+  /// Mist transition take precedence.
   final double cylinderCurvature;
 
   /// Pitch in degrees. Positive angles tip the outer edge away from the viewer.

@@ -54,7 +54,7 @@ class _Reel extends CustomPainter {
       final angle = i * math.pi / 36;
       final y = half + .74 * half * math.sin(angle);
       final length = i % 4 == 0 ? 10.0 : 5.0;
-      final alpha = (i == 0 ? .85 : .28) * math.cos(angle);
+      final alpha = .28 * math.cos(angle);
       paint.color = const Color(0xFF88FFDC).withValues(alpha: alpha);
       canvas.drawLine(Offset(0, y), Offset(length, y), paint);
       canvas.drawLine(

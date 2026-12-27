@@ -138,6 +138,10 @@ enum PresetControl {
       'Space between lyric entries. Wrapped rows keep their line height.',
       '调整两句歌词之间的距离，同一句换行后的行高保持不变。',
     ),
+    singleLineDescription: StudioText(
+      'Sets the space between the two lyrics as they roll. Wrapped lines keep their line height.',
+      '滚筒切句时，调整新旧两句之间的留白。同一句换行后的行高保持不变。',
+    ),
   ),
   horizontalPadding(
     'padding',
@@ -238,6 +242,10 @@ enum PresetControl {
     StudioText(
       'Lines and gaps compress as they roll out of sight. Set 0% to turn this off. At 100% the cylinder fills the view height. Higher values shrink it.',
       '歌词随筒面转动，字高和行距在上下两端一起压缩。0% 关闭，100% 时筒的直径等于歌词区高度。数值越大，筒越细。',
+    ),
+    singleLineDescription: StudioText(
+      'Each lyric rolls with its translation. Higher values compress the text more during the turn. Set 0% to turn off the roll.',
+      '切句时，整句歌词与译文一起翻转。曲率越高，翻转时字高压缩越明显。设为 0% 可关闭翻转。',
     ),
   ),
   rotateX(
@@ -476,6 +484,10 @@ enum PresetControl {
       'Time for the previous line to return to its inactive style.',
       '上一句恢复普通样式的动画时长。',
     ),
+    singleLineDescription: StudioText(
+      'Time for the previous line to leave the view.',
+      '上一句退出画面的动画时长。',
+    ),
   ),
   edgeFade(
     'edgeFade',
@@ -591,9 +603,15 @@ enum PresetControl {
     ),
   );
 
-  const PresetControl(this.api, this.label, this.description);
+  const PresetControl(
+    this.api,
+    this.label,
+    this.description, {
+    this.singleLineDescription,
+  });
 
   final String api;
   final StudioText label;
   final StudioText description;
+  final StudioText? singleLineDescription;
 }

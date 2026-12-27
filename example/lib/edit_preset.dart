@@ -18,6 +18,7 @@ const _curves = <Curve, StudioText>{
   Curves.easeOut: StudioText('Gentle ease out', '缓慢减速'),
   Curves.linear: StudioText('Linear', '匀速'),
   Curves.easeInCubic: StudioText('Ease in', '渐入'),
+  Curves.easeInOut: StudioText('Gentle ease in and out', '平滑渐入渐出'),
   Curves.easeInOutCubic: StudioText('Ease in and out', '渐入渐出'),
   Curves.easeOutBack: StudioText('Overshoot', '回弹'),
   Curves.bounceOut: StudioText('Bounce', '弹跳'),
@@ -218,10 +219,10 @@ class _EditPresetState extends State<EditPreset> {
           const SizedBox(height: 6),
           Expanded(
             child: ListView(
-              // Motion starts with different controls for each preset.
+              // Each display mode has its own motion controls.
               key: PageStorageKey(
                 _tab == 2
-                    ? 'motion-${widget.state.selected.id}'
+                    ? 'motion-${widget.state.selected.id}-${p.displayMode.name}'
                     : 'inspector-$_tab',
               ),
               controller: widget.scrollController,
@@ -666,6 +667,30 @@ class _EditPresetState extends State<EditPreset> {
     void apply(LyricEdgeTransform value) =>
         update(p.copyWith(edgeTransform: value));
 
+    final roll = [
+      if (MediaQuery.disableAnimationsOf(context))
+        _note(
+          context.tr(
+            'Reduce Motion is on. The preview skips 3D transforms.',
+            '系统已开启「减少动态效果」，预览中不会显示 3D 变换。',
+          ),
+        ),
+      _slider(
+        PresetControl.cylinderCurvature,
+        transform.cylinderCurvature,
+        0,
+        2,
+        (v) => apply(
+          p.edgeTransform.copyWith(cylinderCurvature: (v * 100).round() / 100),
+        ),
+        divisions: 200,
+        resetValue: 0,
+        percent: true,
+      ),
+    ];
+    if (p.displayMode == LyricDisplayMode.activeLine) {
+      return [_section(context.tr('Single-line roll', '滚筒切句')), ...roll];
+    }
     return [
       Row(
         key: const ValueKey('edge-transform-header'),
@@ -698,25 +723,7 @@ class _EditPresetState extends State<EditPreset> {
           style: const TextStyle(fontSize: 11, height: 1.6, color: studioMuted),
         ),
       ),
-      if (MediaQuery.disableAnimationsOf(context))
-        _note(
-          context.tr(
-            'Reduce Motion is on. The preview skips 3D transforms.',
-            '系统已开启「减少动态效果」，预览中不会显示 3D 变换。',
-          ),
-        ),
-      _slider(
-        PresetControl.cylinderCurvature,
-        transform.cylinderCurvature,
-        0,
-        2,
-        (v) => apply(
-          p.edgeTransform.copyWith(cylinderCurvature: (v * 100).round() / 100),
-        ),
-        divisions: 200,
-        resetValue: 0,
-        percent: true,
-      ),
+      ...roll,
       _slider(
         PresetControl.rotateX,
         transform.rotateX,
@@ -796,7 +803,8 @@ class _EditPresetState extends State<EditPreset> {
     ] else
       ..._rowMotion(),
     ..._wordsAndHighlight(),
-    if (!p.hasCamera) ..._timingAndFade(),
+    if (p.displayMode == LyricDisplayMode.scrollable) ..._scrollTiming(),
+    if (!p.hasCamera) ..._edgeFade(),
     ..._countdown(),
   ];
 
@@ -840,9 +848,7 @@ class _EditPresetState extends State<EditPreset> {
   }
 
   List<Widget> _rowMotion() {
-    // Keep controls in place even when the last nonzero value is reset.
-    final showTransform = p.displayMode == LyricDisplayMode.scrollable;
-    final transformFirst = widget.state.selected.preset.hasPerspective;
+    final scrollable = p.displayMode == LyricDisplayMode.scrollable;
     final transition = demoLineTransitions.where((item) {
       final candidate = item.forMode(p.displayMode);
       return candidate.enabled == p.lineTransition.enabled &&
@@ -850,8 +856,12 @@ class _EditPresetState extends State<EditPreset> {
           candidate.resolver == p.lineTransition.resolver &&
           listEquals(candidate.effects, p.lineTransition.effects);
     }).firstOrNull;
+    // Keep the slider in place even when its value reaches zero.
+    final transformFirst = scrollable
+        ? !widget.state.selected.preset.edgeTransform.isIdentity
+        : p.lineTransition.enabled && transition != DemoLineTransition.mist;
     return [
-      if (showTransform && transformFirst) ..._edgeTransform(),
+      if (transformFirst) ..._edgeTransform(),
       _choice<DemoLineTransition?>(
         PresetControl.lineTransition,
         transition,
@@ -872,7 +882,15 @@ class _EditPresetState extends State<EditPreset> {
               '可单独调整时长，保留自定义效果。',
             ),
       ),
-      if (showTransform && !transformFirst) ..._edgeTransform(),
+      if (scrollable && !transformFirst) ..._edgeTransform(),
+      if (scrollable) ..._scrollMotion() else ..._transitionTiming(),
+      ..._distanceBlur(),
+      if (!scrollable) _section(context.tr('Word motion', '逐字运动')),
+    ];
+  }
+
+  List<Widget> _scrollMotion() {
+    return [
       _section(context.tr('Line and word motion', '行间与逐字运动')),
       _choice(
         PresetControl.lineMotion,
@@ -954,6 +972,11 @@ class _EditPresetState extends State<EditPreset> {
           ),
         ),
       ),
+    ];
+  }
+
+  List<Widget> _distanceBlur() {
+    return [
       _slider(
         PresetControl.distanceBlur,
         p.distanceBlur.maxSigma,
@@ -970,7 +993,8 @@ class _EditPresetState extends State<EditPreset> {
         ),
         unit: 'σ',
       ),
-      if (p.distanceBlur.maxSigma > 0)
+      if (p.displayMode == LyricDisplayMode.scrollable &&
+          p.distanceBlur.maxSigma > 0)
         _toggle(
           PresetControl.clearWhenBrowsing,
           !p.distanceBlur.whenBrowsing,
@@ -1121,7 +1145,7 @@ class _EditPresetState extends State<EditPreset> {
     ];
   }
 
-  List<Widget> _timingAndFade() {
+  List<Widget> _scrollTiming() {
     final scroll = p.scrollAnimation.resolve(100);
     return [
       _section(
@@ -1167,6 +1191,12 @@ class _EditPresetState extends State<EditPreset> {
           }
         },
       ),
+      ..._transitionTiming(),
+    ];
+  }
+
+  List<Widget> _transitionTiming() {
+    return [
       if (p.lineTransition.enabled) ...[
         _slider(
           PresetControl.enterDuration,
@@ -1203,6 +1233,11 @@ class _EditPresetState extends State<EditPreset> {
           unit: 'ms',
         ),
       ],
+    ];
+  }
+
+  List<Widget> _edgeFade() {
+    return [
       _section(context.tr('Edge fading', '顶部与底部渐隐')),
       _toggle(
         PresetControl.edgeFade,
@@ -1695,6 +1730,9 @@ class _EditPresetState extends State<EditPreset> {
   );
 
   List<Widget> _help(PresetControl control) {
+    final description = p.displayMode == LyricDisplayMode.activeLine
+        ? control.singleLineDescription ?? control.description
+        : control.description;
     return [
       const SizedBox(height: 6),
       Row(
@@ -1702,7 +1740,7 @@ class _EditPresetState extends State<EditPreset> {
         children: [
           Expanded(
             child: Text(
-              control.description.of(context),
+              description.of(context),
               style: const TextStyle(
                 fontSize: 11,
                 height: 1.5,

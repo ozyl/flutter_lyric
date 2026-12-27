@@ -55,7 +55,7 @@ const LyricView({
 | textAlign | TextAlign | center，控制段落内换行的对齐 |
 | contentAlignment | LyricContentAlignment | center；start / end 按 Directionality 解析 |
 | padding | EdgeInsetsGeometry | horizontal: 20；首尾锚点空间自动计算 |
-| lineSpacing | double | 20 |
+| lineSpacing | double | 20，控制列表行间距或单句滚筒交接时的留白 |
 | translationSpacing | double | 5 |
 | activeAnchor | LyricAnchor | fraction(.5)，lineCenter |
 | selectionAnchor | LyricAnchor | fraction(.5)，lineCenter |
@@ -66,7 +66,7 @@ const LyricView({
 | lineTransition | LyricLineTransition | 进入 / 退出各 200ms，easeIn / easeOut |
 | layoutMode | LyricLayoutMode | dualStyle；fixed 用当前样式统一测量，切句不改变折行 |
 | lineMotion | LyricLineMotion | 同步；delay/maxDelay/maxLag 控制错位，waveAmplitude/waveDuration 控制波浪 |
-| edgeTransform | [LyricEdgeTransform](#3d-变换) | 默认无变换，滚动时可分别调节绕 X、Y、Z 轴的角度、横移和缩放 |
+| edgeTransform | [LyricEdgeTransform](#3d-变换) | 默认无变换。单句和列表都支持滚筒曲率，列表还可调节绕 X、Y、Z 轴的角度、横移和缩放 |
 | camera | [LyricCamera](#lyriccamera) | 默认 `const LyricCamera.none()`，仅在 `activeLine` 模式下可启用空间运镜 |
 | wordEffects | LyricWordEffects | 默认关闭上弹、悬浮和时间模拟，可独立复用 |
 | distanceBlur | LyricDistanceBlur | maxSigma: 0；按焦点距离增加 blur，whenBrowsing 决定浏览时是否保留 |
@@ -114,7 +114,7 @@ preset.copyWith(
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另有 [11 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的筒面滚动、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另有 [11 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的单句翻转、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
 
 ## LyricCountdown
 
@@ -215,20 +215,31 @@ final preset = LyricPresets.appleMusic.copyWith(
 
 ### 3D 变换
 
-`LyricPreset.edgeTransform` 接受 `LyricEdgeTransform`。自动跟随使用 `activeAnchor`，手动浏览使用 `selectionAnchor`。
+`LyricPreset.edgeTransform` 接受 `LyricEdgeTransform`。滚筒曲率 `cylinderCurvature` 的范围是 0 到 2，对应 Studio 的 0% 到 200%。设为 0 可关闭滚筒。
 
-**滚筒曲率** `cylinderCurvature` 让歌词、译文和倒计时沿同一个横向圆筒转动。锚点正对读者，文字宽度保持不变，越靠近上下边缘，字高和行距压缩得越明显。只有前半圈可见。切句速度由 `scrollAnimation` 控制，拖动和惯性滚动沿用同一筒面。
+**单句滚筒**（`activeLine`）是 Studio「滚筒」的默认模式。静止时当前句在 `activeAnchor` 处保持平整。切句时，原文、折行和译文作为一个整体翻转。「动效 → 滚筒切句 → 滚筒曲率」默认为 100%，曲率越高，翻转时字高压缩越明显。用 `lineSpacing` 调节新旧句交接时的留白，用 `lineTransition` 控制进入和退出速度。
 
 ```dart
-// 固定排版，切句只改变颜色。保持默认的同步滚动，让字与字的相对位置固定。
+// Studio「滚筒」的切句设置
 const reel = LyricPreset(
+  displayMode: LyricDisplayMode.activeLine,
   layoutMode: LyricLayoutMode.fixed,
-  lineTransition: LyricLineTransitions.classic,
+  lineSpacing: 32,
   edgeTransform: LyricEdgeTransform(cylinderCurvature: 1),
+  lineTransition: LyricLineTransition(
+    enterDuration: Duration(milliseconds: 440),
+    exitDuration: Duration(milliseconds: 440),
+    enterCurve: Curves.easeInOut,
+    exitCurve: Curves.easeInOut,
+  ),
 );
 ```
 
-Studio 的「动效 → 3D 变换 → 滚筒曲率」用百分比显示，100% 对应参数值 1。调到 50% 时筒的直径是视图高度的两倍，弧度更平缓。调到 200% 时直径减半，转过边缘的歌词更早消失。若要保持歌词像印在筒上，避免叠加逐行缩放、错峰或波浪。
+单句模式下，选择 `LyricLineTransitions.none`、`LyricLineTransitions.mist` 或启用空间运镜时会跳过滚筒切句。其余 3D 参数仅用于列表。
+
+**多行滚筒**（`scrollable`）让歌词、译文和倒计时沿同一个横向圆筒转动。自动跟随时 `activeAnchor` 正对读者，手动浏览时改用 `selectionAnchor`。文字宽度保持不变，字高和行距靠近上下边缘时一起压缩，只有前半圈可见。`scrollAnimation` 控制列表滚动速度，拖动和惯性滚动沿用同一筒面。
+
+将「动效 → 3D 变换 → 滚筒曲率」设为 100% 时，筒的直径等于视图高度。调到 50% 时直径加倍，调到 200% 时直径减半。若要保持歌词像印在筒上，避免叠加逐行缩放、错峰或波浪。
 
 在筒面上还可以叠加 X、Z 轴旋转、横移和缩放。主句、折行和译文一起变换。这四项按平面排版时每行到锚点的距离计算，在锚点处不生效，离锚点半个视图高度时达到设定值，再远也不继续变化。
 
@@ -236,7 +247,7 @@ Studio 的「动效 → 3D 变换 → 滚筒曲率」用百分比显示，100% �
 
 | 参数 | 默认值 | 范围 | 方向和效果 |
 | --- | --- | --- | --- |
-| `cylinderCurvature` | 0 | 0 到 2 | 0 关闭筒面，正值为视图高度与筒直径之比 |
+| `cylinderCurvature` | 0 | 0 到 2 | 0 关闭滚筒。正值控制单句翻转时的纵向压缩，在列表中表示视图高度与筒直径之比 |
 | `rotateX` | 0° | −75° 到 75° | 绕水平轴翻转。正值让远离锚点的一边向后翻，负值让它向前翻 |
 | `rotateY` | 0° | −60° 到 60° | 整体左右倾斜。正值左近右远，负值右近左远 |
 | `rotateZ` | 0° | −30° 到 30° | 逐行在平面内旋转。正值让锚点下方的行顺时针转，上方逆时针转，负值相反 |
@@ -258,7 +269,7 @@ final arc = tilt.copyWith(
 
 `edgeTransform.mirrored()` 返回左右镜像的配置，只反转 `rotateY`、`rotateZ` 和 `offsetX` 的符号。传入 `const LyricEdgeTransform()` 可恢复默认值，此时 `isIdentity` 为 true。
 
-只有滚动模式且 `edgeTransform.isIdentity` 为 false 时，`preset.hasPerspective` 才为 true。`MediaQueryData.disableAnimations` 为 true 时，视图跳过变换，保留预设值。
+只有滚动模式且 `edgeTransform.isIdentity` 为 false 时，`preset.hasPerspective` 才为 true。单句滚筒的 `hasPerspective` 仍为 false。`MediaQueryData.disableAnimations` 为 true 时，两种模式都跳过 3D 变换，保留预设值。
 
 ### LyricCamera
 
@@ -359,7 +370,7 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 
 内置预设的默认切句动画为苔原 → rise，极光 → orbit，Apple Music → appleMusic，
 瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic，雾光 → mist。
-Studio 的「3D 曲面」「滚筒」「消失点」「折扇」分别使用 `fade`、`classic`、`slideFade`、`drift`。
+Studio 的「3D 曲面」「消失点」「折扇」分别使用 `fade`、`slideFade`、`drift`。「滚筒」使用经典切句，进入和退出均为 440 毫秒，曲线均为 `Curves.easeInOut`。
 「字刊」「霓虹」「来信」「频率」分别使用 `paper`、`zoom`、`pendulum`、`step`。
 「空间」「暮海」「棱镜」由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
 

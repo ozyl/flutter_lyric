@@ -74,6 +74,16 @@ translations come from the song files and stay in their original languages.
   adjust thickness (50–200%) and opacity, and toggle the glowing dots.
   Hiding the lines preserves these settings. **Copy config** includes them. Keep
   **Layout → Active line only** selected for camera motion.
+- **Reel** (滚筒) starts in **Active line only** mode. Each lyric rolls with
+  its wrapped lines and translation, then rests flat. In **Motion → Single-line
+  roll → Cylinder curvature** (动效 → 滚筒切句 → 滚筒曲率), raise the default
+  100% for stronger vertical compression or set 0% to turn off the roll.
+  Adjust **Enter duration** and **Exit duration** (both 440 ms) to change
+  the speed. **Layout → Line spacing** sets the gap during the transition.
+  The roll is unavailable with None, Mist, camera motion or Reduce Motion.
+- Switch Reel to **Layout → Multiline list** to drag the lyrics around a
+  horizontal cylinder. At 100% curvature its diameter matches the view height.
+  Higher values shrink the cylinder. Text and gaps narrow together at both ends.
 - On any scrolling preset, open **Motion** → **3D transform** (动效 → 3D 变换).
   Combine **Cylinder curvature** (0–200%), **X-axis tilt** (±75°), **Y-axis tilt** (±60°),
   **In-plane rotation Z** (±30°), **Horizontal offset** (±80 logical pixels)
@@ -82,11 +92,7 @@ translations come from the song files and stay in their original languages.
   translations and countdown, by the same angle. The other four settings
   reach their slider values half a view height from the anchor.
   Reduced motion skips the transform.
-- Compare **Reel** (滚筒), **Vanishing Point** (消失点) and **Silk Fan** (折扇).
-  Reel wraps lyrics around a horizontal cylinder. Drag the lyrics and watch
-  the text and gaps narrow together at both ends. **Cylinder curvature**
-  (滚筒曲率) starts at 100%, so the diameter matches the view height.
-  Increase it for a smaller cylinder or set it to 0% for a flat list.
+- Compare **Vanishing Point** (消失点) and **Silk Fan** (折扇).
   Vanishing Point tilts the whole list around the Y axis and staggers the
   start-aligned rows. Silk Fan rotates end-aligned rows around Z and shifts
   them sideways as they drift away from the active line.
@@ -96,8 +102,8 @@ translations come from the song files and stay in their original languages.
   just that slider. **Flatten** (归零) resets curvature, all three angles and the
   horizontal offset to zero and the scale to 100%. The Curved 3D preview
   keeps its layout so you can compare both versions at the same width.
-- With 3D enabled and enough room in landscape, the preview shows the song's
-  artwork above the playback controls on the left and lyrics on the right.
+- On a scrolling preset with 3D enabled, a wide landscape preview shows the
+  song's artwork above the playback controls on the left and lyrics on the right.
   Tap the arrows to swap sides or drag them to resize. Studio remembers the side
   for each preset during the session. Swapping sides reverses Y and Z rotation
   and horizontal offset in the split preview. Curvature, X rotation, scale, drafts

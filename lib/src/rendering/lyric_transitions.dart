@@ -66,14 +66,23 @@ class LyricTransitions {
   bool get isAnimating =>
       _transition.isAnimating || _focusAnimation.isAnimating;
   bool get isComplete => _transition.value == 1;
+  bool get _rollsLine =>
+      _host.activeOnly && _host.preset.edgeTransform.cylinderCurvature > 0;
   bool get retainsOutgoing =>
-      _spec.resolver != null || _spec.state(false).opacity < 1;
+      _rollsLine || _spec.resolver != null || _spec.state(false).opacity < 1;
   bool get hasOutgoing => _outgoing.isNotEmpty;
   Iterable<int> get outgoingIndices => _outgoing.keys;
   LyricLayout? get firstOutgoingLayout =>
       hasOutgoing ? _outgoing.values.first.layout : null;
   LyricLayout? outgoingLayout(int index) => _outgoing[index]?.layout;
   LyricLayout? takeOutgoing(int index) => _outgoing.remove(index)?.layout;
+
+  // Keep the direction even if the shorter exit has already finished.
+  int? rollPeer(int index) {
+    if (isComplete || !_rollsLine || !_enabled) return null;
+    if (index != _active) return _active;
+    return _previousActive;
+  }
 
   Duration positionFor(int index, Duration current) =>
       index == _active ? current : _exitPositions[index] ?? current;
@@ -109,6 +118,37 @@ class LyricTransitions {
     }
     _outgoing[_active] = _OutgoingLine(current, visualState(_active), next);
     return true;
+  }
+
+  // A roll only has two faces. Reclaim the destination during layout on
+  // reversal. If a seek skips past both, keep the more visible face so
+  // seeking again before the entrance is visible can't leave a blank frame.
+  int _rollOrigin(int next, Map<int, LyricLineVisualState> states) {
+    int? origin;
+    for (final index in _outgoing.keys) {
+      if (index == next) continue;
+      if (origin == null ||
+          visualState(index).activity > visualState(origin).activity) {
+        origin = index;
+      }
+    }
+    _outgoing.removeWhere((index, line) {
+      if (index == next || index == origin) return false;
+      line.layout.dispose();
+      _exitPositions.remove(index);
+      return true;
+    });
+    if (origin != null && origin != _active) {
+      // Retarget the incoming face in place instead of restarting the old
+      // lyric at full brightness on every seek.
+      final line = _outgoing[origin]!;
+      _outgoing[origin] = _OutgoingLine(line.layout, visualState(origin), next);
+      final incoming = states[_active];
+      if (incoming != null && next >= 0) {
+        states.putIfAbsent(next, () => incoming);
+      }
+    }
+    return origin ?? _active;
   }
 
   void clearFrame() => _frameStates.clear();
@@ -275,7 +315,7 @@ class LyricTransitions {
         if (i >= 0 && _host.layoutFor(i) != null) i: visualState(i)
     };
     if (active != null) {
-      _previousActive = _active;
+      _previousActive = _rollsLine ? _rollOrigin(active, values) : _active;
       _active = active;
       final current = _host.layout;
       if (!activeOnly && current != null) {

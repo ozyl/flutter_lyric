@@ -370,6 +370,10 @@ void main() {
     final lines = find.byKey(const ValueKey('toggle-spatialLines'));
     expect(find.byTooltip('LyricPreset.camera.showLines'), findsOneWidget);
     expect(find.text('切句动画'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('slider-cylinderCurvature')),
+      findsNothing,
+    );
     expect(tester.widget<Switch>(lines).value, isTrue);
     expect(
       exportPreset(demo, state.preset),
@@ -557,6 +561,85 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'Reel exposes curvature and transition timing in single-line mode',
+    (tester) async {
+      final state = await mount(tester, const Size(320, 568));
+      state.select(demoPresets.singleWhere((v) => v.id == 'reel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('动效'));
+      await tester.pumpAndSettle();
+      final roll = find.byKey(const ValueKey('slider-cylinderCurvature'));
+      expect(roll.hitTestable(), findsOneWidget);
+      expect(find.text('滚筒切句'), findsOneWidget);
+      expect(find.text('3D 变换'), findsNothing);
+      final slider = tester.widget<Slider>(roll);
+      expect(slider.value, 1);
+      slider.onChangeStart!(slider.value);
+      slider.onChanged!(.57);
+      slider.onChanged!(.826);
+      slider.onChangeEnd!(.826);
+      await tester.pumpAndSettle();
+      expect(find.text('83%'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('reset-cylinderCurvature')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(roll).value, 0);
+      await tester.tap(find.byTooltip('撤销修改'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(roll).value, .83);
+      for (final (name, value) in [
+        ('enterDuration', 480.0),
+        ('exitDuration', 410.0),
+      ]) {
+        final timing = find.byKey(ValueKey('slider-$name'));
+        await tester.scrollUntilVisible(timing, 150);
+        tester.widget<Slider>(timing).onChanged!(value);
+        await tester.pumpAndSettle();
+      }
+      final code = exportPreset(state.selected, state.preset);
+      expect(code, contains('displayMode: LyricDisplayMode.activeLine'));
+      expect(code, contains('cylinderCurvature: 0.83'));
+      expect(code, contains('enterDuration: Duration(milliseconds: 480)'));
+      expect(code, contains('exitDuration: Duration(milliseconds: 410)'));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'single-line roll preserves settings across transitions and lists',
+    (tester) async {
+      final state = await mount(tester, const Size(400, 1000));
+      state.select(demoPresets.singleWhere((v) => v.id == 'reel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('动效'));
+      await tester.pumpAndSettle();
+      final roll = find.byKey(const ValueKey('slider-cylinderCurvature'));
+      tester.widget<Slider>(roll).onChanged!(1.21);
+      await tester.pumpAndSettle();
+      for (final name in ['mist', 'none']) {
+        await tester.tap(find.byKey(ValueKey('choice-lineTransition-$name')));
+        await tester.pumpAndSettle();
+        expect(roll, findsNothing);
+        expect(state.preset.edgeTransform.cylinderCurvature, 1.21);
+        await tester.tap(
+          find.byKey(const ValueKey('choice-lineTransition-classic')),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(roll).value, 1.21);
+      }
+      await tester.tap(find.text('布局'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('多行列表'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('动效'));
+      await tester.pumpAndSettle();
+      expect(find.text('3D 变换'), findsOneWidget);
+      expect(tester.widget<Slider>(roll).value, 1.21);
+      expect(find.byKey(const ValueKey('slider-rotateX')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('a single 3D gesture survives preset and display mode changes', (
     tester,
   ) async {
@@ -593,7 +676,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(finder, findsNothing);
     expect(find.text('3D 变换'), findsNothing);
+    final roll = find.byKey(const ValueKey('slider-cylinderCurvature'));
+    expect(roll.hitTestable(), findsOneWidget);
+    tester.widget<Slider>(roll).onChanged!(.75);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reset-cylinderCurvature')));
+    await tester.pumpAndSettle();
     expect(state.preset.edgeTransform.rotateX, 38);
+    expect(state.preset.edgeTransform.cylinderCurvature, 0);
     state.update(
       state.preset.copyWith(displayMode: LyricDisplayMode.scrollable),
     );
