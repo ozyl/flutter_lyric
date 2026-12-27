@@ -305,6 +305,43 @@ void main() {
     },
   );
 
+  testWidgets('Mist keeps room for the anchor guide at 200% on a small phone', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _mount(tester, const Size(320, 568));
+    await tester.tap(find.byTooltip('Anchor guide'));
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.isMist));
+    await tester.pumpAndSettle();
+    void expectUsableStage() {
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(LyricViewport)).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(find.text('Anchor'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('playback-slider')).hitTestable(),
+        findsOneWidget,
+      );
+    }
+
+    expectUsableStage();
+    expect(
+      find.byKey(const ValueKey('mist-palette')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Compare with original'));
+    await tester.pumpAndSettle();
+    expectUsableStage();
+    expect(find.byTooltip('Back to preview').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Mist holds the last lyric until the player completes', (
     tester,
   ) async {

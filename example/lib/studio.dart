@@ -511,13 +511,17 @@ class _LyricStudioState extends State<LyricStudio> {
           FilledButton.tonalIcon(
             onPressed: _openEditor,
             icon: const Icon(Icons.tune_rounded, size: 16),
-            label: Text(
-              context.tr('Edit', '调节'),
-              style: const TextStyle(fontSize: 12),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                context.tr('Edit', '调节'),
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               minimumSize: const Size(0, 34),
+              maximumSize: const Size(106, 36),
             ),
           ),
         ],

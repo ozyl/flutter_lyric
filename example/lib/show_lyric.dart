@@ -166,6 +166,7 @@ class ShowLyric extends StatelessWidget {
           );
     return _frame(
       context,
+      compactHeader: _compactHeader(context, size),
       labels: !preset.hasCamera,
       player: split ? null : panel,
       child: LayoutBuilder(
@@ -239,6 +240,7 @@ class ShowLyric extends StatelessWidget {
                 SpatialSky.shade,
                 _frame(
                   context,
+                  compactHeader: _compactHeader(context, size),
                   player: panel,
                   child: _withGuide(
                     SpatialOutro(completed: completed, child: lyrics),
@@ -251,11 +253,17 @@ class ShowLyric extends StatelessWidget {
     return preset.hasCamera ? view : wrapLyrics(view);
   }
 
+  // On short stages a large label can wrap beside the line count and leave
+  // no room between the header and transport. Keep the action and one title.
+  bool _compactHeader(BuildContext context, Size size) =>
+      size.height < 400 && MediaQuery.textScalerOf(context).scale(12) > 18;
+
   // Spatial lines fill the card behind the labels. Only the supplied lyric
   // viewport lives between them. Keep the cover split mounted in either mode.
   Widget _frame(
     BuildContext context, {
     required Widget child,
+    required bool compactHeader,
     bool labels = true,
     Widget? player,
   }) => Column(
@@ -263,22 +271,26 @@ class ShowLyric extends StatelessWidget {
     children: [
       if (labels && showHeader)
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 18, 0),
+          padding: EdgeInsets.fromLTRB(20, compactHeader ? 4 : 16, 18, 0),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StudioLabel(
-                      original
-                          ? context.tr('Original', '原始配置')
-                          : context.tr('Preview', '实时预览'),
-                      color: Colors.white54,
-                    ),
-                    const SizedBox(height: 4),
+                    if (!compactHeader) ...[
+                      StudioLabel(
+                        original
+                            ? context.tr('Original', '原始配置')
+                            : context.tr('Preview', '实时预览'),
+                        color: Colors.white54,
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
-                      demo.name.of(context),
+                      compactHeader && original
+                          ? context.tr('Original', '原始配置')
+                          : demo.name.of(context),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -290,7 +302,9 @@ class ShowLyric extends StatelessWidget {
                   ],
                 ),
               ),
-              if (playback != null && onExitComparison == null) ...[
+              if (!compactHeader &&
+                  playback != null &&
+                  onExitComparison == null) ...[
                 _lineCount(),
                 const SizedBox(width: 12),
               ],
@@ -380,7 +394,7 @@ class ShowLyric extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           child,
-          if (showGuide)
+          if (showGuide && constraints.maxHeight >= 1)
             Positioned(
               left: 0,
               right: 0,
@@ -394,7 +408,7 @@ class ShowLyric extends StatelessWidget {
                 ),
               ),
             ),
-          if (showGuide)
+          if (showGuide && constraints.maxHeight >= 20)
             Positioned(
               right: 10,
               top: (preset.activeAnchor.resolve(constraints.maxHeight) - 20)
