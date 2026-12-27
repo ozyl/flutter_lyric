@@ -239,7 +239,9 @@ If your input may include TTML, pass `LyricParser.withTtml()` to detect all ten 
 controller.load(text, parser: LyricParser.withTtml());
 ```
 
-For a known TTML source, use `TtmlParser()`. Plain LRC lines with identical timestamps stay separate by default. If the second line is a translation, use `SplParser()` to pair them. See the [format detection rules](doc/api.md#文档与解析) for more examples.
+For a known TTML source, use `TtmlParser()`. Pub resolves `xml` even if you never enable TTML. If your app uses neither TTML nor XML elsewhere, release builds can [discard the unused parser code](doc/ttml_size.md).
+
+Plain LRC lines with identical timestamps stay separate by default. If the second line is a translation, use `SplParser()` to pair them. See the [format detection rules](doc/api.md#文档与解析) for more examples.
 
 ### Count down intros and interludes
 

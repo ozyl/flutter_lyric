@@ -239,7 +239,9 @@ assert(words.last.start == const Duration(seconds: 6));
 controller.load(text, parser: LyricParser.withTtml());
 ```
 
-已知输入是 TTML 时可直接指定 `TtmlParser()`。普通 LRC 中时间戳相同的两行默认分别保留。如果第二行是译文，请指定 `SplParser()`。更多示例见[格式识别规则](doc/api.md#文档与解析)。
+已知输入是 TTML 时可直接指定 `TtmlParser()`。即使没有启用 TTML，Pub 也会解析 `xml` 依赖。应用未使用 TTML 且其他功能也未使用 XML 时，Release 构建可以[裁剪未使用的解析代码](doc/ttml_size.md)。
+
+普通 LRC 中时间戳相同的两行默认分别保留。如果第二行是译文，请指定 `SplParser()`。更多示例见[格式识别规则](doc/api.md#文档与解析)。
 
 ### 前奏与间奏倒计时
 

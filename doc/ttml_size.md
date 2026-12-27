@@ -1,5 +1,30 @@
 # 按需启用 TTML 的体积对照
 
+## 移除 XML 依赖能否进一步缩小 Web 构建
+
+Studio 示例的默认构建和彻底移除 TTML 的构建生成了逐字节相同的 `main.dart.js`。显式启用 TTML 后，gzip 压缩的主脚本增加了 19,847 字节。这个结果只衡量该示例的 Web Release 主脚本。
+
+| Studio 解析方式 | main.dart.js（字节） | gzip -9（字节） |
+| --- | ---: | ---: |
+| 默认 9 种，保留 TTML 接口 | 3,458,409 | 1,000,112 |
+| 默认 9 种，删除 TTML 和 XML 依赖 | 3,458,409 | 1,000,112 |
+| 显式传入 `LyricParser.withTtml()` | 3,528,119 | 1,019,959 |
+
+Pub 在编译前就要解析依赖。默认组和显式启用组的锁文件均含 `xml 7.0.1` 和 `petitparser 7.0.2`，移除组只少了这两个包。把解析器移到示例可以解除主包对 XML 的版本约束，但依赖主包的应用将无法直接使用 `TtmlParser()` 和 `LyricParser.withTtml()`。
+
+复测使用 Flutter 3.44.9、Dart 3.12.2 和提交 `1bfb741` 的三个副本，沿用相同的两首 QRC 歌曲。默认组不改源码。移除组从主包的 `pubspec.yaml` 删除 `xml`，删除 `ttml_parser.dart`、相关导入和导出、`LyricParser.withTtml()` 及其实现。显式启用组只给 `example/lib/demo_songs.dart` 两处 `LyricDocument.parse` 增加 `parser: LyricParser.withTtml()`。
+
+在各副本的 `example` 目录中运行以下命令，再用 `cmp` 比较默认组与移除组的主脚本。
+
+```sh
+flutter pub get --offline
+flutter build web --release --no-pub --no-wasm-dry-run --web-define=BUILD_ID=ttml-check
+wc -c build/web/main.dart.js
+gzip -n -9 -c build/web/main.dart.js | wc -c
+```
+
+## 早期播放器示例的 Android 和 Web 对照
+
 同一份播放器示例在默认识别 9 种格式时，Android ARM64 APK 比内置 TTML 的版本小 256 KiB，Web 主脚本经 gzip 压缩后小 20 KiB。几组构建都使用原有的两首 QRC 歌曲。
 
 | 解析方式 | APK（字节） | libapp.so（字节） | main.dart.js（字节） | gzip -9（字节） |
@@ -10,7 +35,7 @@
 
 Android 三组 APK 只有 `lib/arm64-v8a/libapp.so` 的内容不同。新版默认构建的 AOT 快照中找不到 `ttml_parser.dart`、`package:xml/` 和 `package:petitparser/`，另外两组均能找到。应用中其他地方如果也使用 XML，实际节省量可能更小。APK 大小和 Web 主脚本的压缩大小不能直接推算应用商店下载量。
 
-## 复测
+### 复测
 
 使用 Flutter 3.44.9、Dart 3.12.2。每个平台的三组构建使用相同的依赖锁文件，均含 `xml 7.0.1` 和 `petitparser 7.0.2`。原版将 `TtmlParser()` 放在默认解析器列表首位。新版默认组直接使用示例，显式启用组只给 `example/lib/demo_songs.dart` 的两处 `LyricDocument.parse` 增加 `parser: LyricParser.withTtml()`。
 
