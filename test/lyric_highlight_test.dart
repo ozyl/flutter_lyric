@@ -11,6 +11,77 @@ void main() {
     padding: EdgeInsets.zero,
     highlight: const LyricHighlight.solid(Colors.white, tailFadeWidth: 0),
   );
+
+  testWidgets('TTML timing targets the marked occurrence of repeated text',
+      (tester) async {
+    final controller = LyricController()
+      ..load(
+          '<tt><body>'
+          '<p begin="0s" end="2s">A <span begin="1s" end="2s">A</span></p>'
+          '<p begin="3s" end="5s">A <span>A <span begin="1s" dur="1s">'
+          'A</span></span></p></body></tt>',
+          parser: LyricParser.withTtml());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: timedPreset));
+    final layout = session(tester).layout!;
+    for (var i = 0; i < 2; i++) {
+      final metric = layout.metric(i);
+      final text = metric.line.text;
+      final offset = text.lastIndexOf('A');
+      final segment = layout.wordLine(i, true).segments.single;
+      expect(segment.startOffset, offset);
+      expect(segment.endOffset, text.length);
+      expect(segment.start, Duration(seconds: 1 + i * 3));
+      final word = metric.words!.single;
+      expect(
+          word.highlightGapWidth, closeTo(offset * word.highlightWidth, .01));
+      expect(word.gapWidth, closeTo(offset * word.width, .01));
+    }
+  });
+
+  testWidgets('a space inside a timed span stops at the soft wrap',
+      (tester) async {
+    final controller = LyricController()
+      ..load(
+          '<p begin="0s" end="2s"><span begin="0s" end="1s">A </span>'
+          '<span begin="1s" end="2s">B</span></p>',
+          parser: TtmlParser());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+        host(controller, preset: timedPreset, size: const Size(46, 240)));
+    final view = session(tester);
+    final line = view.layout!.metric(0);
+    expect(line.activeMetrics, hasLength(2));
+    expect(line.metrics, hasLength(1));
+    expect(line.line.words!.first.text, 'A ');
+    controller.setPosition(const Duration(seconds: 1));
+    expect(view.highlightWidth, closeTo(line.activeMetrics.first.width, .01));
+    expect(view.highlightWidthFor(0, false),
+        closeTo(line.metrics.single.width - line.words!.last.width, .01));
+    controller.setPosition(const Duration(seconds: 2));
+    expect(
+        view.highlightWidth,
+        closeTo(line.activeMetrics.fold<double>(0, (n, row) => n + row.width),
+            .01));
+  });
+
+  testWidgets('reusing TTML words with edited lyrics falls back to text search',
+      (tester) async {
+    final original = TtmlParser()
+        .parse('<p begin="0s">prefix <span begin="0s" end="1s">A</span></p>')
+        .lines
+        .single;
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      LyricLine(start: original.start, text: 'A', words: original.words)
+    ]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: timedPreset));
+    final layout = session(tester).layout!;
+    expect(layout.wordLine(0, true).segments.single.startOffset, 0);
+    expect(layout.metric(0).words!.single.highlightWidth, greaterThan(0));
+  });
+
   for (final width in [200.0, 46.0]) {
     testWidgets('TTML spaces advance only within a visible row at width $width',
         (tester) async {
@@ -70,6 +141,34 @@ void main() {
     await tester.pump();
     expect(view.highlightWidth,
         closeTo(view.layout!.metric(1).words!.single.highlightWidth / 2, .01));
+  });
+
+  testWidgets('instant final words clear the highlight tail on their start',
+      (tester) async {
+    final controller = LyricController();
+    addTearDown(controller.dispose);
+    for (final explicitEnd in [false, true]) {
+      if (explicitEnd) {
+        controller.load(
+            '<p begin="1s"><span begin="1s" end="2s">A</span>'
+            '<span begin="2s" end="2s">B</span></p>',
+            parser: TtmlParser());
+      } else {
+        controller.load('[00:01]A<00:02>B');
+      }
+      controller.setPosition(const Duration(milliseconds: 1999));
+      await tester.pumpWidget(host(controller, preset: LyricPresets.aurora));
+      await tester.pumpAndSettle();
+      final view = session(tester);
+      final line = view.layout!.metric(0);
+      final full =
+          line.activeMetrics.single.width + view.preset.highlight.tailFadeWidth;
+      expect(view.highlightWidth, lessThan(line.activeMetrics.single.width));
+      controller.setPosition(const Duration(seconds: 2));
+      expect(view.highlightWidth, closeTo(full, .01));
+      controller.setPosition(const Duration(seconds: 10));
+      expect(view.highlightWidth, closeTo(full, .01));
+    }
   });
 
   for (final wrapped in [false, true]) {

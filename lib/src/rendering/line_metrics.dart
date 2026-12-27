@@ -230,25 +230,33 @@ class LineMetrics {
     );
   }
 
-  // Separators between timed spans advance the highlight to the next word.
-  // A space at a soft wrap can have a selection box outside the painted row.
-  static double _gapWidth(
-      TextPainter painter, List<ui.LineMetrics> rows, TextSelection gap) {
-    if (rows.isEmpty) return 0;
+  static final _whitespace = RegExp(r'\s');
+
+  // Spaces both inside and between timed spans can have selection boxes
+  // beyond a soft wrap. Only advance by the visible part of each row.
+  static Size _selectionSize(TextPainter painter, TextSelection selection,
+      List<ui.LineMetrics>? rows) {
     var width = 0.0;
-    for (final box in painter.getBoxesForSelection(gap)) {
-      final row = rows[lyricRowForBox(rows, box)];
-      final right = row.left + row.width;
-      width +=
-          box.right.clamp(row.left, right) - box.left.clamp(row.left, right);
+    var height = 0.0;
+    for (final box in painter.getBoxesForSelection(selection)) {
+      if (rows == null || rows.isEmpty) {
+        width += box.right - box.left;
+      } else {
+        final row = rows[lyricRowForBox(rows, box)];
+        final right = row.left + row.width;
+        width +=
+            box.right.clamp(row.left, right) - box.left.clamp(row.left, right);
+      }
+      final boxHeight = box.bottom - box.top;
+      if (boxHeight > height) height = boxHeight;
     }
-    return width;
+    return Size(width, height);
   }
 
   List<WordMetrics>? _calcWordMetrics() {
     var currentOffset = 0;
     return line.words?.map((word) {
-      final wordStart = line.text.indexOf(word.text, currentOffset);
+      final wordStart = lyricWordOffset(line.text, word, currentOffset);
       if (wordStart == -1) {
         return WordMetrics(
           word: word,
@@ -265,26 +273,22 @@ class LineMetrics {
       currentOffset = wordEnd;
       final selection =
           TextSelection(baseOffset: wordStart, extentOffset: wordEnd);
-      Size wordSize(TextPainter painter) {
-        var width = 0.0;
-        var height = 0.0;
-        for (final box in painter.getBoxesForSelection(selection)) {
-          width += box.right - box.left;
-          final boxHeight = box.bottom - box.top;
-          if (boxHeight > height) height = boxHeight;
-        }
-        return Size(width, height);
-      }
-
-      final normal = wordSize(textPainter);
-      final active = activeOnly ? normal : wordSize(activeTextPainter);
-      final gapWidth = gap == null ? 0.0 : _gapWidth(textPainter, metrics, gap);
+      // Preserve deferred row measurement for words without whitespace.
+      final clip = _whitespace.hasMatch(word.text);
+      final normal =
+          _selectionSize(textPainter, selection, clip ? metrics : null);
+      final active = activeOnly
+          ? normal
+          : _selectionSize(
+              activeTextPainter, selection, clip ? activeMetrics : null);
+      final gapWidth =
+          gap == null ? 0.0 : _selectionSize(textPainter, gap, metrics).width;
       return WordMetrics(
         word: word,
         gapWidth: gapWidth,
         highlightGapWidth: gap == null || activeOnly
             ? gapWidth
-            : _gapWidth(activeTextPainter, activeMetrics, gap),
+            : _selectionSize(activeTextPainter, gap, activeMetrics).width,
         width: normal.width,
         height: normal.height,
         highlightWidth: active.width,

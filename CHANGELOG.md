@@ -43,7 +43,8 @@
 * Preserve duplicate lines and blank timestamps when plain LRC ends with an untimed note. In SPL, ignore whitespace-only placeholders when pairing lyrics and translations at the same timestamp.
 * Recognize YRC singer labels such as `<男>` before the first word. Skip commented, empty and untimed QRC XML tracks to find the first track with word timings.
 * Preserve repeated LRC timestamps separated by whitespace and ignore blank or padded `//` translations when matching embedded lyrics.
-* Align dual-style highlighting with spaces between TTML spans. For words with only a start time, use the next word or line boundary to time the highlight.
+* Match repeated TTML words to their timed spans. A space at a soft wrap no longer highlights the next row early, whether the space is inside or between spans.
+* For words with only a start time, use the next word or line boundary to time the highlight. Clear the fade at the end of the last word even when it highlights instantly.
 * Preserve translation `foreground` paint settings during selection and line transitions, and restore text layout after color changes.
 * Keep old `onTap` and `resumeFollow` callbacks inactive after a selection changes, even when the same line is selected again.
 * Let each outgoing line in `activeLine` mode finish its own fade during rapid seeks. Returning to a fading line resumes the transition from its current appearance. A countdown clears previous lines so they stay hidden when the dots disappear.

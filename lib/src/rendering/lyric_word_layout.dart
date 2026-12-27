@@ -192,7 +192,7 @@ class LyricWordLine {
       for (var i = 0; i < words.length; i++) {
         final word = words[i];
         if (word.text.isEmpty) continue;
-        final begin = source.text.indexOf(word.text, offset);
+        final begin = lyricWordOffset(source.text, word, offset);
         if (begin < 0) continue;
         offset = begin + word.text.length;
         final next = i + 1 < words.length ? words[i + 1].start : inferredEnd;

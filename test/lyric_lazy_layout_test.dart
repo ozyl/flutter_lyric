@@ -86,9 +86,21 @@ void main() {
         offset = start + word.word.text.length;
         final selection =
             TextSelection(baseOffset: start, extentOffset: offset);
-        double width(TextPainter painter) => painter
-            .getBoxesForSelection(selection)
-            .fold(0.0, (sum, box) => sum + box.right - box.left);
+        double width(TextPainter painter) {
+          if (start == text.indexOf('\n') + 1) {
+            // The final token fills the entire second paragraph. Its visible
+            // rows exclude spaces that selection boxes retain at soft wraps.
+            return painter
+                .computeLineMetrics()
+                .skipWhile((row) => !row.hardBreak)
+                .skip(1)
+                .fold<double>(0, (sum, row) => sum + row.width);
+          }
+          return painter
+              .getBoxesForSelection(selection)
+              .fold(0.0, (sum, box) => sum + box.right - box.left);
+        }
+
         expect(word.width, width(normal));
         expect(word.highlightWidth, width(active));
       }

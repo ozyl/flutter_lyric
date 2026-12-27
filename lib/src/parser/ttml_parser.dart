@@ -1,7 +1,8 @@
 import 'package:xml/xml.dart';
 import 'package:xml/xml_events.dart' show XmlStartElementEvent, parseEvents;
 
-import '../model/lyric_document.dart' show LyricDocument, LyricLine, LyricWord;
+import '../model/lyric_document.dart'
+    show LyricDocument, LyricLine, PositionedLyricWord;
 import 'lrc_parser.dart';
 import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
@@ -73,7 +74,8 @@ class TtmlParser extends LyricParser {
       if (words.isNotEmpty && words.first.start < start) {
         for (var i = 0; i < words.length; i++) {
           final word = words[i];
-          words[i] = LyricWord(
+          words[i] = PositionedLyricWord(
+            textOffset: word.textOffset,
             text: word.text,
             start: start + word.start,
             end: word.end == null ? null : start + word.end!,
@@ -164,10 +166,10 @@ class _Paragraph {
   // Remove the surrounding line breaks and indentation in pretty-printed XML.
   // Literal spaces between spans still belong to the lyric.
   static final _indent = RegExp(r'^\s*[\r\n]\s*|[\r\n]\s*$');
-  final words = <LyricWord>[];
+  final words = <PositionedLyricWord>[];
   String? translation;
 
-  String read(XmlElement element) {
+  String read(XmlElement element, [int offset = 0]) {
     final text = StringBuffer();
     for (final node in element.children) {
       if (node is XmlText || node is XmlCDATA) {
@@ -190,14 +192,18 @@ class _Paragraph {
           continue;
         }
         final count = words.length;
-        final part = read(node);
+        final textOffset = offset + text.length;
+        final part = read(node, textOffset);
         text.write(part);
         // A timed wrapper may contain separately timed syllables.
         if (part.isEmpty || count != words.length) continue;
         final start = _time(node.getAttribute('begin'));
         if (start != null) {
-          words
-              .add(LyricWord(text: part, start: start, end: _end(node, start)));
+          words.add(PositionedLyricWord(
+              textOffset: textOffset,
+              text: part,
+              start: start,
+              end: _end(node, start)));
         }
       }
     }

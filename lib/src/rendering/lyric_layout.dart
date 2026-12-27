@@ -185,7 +185,8 @@ class LyricLayout {
           word.word.start;
       width += active ? word.highlightGapWidth : word.gapWidth;
       var segment = active ? word.highlightWidth : word.width;
-      if (i == words.length - 1 && end > word.word.start) {
+      // An instant word also needs to move the fade beyond the final glyph.
+      if (i == words.length - 1) {
         segment += preset.highlight.tailFadeWidth;
       }
       final duration = (end - word.word.start).inMicroseconds;
