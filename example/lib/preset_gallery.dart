@@ -35,8 +35,10 @@ class PresetGallery extends StatelessWidget {
                   color: studioMuted,
                 ),
                 const SizedBox(width: 8),
-                StudioLabel(
-                  '${context.tr('Presets', '预设')} · ${entries.length}',
+                Flexible(
+                  child: StudioLabel(
+                    '${context.tr('Presets', '预设')} · ${entries.length}',
+                  ),
                 ),
               ],
             ),
@@ -231,7 +233,13 @@ class _PresetCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!compact) _thumbnail(),
+                // Only the decorative sample has a fixed height. Keep the
+                // accessible preset name and caption at the system scale.
+                if (!compact)
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.5,
+                    child: _thumbnail(),
+                  ),
                 Row(
                   children: [
                     if (compact) ...[

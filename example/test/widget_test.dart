@@ -187,6 +187,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     double textScale = 1,
+    Locale locale = const Locale('zh'),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -202,7 +203,7 @@ void main() {
     addTearDown(state.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        locale: const Locale('zh'),
+        locale: locale,
         supportedLocales: studioLocales,
         localizationsDelegates: studioDelegates,
         theme: studioTheme(),
@@ -743,6 +744,27 @@ void main() {
       expect(find.byType(LyricView), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
+  }
+
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets(
+      'desktop gallery fits English labels and thumbnails at $scale×',
+      (tester) async {
+        await mount(
+          tester,
+          const Size(1280, 680),
+          locale: const Locale('en'),
+          textScale: scale,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.text('Presets · 20'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('preset-apple-music')).hitTestable(),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
 
   testWidgets('small phones fit preset captions at 150% text scale', (
