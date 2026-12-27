@@ -82,6 +82,7 @@ class ResolvedPreset {
       throw ArgumentError('Countdown dotDuration must be positive.');
     }
     final edge = value.edgeTransform;
+    _checkRange(edge.cylinderCurvature, 'cylinderCurvature', 0, 2);
     _checkRange(edge.rotateX, 'rotateX', -75, 75);
     _checkRange(edge.rotateY, 'rotateY', -60, 60);
     _checkRange(edge.rotateZ, 'rotateZ', -30, 30);

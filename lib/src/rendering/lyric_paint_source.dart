@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
 import 'lyric_countdown_painter.dart';
+import 'lyric_cylinder.dart';
 import 'lyric_layout.dart';
 import 'lyric_word_layout.dart';
 import 'lyric_word_raster.dart';
@@ -19,6 +20,9 @@ class LyricPaintRow {
   final double sigma;
   final double ripple;
   final Rect bounds;
+
+  /// Clip a partially hidden row or subdivide a tall one at the cylinder.
+  final LyricCylinder? cylinder;
   final Matrix4? projection;
 
   /// Full-line solid highlights can use the cached paragraph directly when
@@ -34,6 +38,7 @@ class LyricPaintRow {
     required this.sigma,
     this.ripple = 0,
     required this.bounds,
+    this.cylinder,
     this.projection,
     this.stableHighlight = false,
   });

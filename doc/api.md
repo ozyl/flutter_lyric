@@ -113,7 +113,7 @@ preset.copyWith(
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另有 [11 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的 X、Y、Z 轴旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另有 [11 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的筒面滚动、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
 
 ## LyricCountdown
 
@@ -214,12 +214,28 @@ final preset = LyricPresets.appleMusic.copyWith(
 
 ### 3D 变换
 
-`LyricPreset.edgeTransform` 接受 `LyricEdgeTransform`。视图先按每行到锚点的距离计算 X、Z 轴旋转、横移和缩放，主句、折行和译文一起变换。自动跟随使用 `activeAnchor`，手动浏览使用 `selectionAnchor`。这四项在锚点处不生效，离锚点半个视图高度时达到设定值，再远也不继续变化。
+`LyricPreset.edgeTransform` 接受 `LyricEdgeTransform`。自动跟随使用 `activeAnchor`，手动浏览使用 `selectionAnchor`。
+
+**滚筒曲率** `cylinderCurvature` 让歌词、译文和倒计时沿同一个横向圆筒转动。锚点正对读者，文字宽度保持不变，越靠近上下边缘，字高和行距压缩得越明显。只有前半圈可见。切句速度由 `scrollAnimation` 控制，拖动和惯性滚动沿用同一筒面。
+
+```dart
+// 固定排版，切句只改变颜色。保持默认的同步滚动，让字与字的相对位置固定。
+const reel = LyricPreset(
+  layoutMode: LyricLayoutMode.fixed,
+  lineTransition: LyricLineTransitions.classic,
+  edgeTransform: LyricEdgeTransform(cylinderCurvature: 1),
+);
+```
+
+Studio 的「动效 → 3D 变换 → 滚筒曲率」用百分比显示，100% 对应参数值 1。调到 50% 时筒的直径是视图高度的两倍，弧度更平缓。调到 200% 时直径减半，转过边缘的歌词更早消失。若要保持歌词像印在筒上，避免叠加逐行缩放、错峰或波浪。
+
+在筒面上还可以叠加 X、Z 轴旋转、横移和缩放。主句、折行和译文一起变换。这四项按平面排版时每行到锚点的距离计算，在锚点处不生效，离锚点半个视图高度时达到设定值，再远也不继续变化。
 
 最后，整个视图绕中央的竖直轴旋转 `rotateY` 指定的角度。所有行（包括当前行）和倒计时共用同一透视，滚动时角度保持不变。受透视影响，即使 `rotateZ` 为 0，各行也可能向远端汇聚。
 
 | 参数 | 默认值 | 范围 | 方向和效果 |
 | --- | --- | --- | --- |
+| `cylinderCurvature` | 0 | 0 到 2 | 0 关闭筒面，正值为视图高度与筒直径之比 |
 | `rotateX` | 0° | −75° 到 75° | 绕水平轴翻转。正值让远离锚点的一边向后翻，负值让它向前翻 |
 | `rotateY` | 0° | −60° 到 60° | 整体左右倾斜。正值左近右远，负值右近左远 |
 | `rotateZ` | 0° | −30° 到 30° | 逐行在平面内旋转。正值让锚点下方的行顺时针转，上方逆时针转，负值相反 |
@@ -340,7 +356,7 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 
 内置预设的默认切句动画为苔原 → rise，极光 → orbit，Apple Music → appleMusic，
 瀑布 → step，跃动 → spring，浮游 → drift，银幕 → cinematic，雾光 → mist。
-Studio 的「3D 曲面」「滚筒」「消失点」「折扇」分别使用 `fade`、`scale`、`slideFade`、`drift`。
+Studio 的「3D 曲面」「滚筒」「消失点」「折扇」分别使用 `fade`、`classic`、`slideFade`、`drift`。
 「字刊」「霓虹」「来信」「频率」分别使用 `paper`、`zoom`、`pendulum`、`step`。
 「空间」「暮海」「棱镜」由 [`LyricCamera`](#lyriccamera) 负责切句，`lineTransition` 为 `none`。
 

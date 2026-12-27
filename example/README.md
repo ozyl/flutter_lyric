@@ -66,7 +66,7 @@ translations come from the song files and stay in their original languages.
   Hiding the lines preserves these settings. **Copy config** includes them. Keep
   **Layout → Active line only** selected for camera motion.
 - On any scrolling preset, open **Motion** → **3D transform** (动效 → 3D 变换).
-  Combine **X-axis tilt** (±75°), **Y-axis tilt** (±60°),
+  Combine **Cylinder curvature** (0–200%), **X-axis tilt** (±75°), **Y-axis tilt** (±60°),
   **In-plane rotation Z** (±30°), **Horizontal offset** (±80 logical pixels)
   and **Edge scale** (50–100%).
   **Y-axis tilt** rotates the entire view, including the current line,
@@ -74,21 +74,24 @@ translations come from the song files and stay in their original languages.
   reach their slider values half a view height from the anchor.
   Reduced motion skips the transform.
 - Compare **Reel** (滚筒), **Vanishing Point** (消失点) and **Silk Fan** (折扇).
-  Reel packs centered rows around a horizontal axis and scales up the active line.
+  Reel wraps lyrics around a horizontal cylinder. Drag the lyrics and watch
+  the text and gaps narrow together at both ends. **Cylinder curvature**
+  (滚筒曲率) starts at 100%, so the diameter matches the view height.
+  Increase it for a smaller cylinder or set it to 0% for a flat list.
   Vanishing Point tilts the whole list around the Y axis and staggers the
   start-aligned rows. Silk Fan rotates end-aligned rows around Z and shifts
   them sideways as they drift away from the active line.
 - Try **Curved 3D** and set **In-plane rotation Z** to 0° to turn off
   per-line rotation. Set **Y-axis tilt** to 35° to bring the left
   side closer or −35° to bring the right side closer. Tap a value to reset
-  just that slider. **Flatten** (归零) resets all three angles and the
+  just that slider. **Flatten** (归零) resets curvature, all three angles and the
   horizontal offset to zero and the scale to 100%. The Curved 3D preview
   keeps its layout so you can compare both versions at the same width.
 - With 3D enabled and enough room in landscape, the preview shows the song's
   artwork, title and artist on the left and lyrics on the right. Tap the
   arrows to swap sides or drag them to resize. Studio remembers the side
   for each preset during the session. Swapping sides reverses Y and Z rotation
-  and horizontal offset in the split preview. X rotation, scale, drafts
+  and horizontal offset in the split preview. Curvature, X rotation, scale, drafts
   and exported code stay unchanged.
   Songs without artwork show lyrics only. The cover
   for [STAY (Explicit)](https://music.apple.com/us/album/stay-single/1574378620)

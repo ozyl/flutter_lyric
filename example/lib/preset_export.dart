@@ -348,6 +348,8 @@ String _camera(LyricCamera value) {
 
 String _edgeTransform(LyricEdgeTransform value) {
   final fields = <String>[
+    if (value.cylinderCurvature != 0)
+      'cylinderCurvature: ${value.cylinderCurvature}',
     if (value.rotateX != 0) 'rotateX: ${value.rotateX}',
     if (value.rotateY != 0) 'rotateY: ${value.rotateY}',
     if (value.rotateZ != 0) 'rotateZ: ${value.rotateZ}',

@@ -167,7 +167,9 @@ final textOnly = LyricPresets.cinema.copyWith(
 
 On any scrolling preset, [`edgeTransform`](doc/api.md#3d-变换) lets you tilt the entire lyric view around its vertical centerline. Every line, translation and countdown shares the same `rotateY` angle. X and Z rotation, horizontal offset and scale vary with each line’s distance from the anchor.
 
-Try three perspectives in Studio. **Reel** curves centered rows away at the top and bottom. **Vanishing Point** tilts the entire list and staggers the rows as they scroll. **Silk Fan** spreads the lyrics out from the right.
+Studio’s **Reel** wraps lyrics and translations around one horizontal cylinder. As it rolls, both text and gaps compress near the top and bottom, then disappear behind the cylinder. In **Motion → 3D transform**, set **Cylinder curvature** to 100% (`LyricEdgeTransform(cylinderCurvature: 1)`) to match the diameter to the view height. Raise it for a tighter roll or set it to 0% to turn it off.
+
+For two other perspectives, try **Vanishing Point**, which tilts the entire list and staggers the rows as they scroll, or **Silk Fan**, which spreads the lyrics out from the right.
 
 This example applies Studio’s Curved 3D transform to Moss. Lines above and below the anchor tilt, shrink and shift left. The second version brings the left side closer with a 35° tilt and turns off in-plane rotation.
 
@@ -180,7 +182,7 @@ final tilted = curve.copyWith(
 );
 ```
 
-Use `const LyricEdgeTransform()` to clear all five adjustments. Single-line mode ignores `edgeTransform`. Reduced motion disables both the scrolling transform and the camera.
+Use `const LyricEdgeTransform()` to clear all 3D transforms. Single-line mode ignores `edgeTransform`. Reduced motion disables both the scrolling transform and the camera.
 
 In a wide landscape preview with `edgeTransform` enabled, Lyric Studio starts with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork show lyrics only. In your app, supply your own artwork and background.
 

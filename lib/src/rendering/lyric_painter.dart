@@ -88,36 +88,53 @@ class LyricPainter {
         paintedCountdown = true;
       }
       debugPaintedLines++;
-      final visual = row.visual;
-      final current = row.layout;
-      final metric = current.metric(row.index);
       final transform = row.projection;
       canvas.save();
       if (transform != null) canvas.transform(transform.storage);
-      canvas.translate(current.style.padding.left + visual.offset.dx,
-          row.top + visual.offset.dy);
-      canvas.translate(pivot, 0);
-      canvas.scale(visual.scale);
-      canvas.translate(-pivot, 0);
-      final layered = visual.opacity < 1 || row.sigma > 0;
-      if (layered) _saveRowLayer(canvas, row, metric);
-      canvas.translate(0, current.headroom);
-      _text.paint(canvas, metric, current.contentWidth, row.index,
-          selectedIndex == row.index,
-          row: row, source: source, isolated: layered && row.stableHighlight);
-      if (layered) canvas.restore();
+      final cylinder = row.cylinder;
+      if (cylinder == null) {
+        _paintRow(canvas, source, row, pivot);
+      } else {
+        cylinder.paintStrips(
+            canvas,
+            row.bounds,
+            _overhang(row) * row.visual.scale,
+            () => _paintRow(canvas, source, row, pivot));
+      }
       canvas.restore();
     }
     if (!paintedCountdown) countdown?.paint(canvas, source.flatViewport);
   }
 
-  void _saveRowLayer(Canvas canvas, LyricPaintRow row, LineMetrics metric) {
+  void _paintRow(
+      Canvas canvas, LyricPaintSource source, LyricPaintRow row, double pivot) {
+    final visual = row.visual;
+    final current = row.layout;
+    final metric = current.metric(row.index);
+    canvas.translate(current.style.padding.left + visual.offset.dx,
+        row.top + visual.offset.dy);
+    canvas.translate(pivot, 0);
+    canvas.scale(visual.scale);
+    canvas.translate(-pivot, 0);
+    final layered = visual.opacity < 1 || row.sigma > 0;
+    if (layered) _saveRowLayer(canvas, row);
+    canvas.translate(0, current.headroom);
+    _text.paint(canvas, metric, current.contentWidth, row.index,
+        selectedIndex == row.index,
+        row: row, source: source, isolated: layered && row.stableHighlight);
+    if (layered) canvas.restore();
+  }
+
+  double _overhang(LyricPaintRow row) =>
+      row.layout.metric(row.index).textPainter.preferredLineHeight +
+      row.sigma * 3 +
+      row.layout.headroom;
+
+  void _saveRowLayer(Canvas canvas, LyricPaintRow row) {
     final current = row.layout;
     final bounds = Rect.fromLTWH(0, 0, current.contentWidth,
             current.getLineHeight(row.active, row.index))
-        .inflate(metric.textPainter.preferredLineHeight +
-            row.sigma * 3 +
-            current.headroom);
+        .inflate(_overhang(row));
     final paint = Paint()
       ..color = colorWithOpacity(const Color(0xFFFFFFFF), row.visual.opacity);
     if (row.sigma > 0) {

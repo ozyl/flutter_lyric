@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show ClipOp;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,13 @@ import 'test_support.dart';
 class _ProjectionCanvas implements Canvas {
   final projections = <Matrix4>[];
   final dots = <Offset>[];
+  final strips = <Rect>[];
+  @override
+  void clipRect(Rect rect,
+      {ClipOp clipOp = ClipOp.intersect, bool doAntiAlias = true}) {
+    if (!doAntiAlias) strips.add(rect);
+  }
+
   @override
   void transform(Float64List matrix4) =>
       projections.add(Matrix4.fromFloat64List(matrix4));
@@ -38,6 +46,13 @@ void main() {
     edgeTransform: curve,
   );
   const size = Size(400, 500);
+  const reel = LyricPreset(
+    layoutMode: LyricLayoutMode.fixed,
+    edgeTransform: LyricEdgeTransform(cylinderCurvature: 1),
+    scrollAnimation: LyricScrollAnimation.fixed(
+        duration: Duration(milliseconds: 400), curve: Curves.linear),
+    resumeOnTap: false,
+  );
 
   test('edge transforms compose, mirror and default to flat rows', () {
     const defaults = LyricPreset();
@@ -46,6 +61,7 @@ void main() {
     expect(defaults.hasPerspective, isFalse);
     expect(defaults.copyWith(), defaults);
     for (final edge in [
+      flat.copyWith(cylinderCurvature: 2),
       flat.copyWith(rotateX: -75),
       flat.copyWith(rotateY: 60),
       flat.copyWith(rotateZ: 30),
@@ -66,6 +82,10 @@ void main() {
 
   test('edge transforms reject invalid values', () {
     const edge = LyricEdgeTransform();
+    for (final value in [-.01, 2.01, double.nan, double.infinity]) {
+      expect(
+          () => edge.copyWith(cylinderCurvature: value), throwsAssertionError);
+    }
     for (final value in [-76.0, 76.0, double.nan, double.infinity]) {
       expect(() => edge.copyWith(rotateX: value), throwsAssertionError);
     }
@@ -85,6 +105,163 @@ void main() {
     for (final value in [.49, 1.01, double.nan, double.infinity]) {
       expect(() => edge.copyWith(scale: value), throwsAssertionError);
     }
+  });
+
+  testWidgets('scrolling turns all lyrics and gaps through the same angle',
+      (tester) async {
+    final controller = LyricController(
+        document: lines(), initialPosition: const Duration(seconds: 12));
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    await tester.pumpWidget(host(controller,
+        preset: reel, size: size, onLineTap: (line) => taps.add(line.index)));
+    final view = session(tester);
+    final layout = view.layout;
+    const radius = 250.0;
+    double project(double y) =>
+        radius + radius * math.sin((y - radius) / radius);
+    void checkRoll() {
+      final matrices = _paint(tester);
+      final rows = view.paintRows.toList();
+      expect(matrices, hasLength(rows.length));
+      for (var i = 0; i < rows.length; i++) {
+        final row = rows[i];
+        final painted = MatrixUtils.transformRect(matrices[i], row.bounds);
+        expect(view.lineRect(row.index), painted);
+        expect(painted.width, row.bounds.width);
+        expect(painted.top, closeTo(project(row.bounds.top), .001));
+        expect(painted.bottom, closeTo(project(row.bounds.bottom), .001));
+      }
+    }
+
+    checkRoll();
+    expect(view.lineRect(12).center.dy, closeTo(radius, .001));
+    // A row fully above the flat viewport can still be visible and tappable.
+    final outer = view.paintRows.firstWhere((row) =>
+        view.baseRect(row.index).bottom < 0 &&
+        view.lineRect(row.index).height > 4);
+    view.tapAt(view.lineRect(outer.index).center);
+    expect(taps, [outer.index]);
+    expect(view.lineRect(0), Rect.zero);
+    expect(view.lineRect(29), Rect.zero);
+    double gap(int i) => view.lineRect(i + 1).top - view.lineRect(i).bottom;
+    expect(gap(16), lessThan(gap(12)));
+
+    final before = [
+      for (final i in [9, 12, 15]) view.lineRect(i).top
+    ];
+    final start = view.scrollY;
+    controller.setPosition(const Duration(seconds: 13));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    checkRoll();
+    final travel = view.scrollY - start;
+    expect(travel, greaterThan(0));
+    double angle(double y) => math.asin((y - radius) / radius);
+    for (var i = 0; i < before.length; i++) {
+      final now = view.lineRect(9 + 3 * i).top;
+      expect(angle(before[i]) - angle(now), closeTo(travel / radius, .0001));
+    }
+    await tester.pumpAndSettle();
+    expect(view.lineRect(13).center.dy, closeTo(radius, .001));
+    expect(view.layout, same(layout));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('curvature follows the browsing anchor and composes with yaw',
+      (tester) async {
+    final controller = LyricController(
+        document: lines(), initialPosition: const Duration(seconds: 12));
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    final style =
+        reel.copyWith(selectionAnchor: const LyricAnchor.fraction(.4));
+    Future<void> show(double curvature, double yaw) => tester.pumpWidget(host(
+        controller,
+        size: size,
+        preset: style.copyWith(
+            edgeTransform:
+                LyricEdgeTransform(cylinderCurvature: curvature, rotateY: yaw)),
+        onLineTap: (line) => taps.add(line.index)));
+    await show(.001, 0);
+    final view = session(tester);
+    final metrics = view.layout!.metrics;
+    expect(view.visibleIndices.length, lessThan(16));
+    await show(2, 0);
+    expect(view.lineRect(12).center.dy, closeTo(250, .001));
+    await controller.scrollToLine(14, animate: false);
+    expect(view.selectionDetails!.lineRect.center.dy, closeTo(200, .001));
+    expect(view.flatViewport.top, closeTo(200 - 125 * math.pi / 2, .001));
+    view.scrollController.jumpTo(view.scrollY + 12);
+    await tester.pump();
+    expect(view.selectionDetails!.contentRect, view.lineRect(14));
+    final flat = view.baseRect(14);
+    expect(view.lineRect(14).top,
+        closeTo(200 + 125 * math.sin((flat.top - 200) / 125), .001));
+    view.tapAt(const Offset(200, 330));
+    expect(taps, isEmpty);
+    await show(2, 35);
+    final row = view.paintRows.firstWhere((row) => row.index == 16);
+    final point = MatrixUtils.transformPoint(view.listProjection!,
+        MatrixUtils.transformPoint(row.projection!, row.bounds.center));
+    view.tapAt(point);
+    expect(taps, [16]);
+    await show(0, 0);
+    expect(view.lineRect(14), view.baseRect(14));
+    expect(view.layout!.metrics, same(metrics));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'a tall paragraph wraps across the front without exposing the back',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      LyricLine(
+          start: Duration.zero, text: List.filled(100, 'Line').join('\n')),
+    ]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, size: size, preset: reel));
+    final view = session(tester);
+    final canvas = _ProjectionCanvas();
+    view.painter!.paint(canvas, size);
+    final row = view.paintRows.single;
+    expect(view.baseRect(0).height, greaterThan(1000));
+    expect(row.bounds.height, closeTo(250 * math.pi, .001));
+    expect(view.lineRect(0).height, closeTo(size.height, .001));
+    expect(canvas.strips.length, inInclusiveRange(2, 16));
+    expect(canvas.strips.first.top, closeTo(row.bounds.top, .001));
+    expect(canvas.strips.last.bottom, closeTo(row.bounds.bottom, .001));
+    for (var i = 1; i < canvas.strips.length; i++) {
+      expect(canvas.strips[i].top, canvas.strips[i - 1].bottom);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('countdown dots roll out of sight with the lyrics',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      for (var i = 0; i < 24; i++)
+        LyricLine(start: Duration(seconds: i + 3), text: 'Line $i'),
+    ]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, size: size, preset: reel));
+    final view = session(tester);
+    await controller.scrollToLine(4, animate: false);
+    final canvas = _ProjectionCanvas();
+    view.painter!.paint(canvas, size);
+    final rect = view.countdownFrame!.rect;
+    double project(double y) => 250 + 250 * math.sin((y - 250) / 250);
+    expect(canvas.dots, hasLength(3));
+    for (final dot in canvas.dots) {
+      expect(dot.dy,
+          closeTo((project(rect.top) + project(rect.bottom)) / 2, .001));
+      expect(dot.dy, greaterThan(rect.center.dy));
+    }
+    await controller.scrollToLine(18, animate: false);
+    expect(countdownDots(tester), isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(
@@ -479,11 +656,12 @@ void main() {
 
   for (final style in [
     preset,
+    reel,
     curved,
     preset.copyWith(edgeTransform: const LyricEdgeTransform(rotateY: 45))
   ]) {
     testWidgets(
-        'reduced motion, single-line mode and identity stay flat for X=${style.edgeTransform.rotateX}, Y=${style.edgeTransform.rotateY}',
+        'reduced motion, single-line mode and identity stay flat for curvature=${style.edgeTransform.cylinderCurvature}, X=${style.edgeTransform.rotateX}, Y=${style.edgeTransform.rotateY}',
         (tester) async {
       final controller = LyricController(document: lines());
       addTearDown(controller.dispose);

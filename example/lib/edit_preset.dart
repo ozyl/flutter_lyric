@@ -686,8 +686,8 @@ class _EditPresetState extends State<EditPreset> {
         padding: const EdgeInsets.only(bottom: 14),
         child: Text(
           context.tr(
-            'Y tilts the whole view. Other values apply half a view height from the anchor. Tap a value to reset it.',
-            'Y 轴控制整体倾斜，其余四项在距锚点半屏处达到设定值。点按数值可单独复原。',
+            'Curvature and Y tilt affect the entire list. Other values apply half a view height from the anchor. Tap a value to reset it.',
+            '滚筒曲率和 Y 轴倾斜作用于整列歌词，其余四项在距锚点半屏处达到设定值。点按数值可单独复原。',
           ),
           style: const TextStyle(fontSize: 11, height: 1.6, color: studioMuted),
         ),
@@ -699,6 +699,18 @@ class _EditPresetState extends State<EditPreset> {
             '系统已开启「减少动态效果」，预览中不会显示 3D 变换。',
           ),
         ),
+      _slider(
+        PresetControl.cylinderCurvature,
+        transform.cylinderCurvature,
+        0,
+        2,
+        (v) => apply(
+          p.edgeTransform.copyWith(cylinderCurvature: (v * 100).round() / 100),
+        ),
+        divisions: 200,
+        resetValue: 0,
+        percent: true,
+      ),
       _slider(
         PresetControl.rotateX,
         transform.rotateX,

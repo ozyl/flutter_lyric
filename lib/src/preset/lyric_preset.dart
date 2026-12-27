@@ -39,7 +39,7 @@ class LyricPreset extends PresetValue {
   final LyricEdgeFade edgeFade;
   final LyricCountdown countdown;
 
-  /// Whole-list yaw and independent row rotation, horizontal shift and scale.
+  /// Cylinder curvature, whole-list yaw and individual row transforms.
   final LyricEdgeTransform edgeTransform;
 
   /// Playback-driven viewpoint for single-line display.

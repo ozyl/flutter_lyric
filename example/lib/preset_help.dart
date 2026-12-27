@@ -224,6 +224,14 @@ enum PresetControl {
       '在靠近镜头的线条上显示发光的圆点。',
     ),
   ),
+  cylinderCurvature(
+    'edgeTransform.cylinderCurvature',
+    StudioText('Cylinder curvature', '滚筒曲率'),
+    StudioText(
+      'Lines and gaps compress as they roll out of sight. Set 0% to turn this off. At 100% the cylinder fills the view height. Higher values shrink it.',
+      '歌词随筒面转动，字高和行距在上下两端一起压缩。0% 关闭，100% 时筒的直径等于歌词区高度。数值越大，筒越细。',
+    ),
+  ),
   rotateX(
     'edgeTransform.rotateX',
     StudioText('X-axis tilt', '上下翻转 X'),

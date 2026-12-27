@@ -457,6 +457,7 @@ void main() {
     expect(tester.widget<TextButton>(reset).onPressed, isNull);
 
     for (final (key, field, min, max, divisions, value) in [
+      ('cylinderCurvature', 'cylinderCurvature', 0, 2, 200, 1.269),
       ('rotateX', 'rotateX', -75, 75, 150, -42.2),
       ('rotateY', 'rotateY', -60, 60, 120, -22.8),
       ('rotateZ', 'rotateZ', -30, 30, 60, 24.1),
@@ -477,6 +478,7 @@ void main() {
     expect(
       state.preset.edgeTransform,
       const LyricEdgeTransform(
+        cylinderCurvature: 1.27,
         rotateX: -42,
         rotateY: -23,
         rotateZ: 24,
@@ -486,6 +488,7 @@ void main() {
     );
     final code = exportPreset(state.selected, state.preset);
     expect(code, contains('edgeTransform: const LyricEdgeTransform('));
+    expect(code, contains('cylinderCurvature: 1.27'));
     expect(code, contains('rotateX: -42.0'));
     expect(code, contains('rotateY: -23.0'));
     expect(code, contains('rotateZ: 24.0'));
@@ -512,6 +515,16 @@ void main() {
     state.undo();
     await tester.pumpAndSettle();
     expect(state.preset.edgeTransform, tilted);
+    final curvature = find.byKey(const ValueKey('reset-cylinderCurvature'));
+    await tester.scrollUntilVisible(curvature, -100);
+    await tester.pumpAndSettle();
+    await tester.tap(curvature);
+    await tester.pumpAndSettle();
+    expect(state.preset.edgeTransform, tilted.copyWith(cylinderCurvature: 0));
+    expect(
+      exportPreset(state.selected, state.preset),
+      isNot(contains('cylinderCurvature:')),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -575,7 +588,14 @@ void main() {
     await tester.tap(find.text('动效'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('3D 变换'), 200);
-    for (final label in ['上下翻转 X', '左右倾斜 Y', '平面旋转 Z', '横向偏移', '远端缩放']) {
+    for (final label in [
+      '滚筒曲率',
+      '上下翻转 X',
+      '左右倾斜 Y',
+      '平面旋转 Z',
+      '横向偏移',
+      '远端缩放',
+    ]) {
       expect(find.text(label), findsOneWidget);
     }
     expect(find.text('13°'), findsOneWidget);

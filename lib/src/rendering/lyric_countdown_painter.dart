@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import '../compat/painting.dart';
 import '../preset/lyric_countdown.dart';
+import 'lyric_cylinder.dart';
 import 'resolved_preset.dart';
 
 /// Playback and viewport geometry consumed only by the Canvas renderer.
@@ -39,10 +40,11 @@ class LyricCountdownPainter {
   final ResolvedPreset style;
   final LyricCountdownFrame frame;
   final Rect? spatialBounds;
+  final LyricCylinder? cylinder;
   final bool animate;
 
   const LyricCountdownPainter(this.style, this.frame,
-      {this.spatialBounds, this.animate = true});
+      {this.spatialBounds, this.cylinder, this.animate = true});
 
   // Clear the dimmed dots with the last one, even with a custom dot count.
   double get _exitOpacity {
@@ -88,6 +90,12 @@ class LyricCountdownPainter {
     final rect = frame.rect;
     final reading = spatialBounds;
     if (rect.isEmpty || (reading == null && !rect.overlaps(viewport))) return;
+    final roll = cylinder;
+    final strip = roll?.front(rect) ?? rect;
+    if (roll != null) {
+      projection = roll.projection(strip);
+      if (projection == null) return;
+    }
     final config = style.preset.countdown;
     final active = config.color ??
         style.activeTextStyle.color ??
@@ -128,6 +136,7 @@ class LyricCountdownPainter {
         : Rect.fromLTRB(
             viewport.left, reading.top, viewport.right, reading.bottom));
     if (projection != null) canvas.transform(projection.storage);
+    if (strip != rect) canvas.clipRect(strip);
     for (var i = 0; i < config.dotCount; i++) {
       final column = ltr ? i : config.dotCount - 1 - i;
       final dim = (frame.dotProgress * config.dotCount - i).clamp(0.0, 1.0);

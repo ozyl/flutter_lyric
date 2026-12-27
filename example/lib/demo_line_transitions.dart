@@ -12,7 +12,10 @@ enum DemoLineTransition {
   ),
   classic(
     StudioText('Classic', '经典切句'),
-    StudioText('Animate between the two font sizes.', '在正文与当前句的字号之间过渡。'),
+    StudioText(
+      'Blend the line colors. With reflow enabled, the font size changes too.',
+      '平滑过渡到当前句颜色。选择「随字号重新换行」时，字号也会随之变化。',
+    ),
     LyricLineTransitions.classic,
   ),
   fade(

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
 import 'lyric_camera.dart';
+import 'lyric_cylinder.dart';
 import 'lyric_layout.dart';
 import 'lyric_paint_source.dart';
 import 'resolved_preset.dart';
@@ -21,7 +22,15 @@ class LyricGeometry {
   Matrix4? get listProjection => _listProjection;
   bool _hasLineTransform = false;
   late Rect _flatViewport;
-  Rect get flatViewport => _flatViewport;
+  LyricCylinder? _followCylinder, _browseCylinder;
+  LyricCylinder? cylinder(bool following) =>
+      following ? _followCylinder : _browseCylinder;
+  late final Rect _followViewport =
+      _followCylinder?.unroll(_flatViewport) ?? _flatViewport;
+  late final Rect _browseViewport =
+      _browseCylinder?.unroll(_flatViewport) ?? _flatViewport;
+  Rect flatViewport(bool following) =>
+      following ? _followViewport : _browseViewport;
 
   LyricGeometry(this.style, this.size, this.reduceMotion) {
     final viewport = Offset.zero & size;
@@ -45,6 +54,14 @@ class LyricGeometry {
       _inverseListProjection = inverse;
       // Rows beyond the flat viewport can be visible on the far side.
       _flatViewport = MatrixUtils.transformRect(inverse, viewport);
+    }
+    if (edge.cylinderCurvature > 0) {
+      final radius = size.height / (2 * edge.cylinderCurvature);
+      if (radius.isFinite) {
+        _followCylinder = LyricCylinder(activeAnchorY, radius);
+        _browseCylinder =
+            LyricCylinder(preset.selectionAnchor.resolve(size.height), radius);
+      }
     }
     _hasLineTransform = edge.rotateX != 0 ||
         edge.rotateZ != 0 ||
@@ -150,12 +167,17 @@ class LyricGeometry {
         countdown != null) {
       return _staticFit(rect);
     }
-    if (!_hasLineTransform) return null;
+    final roll = cylinder(following);
+    final strip = roll?.front(rect) ?? rect;
+    final wrap = roll?.projection(strip);
+    if (roll != null && wrap == null) return null;
+    if (!_hasLineTransform) return wrap;
     final anchor = following ? preset.activeAnchor : preset.selectionAnchor;
     final targetY = rect.top +
         layout.anchorOffsetY(index, active, anchor.target) * state.scale;
     final distance = targetY - anchor.resolve(size.height);
-    if (distance.abs() < .001) return null;
+    if (distance.abs() < .001) return wrap;
+    if (wrap != null) rect = MatrixUtils.transformRect(wrap, strip);
     final edge = preset.edgeTransform;
     final t = (2 * distance / size.height).clamp(-1.0, 1.0);
     final radians = t * math.pi / 180;
@@ -174,10 +196,12 @@ class LyricGeometry {
         ..setEntry(1, 1, scale * cosine)
         ..setEntry(3, 1, slope.clamp(-limit, limit));
     }
-    return Matrix4.translationValues(x + edge.offsetX * t * t, y, 0)
+    final transform = Matrix4.translationValues(x + edge.offsetX * t * t, y, 0)
       ..rotateZ(edge.rotateZ * radians)
       ..multiply(plane)
       ..multiply(Matrix4.translationValues(-x, -y, 0));
+    if (wrap != null) transform.multiply(wrap);
+    return transform;
   }
 
   /// Compose before bounding the corners to keep perspective geometry exact.
@@ -209,7 +233,9 @@ class LyricGeometry {
         content: content);
     final padding = (sigma * 3 + preset.wordEffects.extent) * state.scale;
     final padded = padding == 0 ? bounds : bounds.inflate(padding);
-    if (cull && !preset.hasCamera && !padded.overlaps(flatViewport)) {
+    if (cull &&
+        !preset.hasCamera &&
+        !padded.overlaps(flatViewport(following))) {
       return null;
     }
     final matrix = localProjection(index, bounds, layout,
@@ -221,8 +247,11 @@ class LyricGeometry {
     if (cull && preset.hasCamera) {
       final projected =
           matrix == null ? padded : MatrixUtils.transformRect(matrix, padded);
-      if (!projected.overlaps(flatViewport)) return null;
+      if (!projected.overlaps(_flatViewport)) return null;
     }
+    final roll = cylinder(following);
+    if (roll != null && matrix == null) return null;
+    final visible = roll?.front(bounds) ?? bounds;
     return LyricPaintRow(
         index: index,
         layout: layout,
@@ -231,7 +260,8 @@ class LyricGeometry {
         visual: state,
         sigma: sigma,
         ripple: ripple,
-        bounds: bounds,
+        bounds: visible,
+        cylinder: roll != null && roll.needsStrips(visible) ? roll : null,
         projection: matrix,
         stableHighlight: camera != null);
   }

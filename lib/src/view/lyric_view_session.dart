@@ -53,7 +53,7 @@ class LyricViewSession extends ChangeNotifier
   Size get size => _viewport.size;
   bool get needsLayout => _viewport.dirty;
   Matrix4? get listProjection => _geometry.listProjection;
-  Rect get flatViewport => _geometry.flatViewport;
+  Rect get flatViewport => _geometry.flatViewport(following);
   ViewportOffset? _offset;
   bool reduceMotion = false;
   bool _enabled = true;
@@ -194,6 +194,7 @@ class LyricViewSession extends ChangeNotifier
     return frame == null
         ? null
         : LyricCountdownPainter(_style!, frame,
+            cylinder: _geometry.cylinder(following),
             spatialBounds: _scene == null ? null : _geometry.readingBounds,
             animate: !reduceMotion && _enabled);
   }

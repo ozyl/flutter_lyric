@@ -133,7 +133,10 @@ void main() {
       return exportPreset(demo, demo.preset);
     }
 
-    expect(code('reel'), contains('rotateX:'));
+    final reel = code('reel');
+    expect(reel, contains('const LyricEdgeTransform(cylinderCurvature: 1.0)'));
+    expect(reel, contains('layoutMode: LyricLayoutMode.fixed'));
+    expect(reel, contains('lineTransition: LyricLineTransitions.classic'));
     expect(code('vanishing-point'), contains('rotateY: -11.0'));
     final fan = code('silk-fan');
     expect(fan, contains('TextAlign.end'));

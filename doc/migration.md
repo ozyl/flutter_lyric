@@ -219,6 +219,13 @@ if the viewport already excludes the controls.
 strength arguments with [`edgeTransform`](api.md#3d-变换). The old strengths
 have no exact conversion to degrees, logical pixels or scale factors.
 Start with `const LyricEdgeTransform(rotateX: 30)` for a backward tilt.
+For Studio’s Reel effect, use `const LyricEdgeTransform(cylinderCurvature: 1)`
+with `LyricLayoutMode.fixed` and `LyricLineTransitions.classic`. Curvature
+defaults to zero, so existing `rotateX` settings keep their per-row tilt.
+If you implement the draft `LyricEdgeTransform` interface, add the
+`double cylinderCurvature` getter and accept `double? cylinderCurvature` in
+`copyWith`.
+
 To apply Studio’s Curved 3D transform to a scrolling preset, use the
 following settings. Pass `curve.mirrored()` to reverse the curve.
 

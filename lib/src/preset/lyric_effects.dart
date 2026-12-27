@@ -74,9 +74,15 @@ class LyricCamera extends PresetValue {
       ];
 }
 
-/// Y rotates the entire scrolling view. The other values apply progressively
-/// to each row, reaching their full effect half a viewport from the anchor.
+/// The cylinder and Y rotation affect the entire scrolling view. The other
+/// values reach their full effect half a viewport from the anchor.
 class LyricEdgeTransform extends PresetValue {
+  /// Wrap the scrolling layout around a horizontal cylinder. Zero is flat.
+  /// From 0 to 2, larger values make a tighter roll. At 1 the diameter
+  /// equals the viewport height. Scrolling advances every row by the same
+  /// angle, with the active or selection anchor facing the viewer.
+  final double cylinderCurvature;
+
   /// Pitch in degrees. Positive angles tip the outer edge away from the viewer.
   final double rotateX;
 
@@ -95,18 +101,21 @@ class LyricEdgeTransform extends PresetValue {
   final double scale;
 
   const LyricEdgeTransform({
+    this.cylinderCurvature = 0,
     this.rotateX = 0,
     this.rotateY = 0,
     this.rotateZ = 0,
     this.offsetX = 0,
     this.scale = 1,
-  })  : assert(rotateX >= -75 && rotateX <= 75),
+  })  : assert(cylinderCurvature >= 0 && cylinderCurvature <= 2),
+        assert(rotateX >= -75 && rotateX <= 75),
         assert(rotateY >= -60 && rotateY <= 60),
         assert(rotateZ >= -30 && rotateZ <= 30),
         assert(offsetX > double.negativeInfinity && offsetX < double.infinity),
         assert(scale >= .5 && scale <= 1);
 
   bool get isIdentity =>
+      cylinderCurvature == 0 &&
       rotateX == 0 &&
       rotateY == 0 &&
       rotateZ == 0 &&
@@ -118,6 +127,7 @@ class LyricEdgeTransform extends PresetValue {
       copyWith(rotateY: -rotateY, rotateZ: -rotateZ, offsetX: -offsetX);
 
   LyricEdgeTransform copyWith({
+    double? cylinderCurvature,
     double? rotateX,
     double? rotateY,
     double? rotateZ,
@@ -125,6 +135,7 @@ class LyricEdgeTransform extends PresetValue {
     double? scale,
   }) =>
       LyricEdgeTransform(
+        cylinderCurvature: cylinderCurvature ?? this.cylinderCurvature,
         rotateX: rotateX ?? this.rotateX,
         rotateY: rotateY ?? this.rotateY,
         rotateZ: rotateZ ?? this.rotateZ,
@@ -133,7 +144,8 @@ class LyricEdgeTransform extends PresetValue {
       );
 
   @override
-  List<Object?> get values => [rotateX, rotateY, rotateZ, offsetX, scale];
+  List<Object?> get values =>
+      [cylinderCurvature, rotateX, rotateY, rotateZ, offsetX, scale];
 }
 
 enum LyricContentAlignment { start, center, end }
