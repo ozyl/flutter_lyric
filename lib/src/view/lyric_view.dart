@@ -122,7 +122,9 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
           child: NotificationListener<ScrollNotification>(
             onNotification: _session.scrollNotification,
             child: LyricEdgeMask(
-                fade: preset.edgeFade,
+                fade: EdgeFade.perRow(preset, _session.reduceMotion)
+                    ? const LyricEdgeFade.none()
+                    : preset.edgeFade,
                 cache: _fade,
                 child: Scrollable(
                     controller: _session.scrollController,

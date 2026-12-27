@@ -52,6 +52,7 @@ class DemoPreset {
   final LyricPreset preset;
 
   bool get isMist => libraryName == 'mist';
+  bool get isVinyl => id == 'vinyl';
 
   // Keep the scene in sync with the editable text color, including undo,
   // comparison and reset. Changing opacity alone preserves the palette.
@@ -391,6 +392,57 @@ final demoPresets = <DemoPreset>[
         curve: Curves.easeInOutCubic,
       ),
       lineTransition: LyricLineTransitions.drift,
+      jumpScrollThreshold: 1,
+    ),
+  ),
+  const DemoPreset(
+    id: 'vinyl',
+    name: StudioText('Vinyl', '黑胶'),
+    caption: StudioText('Spinning record · Arc', '唱片自转 · 弧形歌词'),
+    player: PlayerStyle(PlayerArt.none, PlayButton.solid, ProgressTrack.fine),
+    accent: Color(0xFFFFD59C),
+    background: [Color(0xFF713C31), Color(0xFF38232B), Color(0xFF17161F)],
+    preset: LyricPreset(
+      layoutMode: LyricLayoutMode.fixed,
+      textStyle: TextStyle(
+        fontSize: 17,
+        height: 1.22,
+        fontWeight: FontWeight.w600,
+        color: Color(0xA6FFE7D8),
+      ),
+      activeTextStyle: TextStyle(color: Color(0xEDFFF9F0)),
+      translationInheritsTextStyle: false,
+      translationTextStyle: TextStyle(
+        fontSize: 11,
+        height: 1.32,
+        color: Color(0x85FFE1CF),
+      ),
+      activeTranslationTextStyle: TextStyle(color: Color(0xD9FFE7D0)),
+      textAlign: TextAlign.start,
+      contentAlignment: LyricContentAlignment.start,
+      padding: EdgeInsets.symmetric(horizontal: 16),
+      lineSpacing: 16,
+      translationSpacing: 4,
+      countdown: LyricCountdown(
+        dotSize: 6,
+        dotSpacing: 9,
+        spacing: 16,
+        color: Color(0xFFFFD59C),
+        breathDuration: Duration(milliseconds: 1600),
+      ),
+      highlight: LyricHighlight.solid(Color(0xFFFFD59C), tailFadeWidth: 16),
+      edgeTransform: LyricEdgeTransform(
+        rotateZ: 10,
+        rotateFade: true,
+        offsetX: -54,
+        scale: .8,
+      ),
+      edgeFade: LyricEdgeFade.fraction(top: .2, bottom: .2),
+      scrollAnimation: LyricScrollAnimation.fixed(
+        duration: Duration(milliseconds: 540),
+        curve: Curves.easeInOutCubic,
+      ),
+      lineTransition: LyricLineTransitions.classic,
       jumpScrollThreshold: 1,
     ),
   ),

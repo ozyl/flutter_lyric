@@ -116,12 +116,17 @@ class LyricPainter {
     canvas.translate(pivot, 0);
     canvas.scale(visual.scale);
     canvas.translate(-pivot, 0);
-    final layered = visual.opacity < 1 || row.sigma > 0;
-    if (layered) _saveRowLayer(canvas, row);
+    final fade = row.fade;
+    final layered = visual.opacity < 1 || row.sigma > 0 || fade != null;
+    final layerBounds = layered ? _saveRowLayer(canvas, row) : null;
     canvas.translate(0, current.headroom);
     _text.paint(canvas, metric, current.contentWidth, row.index,
         selectedIndex == row.index,
         row: row, source: source, isolated: layered && row.stableHighlight);
+    if (fade != null) {
+      canvas.translate(0, -current.headroom);
+      canvas.drawRect(layerBounds!, fade);
+    }
     if (layered) canvas.restore();
   }
 
@@ -130,7 +135,7 @@ class LyricPainter {
       row.sigma * 3 +
       row.layout.headroom;
 
-  void _saveRowLayer(Canvas canvas, LyricPaintRow row) {
+  Rect _saveRowLayer(Canvas canvas, LyricPaintRow row) {
     final current = row.layout;
     final bounds = Rect.fromLTWH(0, 0, current.contentWidth,
             current.getLineHeight(row.active, row.index))
@@ -142,6 +147,7 @@ class LyricPainter {
           ui.ImageFilter.blur(sigmaX: row.sigma, sigmaY: row.sigma);
     }
     canvas.saveLayer(bounds, paint);
+    return bounds;
   }
 
   void drawLine(Canvas canvas, LineMetrics metric, Size size, int index,

@@ -122,7 +122,9 @@ LyricView(
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供 [11 种示例样式](example/lib/demo_presets.dart)，共可预览 19 个预设。点击「复制配置」即可导出歌词设置，生成的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。舞台背景由应用自行提供。
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另提供 [12 种示例样式](example/lib/demo_presets.dart)，共可预览 20 个预设。点击「复制配置」即可导出歌词设置，生成的 Dart 代码只使用 Flutter 和 `flutter_lyric` 的公开 API。舞台背景由应用自行提供。
+
+「黑胶」让唱片从左侧露出直径的 2/3，专辑封面随播放旋转，歌词沿右侧盘缘排列。要在自己的应用里复用，复制 [VinylStage](example/lib/vinyl_record.dart)，传入导出的预设、歌词控制器和封面资源路径即可。
 
 ### 沉浸播放
 
@@ -192,7 +194,7 @@ final tilted = curve.copyWith(
 
 传入 `const LyricEdgeTransform()` 即可清除所有 3D 变换。单句模式只使用其中的 `cylinderCurvature`。系统开启「减少动态效果」时，视图会跳过 3D 变换和镜头运动。
 
-滚动预设启用 `edgeTransform` 后，若 Lyric Studio 横屏预览空间足够，默认左侧显示封面、歌名和歌手，右侧显示歌词。交换左右只在双栏预览中反转 `rotateY`、`rotateZ` 和 `offsetX` 的符号，草稿和导出代码保持原样。歌曲没有封面时只显示歌词。接入项目时，封面和背景由应用提供。
+横屏预览时，「黑胶」仍沿唱片排列歌词。其他滚动预设启用 `edgeTransform` 后，若预览空间足够，默认左侧显示封面、歌名和歌手，右侧显示歌词。交换左右只在双栏预览中反转 `rotateY`、`rotateZ` 和 `offsetX` 的符号，草稿和导出代码保持原样。歌曲没有封面时不分栏。接入项目时，封面和背景由应用提供。
 
 还可以用 `copyWith` 给极光加上切句回弹效果，让当前句停在距顶部 40% 的位置，并在用户停止浏览 5 秒后恢复跟随。
 

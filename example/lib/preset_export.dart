@@ -274,11 +274,15 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
   final flutterImport = usesFlutterTypes
       ? "import 'package:flutter/material.dart';\n"
       : '';
+  final vinyl = demo.isVinyl
+      ? '\n// ${chinese ? '要显示唱片，请复制并导入' : 'For the spinning record, copy and import'} example/lib/vinyl_record.dart\n'
+            '// VinylStage(controller: lyricController, preset: lyricPreset, coverAsset: coverAsset)\n'
+      : '';
   return "${flutterImport}import 'package:flutter_lyric/flutter_lyric.dart';\n\n"
       '// ${chinese ? demo.name.zh : demo.name.en}\n'
       'final lyricPreset = $expression;\n\n'
       '// ${chinese ? '在播放器的 build 方法中使用' : 'Use in the player widget build method'}\n'
-      '// LyricView(controller: lyricController, preset: lyricPreset)\n';
+      '// LyricView(controller: lyricController, preset: lyricPreset)\n$vinyl';
 }
 
 String _duration(Duration value) => value.inMicroseconds % 1000 == 0
@@ -355,6 +359,7 @@ String _edgeTransform(LyricEdgeTransform value) {
     if (value.rotateX != 0) 'rotateX: ${value.rotateX}',
     if (value.rotateY != 0) 'rotateY: ${value.rotateY}',
     if (value.rotateZ != 0) 'rotateZ: ${value.rotateZ}',
+    if (value.rotateFade) 'rotateFade: true',
     if (value.offsetX != 0) 'offsetX: ${value.offsetX}',
     if (value.scale != 1) 'scale: ${value.scale}',
   ];

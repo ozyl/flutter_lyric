@@ -114,7 +114,11 @@ preset.copyWith(
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另有 [11 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的单句翻转、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) 另有 [12 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的单句翻转、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
+
+「黑胶」用 [VinylStage](../example/lib/vinyl_record.dart) 在左侧露出唱片直径的 2/3。唱片按 `controller.position` 每 24 秒转一圈，暂停时停转，跳转后同步角度。歌词通过左内边距留出唱片位置，`edgeTransform.offsetX` 让上下各行沿盘缘向左收拢。复用时把导出的配置传给 `VinylStage`，它会根据可用宽高调整内边距和弧度。
+
+「黑胶」使用 `edgeTransform.rotateFade` 让渐隐方向跟随歌词。滚动时，渐隐边界与各行歌词平行，行首和行尾一起淡出。正文和译文共用同一渐隐，以较宽的一行为准。`edgeFade` 的像素和比例设置都生效。单句模式、`rotateZ` 为零或系统开启「减少动态效果」时，渐隐边界保持水平。
 
 ## LyricCountdown
 
@@ -251,6 +255,7 @@ const reel = LyricPreset(
 | `rotateX` | 0° | −75° 到 75° | 绕水平轴翻转。正值让远离锚点的一边向后翻，负值让它向前翻 |
 | `rotateY` | 0° | −60° 到 60° | 整体左右倾斜。正值左近右远，负值右近左远 |
 | `rotateZ` | 0° | −30° 到 30° | 逐行在平面内旋转。正值让锚点下方的行顺时针转，上方逆时针转，负值相反 |
+| `rotateFade` | `false` | `true` 或 `false` | 让顶部和底部渐隐随每行的 `rotateZ` 旋转 |
 | `offsetX` | 0 | 任意有限的逻辑像素值 | 上下各行同向横移，负值向左，正值向右。偏移过大可能让文字超出视图 |
 | `scale` | 1 | 0.5 到 1 | 等比缩放，0.8 表示缩至原尺寸的 80% |
 

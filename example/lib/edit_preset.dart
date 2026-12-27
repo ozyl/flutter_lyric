@@ -705,7 +705,9 @@ class _EditPresetState extends State<EditPreset> {
             key: const ValueKey('reset-edge-transform'),
             onPressed: transform.isIdentity
                 ? null
-                : () => apply(const LyricEdgeTransform()),
+                : () => apply(
+                    LyricEdgeTransform(rotateFade: transform.rotateFade),
+                  ),
             child: Text(
               context.tr('Flatten', '归零'),
               style: const TextStyle(fontSize: 12),

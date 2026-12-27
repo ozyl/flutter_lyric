@@ -9,7 +9,8 @@
 * Add `LyricPresets.mist` and `LyricLineTransitions.mist`. The outgoing lyric blurs away before the next comes into focus. Characters keep floating in a gentle wave after the rows straighten. In Studio, switch between violet mist and jade mist with a beam of light that follows the playhead.
 * Add `LyricPreset.holdLastLine` and Studio’s **Layout → Hold last line** for single-line views. Mist keeps the last lyric visible through the outro by default. Camera presets can opt in without changing word timing.
 * Add `LyricPreset.showTranslation` to hide translations in one view while keeping them in the shared document. Existing presets show translations by default. Mist hides them. See the [migration guide](doc/migration.md#custom-implementations) for custom `copyWith` overrides and `implements LyricPreset`.
-* Add Reel, three scrolling styles (Curved 3D, Vanishing Point and Silk Fan) and three camera styles (Spatial, Afterglow and Prism) to Lyric Studio. The gallery now has 19 presets, including the library's eight built-ins. **Copy config** exports lyric settings through the [public API](doc/migration.md#upgrading-to-420). Stage backgrounds stay in Studio.
+* Add Reel, four scrolling styles (Curved 3D, Vanishing Point, Silk Fan and Vinyl) and three camera styles (Spatial, Afterglow and Prism) to Lyric Studio. The gallery now has 20 presets, including the library's eight built-ins. **Copy config** exports lyric settings through the [public API](doc/migration.md#upgrading-to-420). Stage backgrounds stay in Studio.
+* In Vinyl, the album cover spins with playback and lyrics curve around the exposed two thirds of the record. Reuse the layout with [VinylStage](example/lib/vinyl_record.dart).
 * Show the song's artwork, title and artist beside 3D lyrics in Lyric Studio's wide landscape preview. Swapping sides reverses Y and Z rotation and the horizontal offset in the preview only. Songs without artwork show lyrics only.
 * Detect and parse Enhanced LRC, ESLRC, Salt Player Lyrics, plain-text KuGou KRC, Lyricify Syllable and Lyricify Lines. Read embedded translations when available and prefer matching external LRC translations.
 * Opt into Apple Music / AMLL TTML with `LyricParser.withTtml()` for all ten formats or `TtmlParser()` for TTML alone. The nine-format default allows release builds to discard unused XML code.
@@ -26,6 +27,7 @@
 
 ### Fixed
 
+* Fade both ends of tilted lyrics together in Vinyl. Other scrolling presets can opt in with `rotateFade: true` on `LyricEdgeTransform`.
 * Keep one highlight gradient across the lyric in Prism and other presets that animate words or characters. Splitting a lyric into timed words no longer restarts the gradient.
 * Keep the bottoms of letters like y, j and g attached to lifted words when lyrics wrap with tight line spacing.
 * Preserve the progress of paused spatial lines across hidden routes and countdowns.

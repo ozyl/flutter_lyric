@@ -11,6 +11,7 @@ import 'playback_controls.dart';
 import 'spatial_player.dart';
 import 'studio_localizations.dart';
 import 'studio_theme.dart';
+import 'vinyl_record.dart';
 
 /// The stage only presents a preset. Drafts and playback live outside the view.
 class ShowLyric extends StatelessWidget {
@@ -140,6 +141,7 @@ class ShowLyric extends StatelessWidget {
     final size = constraints.biggest;
     final split =
         showArtwork &&
+        !demo.isVinyl &&
         !preset.hasCamera &&
         song?.coverAsset != null &&
         MediaQuery.orientationOf(context) == Orientation.landscape &&
@@ -190,17 +192,36 @@ class ShowLyric extends StatelessWidget {
             ),
       );
     }
+    final fitted = fitLyricText(preset, size, mist: demo.isMist).copyWith(
+      camera: playbackCamera(preset, completed),
+      edgeTransform: mirrored ? preset.edgeTransform.mirrored() : null,
+      selectionBackgroundBuilder: selectionBackground,
+      selectionForegroundBuilder: selectionForeground,
+    );
+    Widget wrapLyrics(Widget view) {
+      final hold =
+          preset.displayMode == LyricDisplayMode.activeLine &&
+          preset.holdLastLine;
+      return _withGuide(
+        demo.isMist || hold
+            ? SpatialOutro(completed: completed, child: view)
+            : view,
+      );
+    }
+
+    if (demo.isVinyl) {
+      return VinylStage(
+        controller: controller,
+        preset: fitted,
+        coverAsset: song?.coverAsset,
+        onLineTap: onLineTap,
+        wrapLyrics: wrapLyrics,
+      );
+    }
     final view = LyricView(
       key: preset.hasCamera || demo.isMist ? lyricViewKey : null,
       controller: controller,
-      preset: fitLyricText(preset, size, mist: demo.isMist).copyWith(
-        camera: playbackCamera(preset, completed),
-        edgeTransform: mirrored
-            ? preset.edgeTransform.mirrored()
-            : preset.edgeTransform,
-        selectionBackgroundBuilder: selectionBackground,
-        selectionForegroundBuilder: selectionForeground,
-      ),
+      preset: fitted,
       onLineTap: onLineTap,
       sceneBuilder: preset.hasCamera
           ? (context, lyrics) => Stack(
@@ -218,15 +239,7 @@ class ShowLyric extends StatelessWidget {
             )
           : null,
     );
-    if (preset.hasCamera) return view;
-    final hold =
-        preset.displayMode == LyricDisplayMode.activeLine &&
-        preset.holdLastLine;
-    return _withGuide(
-      demo.isMist || hold
-          ? SpatialOutro(completed: completed, child: view)
-          : view,
-    );
+    return preset.hasCamera ? view : wrapLyrics(view);
   }
 
   // Spatial lines fill the card behind the labels. Only the supplied lyric

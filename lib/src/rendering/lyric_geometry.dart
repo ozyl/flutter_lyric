@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
+import 'edge_fade.dart';
 import 'lyric_camera.dart';
 import 'lyric_cylinder.dart';
 import 'lyric_layout.dart';
@@ -15,6 +16,9 @@ class LyricGeometry {
   final Size size;
   final bool reduceMotion;
   LyricPreset get preset => style.preset;
+  late final RowFade? rowFade = EdgeFade.perRow(preset, reduceMotion)
+      ? RowFade(preset.edgeFade, size.height)
+      : null;
   late final double contentWidth =
       math.max(0, size.width - style.padding.horizontal);
   Matrix4? _listProjection;
@@ -119,14 +123,17 @@ class LyricGeometry {
         rect.height * state.scale);
   }
 
-  Rect _paragraph(int index, LyricLayout layout, Rect rect) {
+  Rect _paragraph(int index, LyricLayout layout, Rect rect,
+      {bool active = true}) {
     if (rect.isEmpty) return rect;
     final metric = layout.metric(index);
-    final width = math.max(
-        metric.activeWidth,
-        metric.hasTranslation
-            ? metric.activeTranslationTextPainter.width
-            : 0.0);
+    final width = active
+        ? math.max(
+            metric.activeWidth,
+            metric.hasTranslation
+                ? metric.activeTranslationTextPainter.width
+                : 0.0)
+        : math.max(metric.width, metric.translationWidth);
     return Rect.fromLTWH(
         rect.left + contentX(width), rect.top, width, rect.height);
   }
@@ -276,9 +283,8 @@ class LyricGeometry {
             activity: state.activity);
       }
     }
-    final bounds = _flatBounds(
-        index, layout, baseRect(layout, index, active, top), state,
-        content: content);
+    final base = baseRect(layout, index, active, top);
+    final bounds = _flatBounds(index, layout, base, state, content: content);
     final padding = (sigma * 3 + preset.wordEffects.extent) * state.scale;
     final padded = padding == 0 ? bounds : bounds.inflate(padding);
     final projectFirst = preset.hasCamera || lineRoll != null;
@@ -300,6 +306,17 @@ class LyricGeometry {
     final roll = cylinder(following);
     if (roll != null && matrix == null) return null;
     final visible = roll?.front(bounds) ?? bounds;
+    Paint? fade;
+    final edges = rowFade;
+    if (cull && edges != null) {
+      // Short lines reach the clip later. Measure the text and translation
+      // independently of the full-width tap target.
+      final text = _paragraph(index, layout, base, active: active);
+      final ink = _flatBounds(index, layout, text, state, content: true);
+      final mask = edges.resolve(ink, combine(matrix), base.height);
+      if (mask == null) return null;
+      fade = mask.paint;
+    }
     return LyricPaintRow(
         index: index,
         layout: layout,
@@ -311,6 +328,7 @@ class LyricGeometry {
         bounds: visible,
         cylinder: roll != null && roll.needsStrips(visible) ? roll : null,
         projection: matrix,
+        fade: fade,
         stableHighlight: camera != null);
   }
 

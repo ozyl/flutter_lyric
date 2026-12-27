@@ -300,6 +300,26 @@ void main() {
     expect(find.text('LyricPreset.layoutMode'), findsOneWidget);
   });
 
+  testWidgets('Vinyl keeps angled fades after flattening and tilting again', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    state.select(demoPresets.singleWhere((p) => p.isVinyl));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('动效'));
+    await tester.pumpAndSettle();
+    final reset = find.byKey(const ValueKey('reset-edge-transform'));
+    await tester.scrollUntilVisible(reset, 200);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(state.preset.edgeTransform.isIdentity, isTrue);
+    final tilt = find.byKey(const ValueKey('slider-rotateZ'));
+    tester.widget<Slider>(tilt).onChanged!(-12);
+    final code = exportPreset(state.selected, state.preset);
+    expect(code, contains('rotateZ: -12.0'));
+    expect(code, contains('rotateFade: true'));
+  });
+
   testWidgets('countdown has three controls and supports history and export', (
     tester,
   ) async {

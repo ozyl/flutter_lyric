@@ -41,10 +41,11 @@ class LyricCountdownPainter {
   final LyricCountdownFrame frame;
   final Rect? spatialBounds;
   final LyricCylinder? cylinder;
+  final Paint? fade;
   final bool animate;
 
   const LyricCountdownPainter(this.style, this.frame,
-      {this.spatialBounds, this.cylinder, this.animate = true});
+      {this.spatialBounds, this.cylinder, this.fade, this.animate = true});
 
   // Clear the dimmed dots with the last one, even with a custom dot count.
   double get _exitOpacity {
@@ -137,6 +138,7 @@ class LyricCountdownPainter {
             viewport.left, reading.top, viewport.right, reading.bottom));
     if (projection != null) canvas.transform(projection.storage);
     if (strip != rect) canvas.clipRect(strip);
+    if (fade != null) canvas.saveLayer(rect, Paint());
     for (var i = 0; i < config.dotCount; i++) {
       final column = ltr ? i : config.dotCount - 1 - i;
       final dim = (frame.dotProgress * config.dotCount - i).clamp(0.0, 1.0);
@@ -155,6 +157,11 @@ class LyricCountdownPainter {
           ? color
           : colorWithOpacity(color, colorOpacity(color) * opacity);
       canvas.drawCircle(center, radius, paint);
+    }
+    if (fade != null) {
+      canvas.translate(rect.left, rect.top);
+      canvas.drawRect(Offset.zero & rect.size, fade!);
+      canvas.restore();
     }
     canvas.restore();
   }

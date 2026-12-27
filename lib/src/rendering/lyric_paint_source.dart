@@ -25,6 +25,9 @@ class LyricPaintRow {
   final LyricCylinder? cylinder;
   final Matrix4? projection;
 
+  /// Local alpha mask, shared with the rest of the settled row geometry.
+  final Paint? fade;
+
   /// Full-line solid highlights can use the cached paragraph directly when
   /// the highlight strength stays constant for the lifetime of this row.
   final bool stableHighlight;
@@ -40,6 +43,7 @@ class LyricPaintRow {
     required this.bounds,
     this.cylinder,
     this.projection,
+    this.fade,
     this.stableHighlight = false,
   });
 }

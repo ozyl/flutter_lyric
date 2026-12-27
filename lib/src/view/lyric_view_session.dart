@@ -235,12 +235,25 @@ class LyricViewSession extends ChangeNotifier
 
   LyricCountdownPainter? get countdownPainter {
     final frame = countdownFrame;
-    return frame == null
-        ? null
-        : LyricCountdownPainter(_style!, frame,
-            cylinder: _geometry.cylinder(following),
-            spatialBounds: _scene == null ? null : _geometry.readingBounds,
-            animate: !reduceMotion && _enabled);
+    if (frame == null) return null;
+    final cylinder = _geometry.cylinder(following);
+    final edges = _geometry.rowFade;
+    Paint? fade;
+    if (edges != null) {
+      // Dots share the cylinder and list perspective, but never the tilt
+      // of the lyric that follows them.
+      final rect = frame.rect;
+      final projection = cylinder?.projection(cylinder.front(rect));
+      final mask =
+          edges.resolve(rect, _geometry.combine(projection), rect.height);
+      if (mask == null) return null;
+      fade = mask.paint;
+    }
+    return LyricCountdownPainter(_style!, frame,
+        cylinder: cylinder,
+        fade: fade,
+        spatialBounds: _scene == null ? null : _geometry.readingBounds,
+        animate: !reduceMotion && _enabled);
   }
 
   void _syncScene({bool newDocument = false}) {

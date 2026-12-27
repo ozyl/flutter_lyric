@@ -232,9 +232,11 @@ strength arguments with [`edgeTransform`](api.md#3d-变换). The old strengths
 have no exact conversion to degrees, logical pixels or scale factors.
 Start with `const LyricEdgeTransform(rotateX: 30)` for a backward tilt.
 Curvature defaults to zero, so existing `rotateX` settings keep their per-row tilt.
-If you implement the draft `LyricEdgeTransform` interface, add the
-`double cylinderCurvature` getter and accept `double? cylinderCurvature` in
-`copyWith`.
+Vinyl enables `rotateFade` to keep the top and bottom fades parallel to
+each tilted lyric. Other presets keep horizontal fades by default.
+If you implement the draft `LyricEdgeTransform` interface, add the getters
+`double cylinderCurvature` and `bool rotateFade` and accept both as optional
+nullable parameters in `copyWith`.
 
 Studio’s [Reel preset](api.md#3d-变换) now uses `LyricDisplayMode.activeLine`.
 If an earlier single-line draft has a positive `cylinderCurvature`, each lyric

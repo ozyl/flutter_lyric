@@ -94,6 +94,10 @@ class LyricEdgeTransform extends PresetValue {
   /// In-plane rotation in degrees, clockwise below the anchor when positive.
   final double rotateZ;
 
+  /// Align the top and bottom fades with each tilted baseline. This has no
+  /// effect when [rotateZ] is zero or when edge fading is disabled.
+  final bool rotateFade;
+
   /// Horizontal shift in logical pixels, positive to the right on both sides
   /// of the anchor. It grows with squared distance to form an arc.
   final double offsetX;
@@ -106,6 +110,7 @@ class LyricEdgeTransform extends PresetValue {
     this.rotateX = 0,
     this.rotateY = 0,
     this.rotateZ = 0,
+    this.rotateFade = false,
     this.offsetX = 0,
     this.scale = 1,
   })  : assert(cylinderCurvature >= 0 && cylinderCurvature <= 2),
@@ -132,6 +137,7 @@ class LyricEdgeTransform extends PresetValue {
     double? rotateX,
     double? rotateY,
     double? rotateZ,
+    bool? rotateFade,
     double? offsetX,
     double? scale,
   }) =>
@@ -140,13 +146,21 @@ class LyricEdgeTransform extends PresetValue {
         rotateX: rotateX ?? this.rotateX,
         rotateY: rotateY ?? this.rotateY,
         rotateZ: rotateZ ?? this.rotateZ,
+        rotateFade: rotateFade ?? this.rotateFade,
         offsetX: offsetX ?? this.offsetX,
         scale: scale ?? this.scale,
       );
 
   @override
-  List<Object?> get values =>
-      [cylinderCurvature, rotateX, rotateY, rotateZ, offsetX, scale];
+  List<Object?> get values => [
+        cylinderCurvature,
+        rotateX,
+        rotateY,
+        rotateZ,
+        rotateFade,
+        offsetX,
+        scale
+      ];
 }
 
 enum LyricContentAlignment { start, center, end }

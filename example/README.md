@@ -25,8 +25,8 @@ translations come from the song files and stay in their original languages.
   inactive. They share lyric scrolling and row motion, leaving no space when
   hidden. The LRC preview retains the same hint. For interludes, plain LRC
   needs a blank timestamp to mark silence. Timed words can supply their own ends.
-- The gallery opens on Apple Music and offers **19 presets**. Eight come from
-  `LyricPresets`. Studio defines the [other 11](lib/demo_presets.dart) using
+- The gallery opens on Apple Music and offers **20 presets**. Eight come from
+  `LyricPresets`. Studio defines the [other 12](lib/demo_presets.dart) using
   public APIs. **Copy config** exports their lyric settings as
   `LyricPresets.moss.copyWith(...)`. The backgrounds and playback controls
   stay in Studio.
@@ -35,6 +35,13 @@ translations come from the song files and stay in their original languages.
   decorative wave and Aurora carries the lyric gradient into the controls.
   Click the song title to switch tracks, drag the seek bar or use the
   10-second buttons. Both sides of a comparison share one set of controls.
+- Choose **Vinyl** (黑胶) to see lyrics follow the right edge of a record.
+  Two thirds of its diameter stay visible on the left, even in landscape.
+  The current cover turns once per 24 seconds of playback. Pause to stop it
+  or seek to change its angle. Reduce Motion keeps the record still.
+  To reuse it, copy [vinyl_record.dart](lib/vinyl_record.dart) and use
+  `VinylStage(controller: lyricController, preset: lyricPreset, coverAsset: coverAsset)`
+  with the exported settings. Omit the cover for a plain label.
 - Choose **Mist** (雾光) for large, centered lyrics over drifting clouds.
   Each lyric blurs away before the next comes into focus. Wrapped rows tilt
   slightly and straighten as they appear. Characters keep floating as the
@@ -102,7 +109,7 @@ translations come from the song files and stay in their original languages.
   just that slider. **Flatten** (归零) resets curvature, all three angles and the
   horizontal offset to zero and the scale to 100%. The Curved 3D preview
   keeps its layout so you can compare both versions at the same width.
-- On a scrolling preset with 3D enabled, a wide landscape preview shows the
+- With 3D enabled on scrolling presets other than Vinyl, a wide preview shows the
   song's artwork above the playback controls on the left and lyrics on the right.
   Tap the arrows to swap sides or drag them to resize. Studio remembers the side
   for each preset during the session. Swapping sides reverses Y and Z rotation

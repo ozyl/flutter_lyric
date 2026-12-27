@@ -122,7 +122,9 @@ The library includes eight presets. The default is `LyricPresets.aurora`. All us
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
 
-[Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers [11 additional styles](example/lib/demo_presets.dart), bringing the gallery to 19. **Copy config** exports the lyric settings using only public Flutter and `flutter_lyric` APIs. Your app supplies the background.
+[Lyric Studio](https://ozyl.github.io/flutter_lyric/) offers [12 additional styles](example/lib/demo_presets.dart), bringing the gallery to 20. **Copy config** exports the lyric settings using only public Flutter and `flutter_lyric` APIs. Your app supplies the background.
+
+**Vinyl** shows two thirds of a record on the left. The album cover spins with playback and the lyrics follow the rim. To use the same layout in your app, copy [VinylStage](example/lib/vinyl_record.dart) and pass it the exported preset, controller and cover asset.
 
 ### Immersive playback
 
@@ -192,7 +194,7 @@ final tilted = curve.copyWith(
 
 Use `const LyricEdgeTransform()` to clear all 3D transforms. Single-line mode uses only `cylinderCurvature`. Reduced motion disables 3D transforms and the camera.
 
-In a wide landscape preview of a scrolling preset with `edgeTransform` enabled, Lyric Studio starts with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork show lyrics only. In your app, supply your own artwork and background.
+In a wide landscape preview, Vinyl keeps the record beside the lyrics. Other scrolling presets with `edgeTransform` enabled start with artwork, title and artist on the left and lyrics on the right. Swapping sides reverses `rotateY`, `rotateZ` and `offsetX` in the preview only. Your draft and exported code stay unchanged. Songs without artwork skip the split view. In your app, supply your own artwork and background.
 
 You can also use `copyWith` to add a spring transition to Aurora, place the current line 40% down the view and resume following five seconds after scrolling stops.
 

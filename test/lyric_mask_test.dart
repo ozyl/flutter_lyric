@@ -35,6 +35,82 @@ void main() {
     expect(mask.shader(bounds, const LyricEdgeFade.fraction(top: .4)),
         isNot(same(shader)));
   });
+
+  testWidgets('only tilted scrolling rows with rotateFade use local masks',
+      (tester) async {
+    final controller = LyricController(
+        document: lines(), initialPosition: const Duration(seconds: 6));
+    addTearDown(controller.dispose);
+    const tilt = LyricEdgeTransform(rotateZ: -12, rotateFade: true);
+    const fade = LyricEdgeFade.pixels(top: 90);
+    expect(tilt, isNot(tilt.copyWith(rotateFade: false)));
+    Future<void> show(LyricEdgeTransform edge,
+        {LyricEdgeFade value = fade, bool reduce = false}) async {
+      await tester.pumpWidget(MediaQuery(
+          data: MediaQueryData(disableAnimations: reduce),
+          child: host(controller,
+              preset:
+                  quietPreset.copyWith(edgeTransform: edge, edgeFade: value))));
+      await tester.pumpAndSettle();
+    }
+
+    await show(tilt);
+    final view = session(tester);
+    final scroll = view.scrollController.position;
+    bool masked(int index) =>
+        view.paintRows.singleWhere((row) => row.index == index).fade != null;
+    expect(masked(5), isTrue);
+    expect(masked(6), isFalse);
+    expect(masked(7), isFalse);
+    for (final update in [
+      () => show(tilt.copyWith(rotateFade: false)),
+      () => show(tilt, reduce: true),
+      () => show(tilt.copyWith(rotateZ: 0)),
+      () => show(tilt, value: const LyricEdgeFade.none()),
+    ]) {
+      await update();
+      expect(view.scrollController.position, same(scroll));
+      expect(view.paintRows.every((row) => row.fade == null), isTrue);
+    }
+  });
+
+  testWidgets('countdown dots retain their fade when the lyrics rotate',
+      (tester) async {
+    final controller = LyricController()..load('[00:03]First');
+    addTearDown(controller.dispose);
+    final key = GlobalKey();
+    Future<int> centerAlpha(double angle) async {
+      final preset = LyricPreset(
+          activeAnchor: const LyricAnchor.fraction(.1),
+          countdown: const LyricCountdown(dotCount: 1, color: Colors.white),
+          edgeFade: const LyricEdgeFade.fraction(top: .2),
+          edgeTransform: LyricEdgeTransform(rotateZ: angle, rotateFade: true));
+      await tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+              child: RepaintBoundary(
+                  key: key,
+                  child: SizedBox(
+                      width: 200,
+                      height: 200,
+                      child: LyricView(
+                          controller: controller, preset: preset))))));
+      final dot = session(tester).countdownFrame!.rect.center;
+      final boundary =
+          tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData();
+        disposeNative(image);
+        return data!.getUint8(4 * (dot.dy.floor() * 200 + dot.dx.floor()) + 3);
+      }))!;
+    }
+
+    final flat = await centerAlpha(0);
+    expect(flat, inExclusiveRange(0, 255));
+    expect(await centerAlpha(10), closeTo(flat, 2));
+  });
+
   for (final range in [
     const LyricEdgeFade.pixels(top: 0, bottom: 0),
     const LyricEdgeFade.fraction(top: 0, bottom: 0.25),

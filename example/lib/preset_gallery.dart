@@ -6,6 +6,7 @@ import 'demo_presets.dart';
 import 'studio_localizations.dart';
 import 'studio_state.dart';
 import 'studio_theme.dart';
+import 'vinyl_record.dart';
 
 class PresetGallery extends StatelessWidget {
   const PresetGallery({
@@ -102,8 +103,9 @@ class _PresetCard extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (item.backdrop case final backdrop?) backdrop,
+          if (item.isVinyl) const VinylRecord(diameter: 62),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: EdgeInsets.only(left: item.isVinyl ? 48 : 14, right: 14),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: switch (preset.textAlign) {
