@@ -305,6 +305,50 @@ void main() {
     },
   );
 
+  testWidgets('Mist holds the last lyric until the player completes', (
+    tester,
+  ) async {
+    final player = await _mount(tester, const Size(390, 844));
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.isMist));
+    await tester.pumpAndSettle();
+    await select(tester, stay);
+    final outro = controls(tester).duration - const Duration(seconds: 1);
+    controls(tester).onSeek(outro);
+    await tester.pumpAndSettle();
+    void expectLastLine() {
+      final session = countdownViewport(tester).session;
+      final lines = session.controller.document!.lines;
+      expect(
+        session.controller.effectivePosition,
+        greaterThan(lines.last.end!),
+      );
+      expect(session.paintRows.single.index, lines.length - 1);
+      expect(session.paintRows.single.visual.opacity, 1);
+      expect(
+        tester.widget<SpatialOutro>(find.byType(SpatialOutro)).completed,
+        isFalse,
+      );
+    }
+
+    expectLastLine();
+    await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
+    await tester.pumpAndSettle();
+    expectLastLine();
+    player.complete(controls(tester).duration);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SpatialOutro>(find.byType(SpatialOutro)).completed,
+      isTrue,
+    );
+    controls(tester).onSeek(outro);
+    await waitFor(tester, () => !controls(tester).loading);
+    expectLastLine();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Mist beam and transport use the same clock in plain LRC', (
     tester,
   ) async {

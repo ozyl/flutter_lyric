@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import '../controller/lyric_controller.dart';
+import '../model/lyric_document.dart';
 import '../model/lyric_gap.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
@@ -75,6 +76,7 @@ class LyricViewSession extends ChangeNotifier
   LyricGapTimeline? _gaps;
   LyricGap? _countdownGap;
   int? _previewIndex;
+  int? _lastLyric;
   ValueChanged<LyricLineDetails>? onLineTap;
   ValueChanged<LyricLineDetails?>? onSelectionChanged;
   ValueChanged<bool>? onFollowChanged;
@@ -123,10 +125,48 @@ class LyricViewSession extends ChangeNotifier
   int? get countdownNextIndex => _previewIndex ?? _countdownGap?.nextIndex;
   // A preview has a paragraph and a camera, but no playback activity.
   int get displayIndex => _previewIndex ?? _active;
+  LyricLine? get displayLine {
+    // Semantics can be queried while the previous document's animations
+    // are finishing. Resolve the index against the new document.
+    final index = _previewIndex ?? _playbackIndex;
+    return index < 0
+        ? controller.activeLine
+        : controller.document!.lines[index];
+  }
+
   bool get activeOnly => preset.displayMode == LyricDisplayMode.activeLine;
   bool get animateTransitions =>
       _enabled && !reduceMotion && _scene == null && _style!.mist == null;
   bool get uniformActivity => cameraFrame != null;
+
+  // Share the same outro boundary with the camera. Only the last entry
+  // at each timestamp can become active, even when that entry is blank.
+  int get _lastLyricIndex => _lastLyric ??= _findLastLyric();
+
+  int _findLastLyric() {
+    final lines = controller.document!.lines;
+    // A camera exit follows the source timestamps. A hold instead looks
+    // back for the last entry that this particular view could display.
+    final includeTranslation = !preset.holdLastLine || preset.showTranslation;
+    for (var i = lines.length - 1; i >= 0; i--) {
+      final line = lines[i];
+      final translated =
+          includeTranslation && line.translation?.trim().isNotEmpty == true;
+      if (line.text.trim().isEmpty && !translated) continue;
+      if (i + 1 == lines.length || line.start != lines[i + 1].start) return i;
+      if (!preset.holdLastLine) break;
+    }
+    return lines.length - 1;
+  }
+
+  bool get _holdLastLine => _style != null && activeOnly && preset.holdLastLine;
+
+  int get _playbackIndex {
+    if (hasCountdown) return -1;
+    final index = controller.activeLineIndex ?? -1;
+    if (index < 0 || !_holdLastLine) return index;
+    return math.min(index, _lastLyricIndex);
+  }
 
   LyricLayout? layoutFor(int index) {
     final current = layout;
@@ -137,10 +177,14 @@ class LyricViewSession extends ChangeNotifier
   }
 
   bool _updateCountdown() {
-    final gap = _style == null || !preset.countdown.enabled
+    var gap = _style == null || !preset.countdown.enabled
         ? null
         : (_gaps ??= LyricGapTimeline(controller.document))
             .at(controller.effectivePosition, preset.countdown);
+    // A hidden translation at the end cannot introduce another lyric.
+    if (gap != null && _holdLastLine && gap.nextIndex > _lastLyricIndex) {
+      gap = null;
+    }
     final preview = gap != null && _scene != null;
     if (identical(gap, _countdownGap) && preview == (_previewIndex != null)) {
       return false;
@@ -219,8 +263,8 @@ class LyricViewSession extends ChangeNotifier
         layout == null) {
       return;
     }
-    scene.sample(controller.document!, displayIndex, _gaps, _style!, size,
-        controller.effectivePosition);
+    scene.sample(controller.document!, displayIndex, _lastLyricIndex, _gaps,
+        _style!, size, controller.effectivePosition);
     _transitions.clearFrame();
   }
 
@@ -230,7 +274,9 @@ class LyricViewSession extends ChangeNotifier
     final lines = controller.document!.lines;
     final line = lines[_active];
     Duration? end = line.end;
-    if (_active + 1 < lines.length) {
+    if (preset.holdLastLine && _active == _lastLyricIndex) {
+      end = null;
+    } else if (_active + 1 < lines.length) {
       end = lines[_active + 1].start;
       // An interlude replaces the current paragraph before the next lyric.
       final gap =
@@ -263,6 +309,10 @@ class LyricViewSession extends ChangeNotifier
         style.devicePixelRatio != old.devicePixelRatio) {
       _words.invalidate(clearCache: true);
     }
+    if (value.showTranslation != old?.preset.showTranslation ||
+        value.holdLastLine != old?.preset.holdLastLine) {
+      _lastLyric = null;
+    }
     _style = style;
     _transitions.clearFrame();
     reduceMotion = disableAnimations;
@@ -284,7 +334,7 @@ class LyricViewSession extends ChangeNotifier
       _viewport.invalidate();
       _pendingFollow = following;
     }
-    final next = hasCountdown ? -1 : controller.activeLineIndex ?? -1;
+    final next = _playbackIndex;
     if (old == null) {
       _transitions.resetActive(next);
     } else if (_active != next) {
@@ -514,9 +564,12 @@ class LyricViewSession extends ChangeNotifier
     final previousPosition = _lastPosition;
     _lastPosition = controller.effectivePosition;
     final documentChanged = _documentRevision != connection.documentRevision;
-    if (documentChanged) _gaps = null;
+    if (documentChanged) {
+      _gaps = null;
+      _lastLyric = null;
+    }
     final countdownChanged = _updateCountdown();
-    final next = hasCountdown ? -1 : controller.activeLineIndex ?? -1;
+    final next = _playbackIndex;
     final activeChanged = next != _active;
     if (countdownChanged) _viewport.invalidate();
     if (_timeOffset != controller.timeOffset) {
@@ -576,8 +629,7 @@ class LyricViewSession extends ChangeNotifier
         cameraFrame == null &&
         identical(previousMist, _mist) &&
         !preset.wordEffects.enabled &&
-        (!preset.highlight.enabled ||
-            controller.activeLine?.words?.isNotEmpty != true)) {
+        (!preset.highlight.enabled || displayLine?.words?.isNotEmpty != true)) {
       // Timed words only need progress paints when this view uses them.
       // Scroll and transition animations still schedule their own frames.
       return;

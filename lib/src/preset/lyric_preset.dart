@@ -11,6 +11,11 @@ class LyricPreset extends PresetValue {
   // Display
   final LyricDisplayMode displayMode;
 
+  /// Keep the final lyric visible through the outro in single-line mode,
+  /// including trailing blank timestamps. Word timings stay unchanged.
+  /// The player can dismiss the view when playback completes.
+  final bool holdLastLine;
+
   // Text
   final TextStyle textStyle;
   final TextStyle activeTextStyle;
@@ -81,6 +86,7 @@ class LyricPreset extends PresetValue {
 
   const LyricPreset({
     this.displayMode = LyricDisplayMode.scrollable,
+    this.holdLastLine = false,
     this.textStyle = const TextStyle(fontSize: 14),
     this.activeTextStyle = const TextStyle(fontSize: 18),
     this.showTranslation = true,
@@ -123,6 +129,7 @@ class LyricPreset extends PresetValue {
   /// corresponding clear flag. Supplying both a value and its clear flag fails.
   LyricPreset copyWith({
     LyricDisplayMode? displayMode,
+    bool? holdLastLine,
     TextStyle? textStyle,
     TextStyle? activeTextStyle,
     TextStyle? translationTextStyle,
@@ -193,6 +200,7 @@ class LyricPreset extends PresetValue {
     }
     return LyricPreset(
       displayMode: displayMode ?? this.displayMode,
+      holdLastLine: holdLastLine ?? this.holdLastLine,
       textStyle: textStyle ?? this.textStyle,
       activeTextStyle: activeTextStyle ?? this.activeTextStyle,
       translationTextStyle: translationTextStyle ?? this.translationTextStyle,
@@ -247,6 +255,7 @@ class LyricPreset extends PresetValue {
   @override
   List<Object?> get values => [
         displayMode,
+        holdLastLine,
         textStyle,
         activeTextStyle,
         translationTextStyle,

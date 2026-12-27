@@ -205,7 +205,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Mist exits before a countdown and a timed ending',
+  testWidgets('Mist exits for countdowns but holds a timed ending by default',
       (tester) async {
     final controller = LyricController(
         document: LyricDocument(lines: [
@@ -228,10 +228,120 @@ void main() {
     expect(s.paintRows, isEmpty);
     controller.setPosition(const Duration(milliseconds: 8875));
     await tester.pump();
+    expect(s.paintRows.single.visual.opacity, 1);
+    controller.setPosition(const Duration(seconds: 30));
+    await tester.pump();
+    expect(s.paintRows.single.index, 1);
+    expect(s.paintRows.single.sigma, 0);
+    expect(s.characterFloatLift(1, 0), isNot(0));
+
+    controller.setPosition(const Duration(milliseconds: 8875));
+    await tester.pumpWidget(
+        host(controller, preset: mist.copyWith(holdLastLine: false)));
     expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
     controller.setPosition(const Duration(seconds: 9));
     await tester.pump();
     expect(s.paintRows, isEmpty);
+  });
+
+  testWidgets('Holding across blanks is local to the view and keeps word time',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      LyricLine(start: Duration.zero, text: 'First'),
+      LyricLine(
+          start: const Duration(seconds: 2),
+          end: const Duration(seconds: 3),
+          text: 'Last',
+          words: const [
+            LyricWord(
+                text: 'Last',
+                start: Duration(seconds: 2),
+                end: Duration(seconds: 4))
+          ]),
+      LyricLine(start: const Duration(seconds: 3), text: ''),
+      LyricLine(start: const Duration(seconds: 6), text: ' '),
+    ]));
+    addTearDown(controller.dispose);
+    final semantics = tester.ensureSemantics();
+    final preset = mist.copyWith(
+        highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)),
+        wordEffects: const LyricWordEffects());
+    await tester.pumpWidget(Column(children: [
+      host(controller, preset: preset),
+      host(controller, preset: preset.copyWith(holdLastLine: false)),
+    ]));
+    final held = session(tester);
+    final normal = session(tester, at: 1);
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pump();
+    expect(held.activeIndex, 1);
+    expect(normal.activeIndex, 2);
+    final paragraph = held.layout!;
+    final word = paragraph.wordLine(1, true).segments.single;
+    expect(word.progress(held.positionFor(1)), .5);
+    controller.setPosition(const Duration(milliseconds: 3500));
+    expect(
+        tester
+            .renderObject<RenderLyricViewport>(find.byType(LyricViewport).first)
+            .debugNeedsPaint,
+        isTrue);
+    await tester.pump();
+    expect(word.progress(held.positionFor(1)), .75);
+    controller.setPosition(const Duration(seconds: 20));
+    await tester.pump();
+    expect(word.progress(held.positionFor(1)), 1);
+    expect(held.layout, same(paragraph));
+    expect(held.paintRows.single.visual.opacity, 1);
+    expect(normal.activeIndex, 3);
+    expect(controller.activeLineIndex, 3);
+    // ignore: deprecated_member_use
+    expect(tester.getSemantics(find.byType(LyricViewport).first).label, 'Last');
+    semantics.dispose();
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    expect(held.paintRows.single.index, 0);
+  });
+
+  testWidgets('Mist holds the last visible entry on seeks and song changes',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]First\n[00:02]Last\n[00:04]\n[00:07]')
+      ..setPosition(const Duration(seconds: 12));
+    addTearDown(controller.dispose);
+    Future<void> show(LyricPreset preset) => tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: host(controller, preset: preset)));
+    await show(mist);
+    final s = session(tester);
+    expect(s.paintRows.single.index, 1);
+    await show(mist.copyWith(displayMode: LyricDisplayMode.scrollable));
+    expect(s.activeIndex, controller.activeLineIndex);
+    await show(mist);
+    expect(s.paintRows.single.index, 1);
+    controller.load('[00:00]New\n[00:01]Skipped\n[00:01]\n[00:03]');
+    await tester.pump();
+    expect(s.paintRows.single.index, 0);
+    controller.loadDocument(LyricDocument(lines: [
+      LyricLine(
+          start: Duration.zero, end: const Duration(seconds: 2), text: 'Solo'),
+      LyricLine(
+          start: const Duration(seconds: 10),
+          text: '',
+          translation: 'Translation'),
+    ]));
+    controller.setPosition(const Duration(seconds: 9));
+    await tester.pump();
+    expect(s.hasCountdown, isFalse);
+    expect(s.paintRows.single.index, 0);
+    controller.setPosition(const Duration(seconds: 12));
+    await tester.pump();
+    expect(s.paintRows.single.index, 0);
+    await show(mist.copyWith(showTranslation: true));
+    expect(s.paintRows.single.index, 1);
+    controller.clear();
+    await tester.pump();
+    expect(s.isEmpty, isTrue);
   });
 
   testWidgets(

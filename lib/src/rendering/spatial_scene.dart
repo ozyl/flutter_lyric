@@ -20,7 +20,6 @@ class SpatialScene extends ChangeNotifier {
   LyricCameraFrame? get frame => _frame;
   LyricLayout? _peer;
   LyricLayout? get peer => _peer;
-  int? _lastLyric;
 
   AnimationController? _reveal;
   bool _manual = true;
@@ -51,12 +50,19 @@ class SpatialScene extends ChangeNotifier {
     return incoming;
   }
 
-  void sample(LyricDocument document, int active, LyricGapTimeline? gaps,
-      ResolvedPreset style, Size size, Duration position) {
+  void sample(
+      LyricDocument document,
+      int active,
+      int lastLyricIndex,
+      LyricGapTimeline? gaps,
+      ResolvedPreset style,
+      Size size,
+      Duration position) {
     final shot = _shot ??= LyricCameraShot(
         document, active, gaps, style.preset.countdown,
-        lastLyricIndex: _lastLyric ??= _lastLyricIndex(document));
-    final next = shot.sample(position);
+        lastLyricIndex: lastLyricIndex);
+    final next = shot.sample(position,
+        hold: style.preset.holdLastLine && active == lastLyricIndex);
     _frame = next;
     final neighbor = next.first == active ? next.second : next.first;
     if (neighbor == _peer?.firstIndex) return;
@@ -64,21 +70,6 @@ class SpatialScene extends ChangeNotifier {
     _peer = neighbor == null
         ? null
         : LyricLayout.compute(document, style, size, onlyIndex: neighbor);
-  }
-
-  // Look through trailing silence only once per document. A lyric superseded
-  // by a blank with the exact same timestamp should never become visible.
-  static int _lastLyricIndex(LyricDocument document) {
-    final lines = document.lines;
-    final index = lines.lastIndexWhere((line) =>
-        line.text.trim().isNotEmpty ||
-        (line.translation?.trim().isNotEmpty ?? false));
-    if (index < 0 ||
-        (index + 1 < lines.length &&
-            lines[index].start == lines[index + 1].start)) {
-      return lines.length - 1;
-    }
-    return index;
   }
 
   bool get hasLineLayer => _showLines || _reveal?.isDismissed == false;
@@ -106,7 +97,6 @@ class SpatialScene extends ChangeNotifier {
     final reenabled = !_showLines && camera.showLines;
     _showLines = camera.showLines;
     _manual = manual;
-    if (newDocument) _lastLyric = null;
     if (newDocument || manual) {
       _hasPlayed = false;
       final previous = _reveal;

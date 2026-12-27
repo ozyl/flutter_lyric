@@ -40,6 +40,9 @@ translations come from the song files and stay in their original languages.
   colors and translation preference. Your app supplies the clouds and beam.
   With Reduce Motion enabled, lyrics switch immediately, the clouds stay
   still and the beam disappears.
+- In single-line mode, **Layout → Hold last line** (布局 → 保留末句)
+  keeps the final lyric visible through the outro. Mist enables it by
+  default. Studio fades the lyric when the player reports completion.
 - For single-line camera motion, choose **Spatial** (空间), **Afterglow** (暮海)
   or **Prism** (棱镜). Spatial tints a star field with the current cover.
   Afterglow sets serif lyrics over a sunset at sea and starts with lines off.
@@ -54,7 +57,7 @@ translations come from the song files and stay in their original languages.
   artwork keep the blue star field.
 - When enabled, lines stay hidden until playback starts, then extend in both directions.
   Switching between preview and immersive playback preserves the animation.
-  Pausing holds the lyrics, lines and lights in place. The first lyric
+  Pausing holds the lyrics, lines and lights in place. By default, the first lyric
   enters from the right and the last one leaves to the left after the final
   word. Lines keep moving during the instrumental outro and retract when
   the audio finishes. In Spatial, the stars then drift. Reduce Motion skips

@@ -116,9 +116,7 @@ class RenderLyricViewport extends RenderBox {
     super.describeSemanticsConfiguration(config);
     config.isSemanticBoundary = true;
     config.textDirection = session.layout?.style.direction ?? TextDirection.ltr;
-    final line = session.hasCountdown && session.preset.hasCamera
-        ? session.controller.document!.lines[session.displayIndex]
-        : session.controller.activeLine;
+    final line = session.displayLine;
     config.label = line == null
         ? ''
         : [

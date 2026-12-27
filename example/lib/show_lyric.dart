@@ -174,8 +174,13 @@ class ShowLyric extends StatelessWidget {
           : null,
     );
     if (preset.hasCamera) return view;
+    final hold =
+        preset.displayMode == LyricDisplayMode.activeLine &&
+        preset.holdLastLine;
     return _withGuide(
-      demo.isMist ? SpatialOutro(completed: completed, child: view) : view,
+      demo.isMist || hold
+          ? SpatialOutro(completed: completed, child: view)
+          : view,
     );
   }
 

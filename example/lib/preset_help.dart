@@ -99,6 +99,14 @@ enum PresetControl {
       '可浏览多行歌词或仅显示当前句。两种模式都支持换行和译文。',
     ),
   ),
+  holdLastLine(
+    'holdLastLine',
+    StudioText('Hold last line', '保留末句'),
+    StudioText(
+      'Keep the last lyric visible through the outro. Word highlighting keeps its original timing.',
+      '尾奏期间继续显示最后一句歌词，逐字高亮仍按原时间结束。',
+    ),
+  ),
   layoutMode(
     'layoutMode',
     StudioText('Line wrapping', '长句换行方式'),

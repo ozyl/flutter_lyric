@@ -124,10 +124,12 @@ class LyricCameraShot {
             : 0);
   }
 
-  LyricCameraFrame sample(Duration position) {
+  LyricCameraFrame sample(Duration position, {required bool hold}) {
     // Several credit entries can flash by in the first few frames. Hold
     // one opening composition until the first sustained line flies in.
-    if (_current.intro) return LyricCameraFrame._(_current, null, 0, 0, 0, 1);
+    if (_current.intro && !hold) {
+      return LyricCameraFrame._(_current, null, 0, 0, 0, 1);
+    }
     final start = _current.start, end = _current.end;
     // Preview the next plane and its strokes on the playback clock. The
     // upcoming line's turn and word timings still begin at their timestamps.
@@ -149,7 +151,7 @@ class LyricCameraShot {
       // Ease in quickly so the first sung word becomes readable early.
       final remaining = 1 - (time - start) / _opening;
       flight = remaining * remaining * remaining;
-    } else if (time > end) {
+    } else if (!hold && time > end) {
       flight = -_smooth((time - end) / _outroDuration);
     }
     final plane = flight == -1 ? _trailingBlank ?? _current : _current;

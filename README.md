@@ -134,7 +134,9 @@ Mist hides translations by default. To show both languages, use `LyricPresets.mi
 
 The other three styles use camera motion. **Spatial** tints the star field with the current cover. **Afterglow** sets serif lyrics over a sunset at sea with lines off by default. **Prism** pairs bold lyrics with refracted light and shows lines without glowing dots.
 
-In the preview, lines fill the card behind the labels. In full screen, lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls. When enabled, lines extend as the first lyric enters from the right. Pausing or switching views preserves the animation. The last lyric leaves to the left and the lines retract when the song ends.
+In the preview, lines fill the card behind the labels. In full screen, lyrics and lines travel to the screen edges. The active lyric settles between the header and playback controls. When enabled, lines extend as the first lyric enters from the right. Pausing or switching views preserves the animation. The lines retract when the song ends.
+
+Mist keeps the final lyric visible until playback finishes, then fades it out. Camera presets move it off to the left after the final word by default. In single-line mode, choose **Layout → Hold last line** or set [`holdLastLine: true`](doc/api.md#保留末句) to keep it on screen through the outro. Word highlighting follows the original timing.
 
 To add camera motion to Cinema, set `camera` to `const LyricCamera.spatial()`. Use `LyricView` as the body of your `Scaffold`. Overlay the controls in `sceneBuilder` and reserve reading space with vertical preset padding. To extend only the lines across the screen, constrain the supplied `lyrics` widget separately.
 

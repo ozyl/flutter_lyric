@@ -184,6 +184,35 @@ void main() {
     );
   });
 
+  testWidgets('single-line presets can hold the last lyric through the outro', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(320, 568));
+    await tester.tap(find.text('布局'));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('toggle-holdLastLine'));
+    expect(toggle, findsNothing);
+    for (final (id, hold) in [('mist', true), ('spatial', false)]) {
+      state.select(demoPresets.singleWhere((p) => p.id == id));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(toggle).value, hold);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(state.preset.holdLastLine, !hold);
+      expect(
+        exportPreset(state.selected, state.preset),
+        contains('holdLastLine: ${!hold}'),
+      );
+      state.undo();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(toggle).value, hold);
+      expect(
+        exportPreset(state.selected, state.preset),
+        isNot(contains('holdLastLine:')),
+      );
+    }
+  });
+
   testWidgets('Mist exposes and exports the full-line float controls', (
     tester,
   ) async {

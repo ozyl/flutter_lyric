@@ -13,6 +13,7 @@ abstract class LyricPresets {
   /// and the continuing wave across characters follow playback position.
   static const LyricPreset mist = LyricPreset(
     displayMode: LyricDisplayMode.activeLine,
+    holdLastLine: true,
     textStyle: TextStyle(fontSize: 24, color: Color(0xFFCECFFF)),
     activeTextStyle: TextStyle(
         fontSize: 56,

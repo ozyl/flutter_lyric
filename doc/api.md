@@ -44,6 +44,7 @@ const LyricView({
 | 参数 | 类型 | 默认值 / 语义 |
 | --- | --- | --- |
 | displayMode | LyricDisplayMode | scrollable；activeLine 仅显示当前歌词条目，可换行并包含翻译 |
+| holdLastLine | bool | 默认 false，雾光默认 true。仅在 `activeLine` 模式下生效，尾奏期间保留最后一句可见歌词 |
 | textStyle | TextStyle | fontSize: 14，合并 DefaultTextStyle |
 | activeTextStyle | TextStyle | fontSize: 18，合并已解析 textStyle |
 | showTranslation | bool | 默认 true，雾光默认 false。隐藏译文时不为译文和间距留位，不改变共享文档或其他视图 |
@@ -293,7 +294,9 @@ final styled = spatial.copyWith(
 
 没有倒计时时，首句或空行后的歌词从右侧移入，入场最多用 500 毫秒，且不超过这一句时长的三分之一。片头最初 300 毫秒内连续结束的极短署名共用开场画面。短句切换时，两句会靠得更近。前后任一句的显示时间不足 300 毫秒，或中间有空行、倒计时时，视图会跳过双句切换。
 
-末句取行结束时间和逐字结束时间中最晚的有效值。如果两者都没有，例如普通 LRC，则在末句开始 4 秒后或尾部第一个空行时间戳处开始退场，取较早者。歌词和译文用 750 毫秒向左移出，尾奏期间线条继续跟随播放进度。退场期间控制器可按时间戳进入空行，点击仍指向画面上可见的歌词。
+空间预设默认在行结束时间和逐字结束时间中较晚的时刻开始退场。如果两者都没有，例如普通 LRC，则在末句开始 4 秒后或尾部第一个空行时间戳处开始退场，取较早者。歌词和译文用 750 毫秒向左移出，尾奏期间线条继续跟随播放进度。退场期间控制器可按时间戳进入空行，点击仍指向画面上可见的歌词。
+
+使用 `spatial.copyWith(holdLastLine: true)` 可以跳过末句退场。镜头和线条继续运动，文字和译文留在画面中。
 
 接入 `LyricProgressSource` 时，线条与光点在首次播放前隐藏，拖动进度条也不会触发进场。开始播放后，线条用 700 毫秒依次向两端展开。暂停或缓冲时，歌词、线条和光点停在当前帧。暂停时临时隐藏页面或拖入倒计时，返回后会保留线条的展开进度。恢复播放会从暂停时的进度继续展开。
 
@@ -392,6 +395,12 @@ final custom = LyricLineTransition.custom((context) {
 
 未启用逐字效果时不建立字素缓存；字词/字素分片按需复用已排版段落。普通帧不重新测量文字。CPU picture recording benchmark 不能验证 GPU 模糊、离屏层或悬浮合成的开销，实际设备仍需 profile。
 
+### 保留末句
+
+单句模式下，开启 `holdLastLine` 后，即使末句已唱完或播放器经过了末尾的空时间戳，视图仍显示最后一句可见歌词。中间的空行和间奏倒计时照常生效。逐字高亮使用原始时间，`controller.activeLineIndex` 仍可进入空行。共用控制器的多个视图可以各自设置此选项。
+
+播放器负责通知歌曲播完。暂停、缓冲和自然播完都可能使 `isAdvancing` 变成 false。接入时请根据播放器的完成事件隐藏歌词，或像 [Studio](../example/lib/spatial_player.dart) 一样在播完后用 900 毫秒淡出。仅调用 `setPosition` 时，末句会一直保留到回拖、切歌或清空歌词。
+
 ### 雾光切句
 
 将 `LyricView` 的 `preset` 设为 `LyricPresets.mist` 即可使用。普通 LRC 只需逐行时间戳。暂停时动画定格，跳转时直接显示目标时间对应的画面。
@@ -400,7 +409,7 @@ final custom = LyricLineTransition.custom((context) {
 
 各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。预设使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将振幅设为 0 或用 `LyricPresets.mist.copyWith(wordEffects: const LyricWordEffects())` 可单独关闭悬浮。
 
-遇到间奏倒计时，旧句会在圆点出现前淡出。末句有明确结束时间时会在结束前淡出。普通 LRC 可在末尾补一个空时间戳指定退场时机。
+遇到间奏倒计时，旧句会在圆点出现前淡出。雾光默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。使用 `LyricPresets.mist.copyWith(holdLastLine: false)` 可让末句在结束前淡出，普通 LRC 可在末尾补一个空时间戳指定退场时机。
 
 下面的示例开启译文显示，并缩短入场和退场时间。主句和译文过高时会一起缩小，保留上下 `padding`。
 

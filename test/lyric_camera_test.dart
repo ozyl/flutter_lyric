@@ -284,6 +284,61 @@ void main() {
     expect(tapped, 0);
   });
 
+  testWidgets('holding the final lyric skips only the camera exit',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]Here\n[00:03]There\n[00:05]')
+      ..setPosition(const Duration(milliseconds: 3200));
+    addTearDown(controller.dispose);
+    final held = spatial.copyWith(holdLastLine: true, interactive: true);
+    int? tapped;
+    Future<void> show(LyricPreset preset) => tester.pumpWidget(host(controller,
+        preset: preset, onLineTap: (line) => tapped = line.index));
+    await show(spatial);
+    final s = session(tester);
+    final entering = s.cameraTextBounds(1);
+    await show(held);
+    expect(s.cameraTextBounds(1), entering);
+    controller.setPosition(const Duration(seconds: 7));
+    await tester.pump();
+    expect(controller.activeLineIndex, 2);
+    expect(s.visibleIndices, [1]);
+    final bounds = s.cameraTextBounds(1);
+    expect(bounds.intersect(Offset.zero & s.size), bounds);
+    s.tapAt(bounds.center);
+    expect(tapped, 1);
+    final strokes = _strokes(s);
+    controller.setPosition(const Duration(seconds: 10));
+    await tester.pump();
+    expect(_strokes(s), isNot(strokes));
+    expect(s.cameraFrame!.textOffscreen, isFalse);
+    await show(spatial);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+    await show(held);
+    expect(s.paintRows.single.index, 1);
+    controller.setPosition(const Duration(milliseconds: 3200));
+    await tester.pump();
+    expect(s.cameraTextBounds(1), entering);
+  });
+
+  testWidgets('blank timestamps cannot turn a held lyric into opening credits',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]Solo\n[00:00.10]\n[00:00.20]')
+      ..setPosition(const Duration(seconds: 6));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+        host(controller, preset: spatial.copyWith(holdLastLine: true)));
+    final s = session(tester);
+    expect(s.paintRows.single.index, 0);
+    controller.load('[00:00]Here\n[00:10]Skipped\n[00:10]\n[00:15]');
+    await tester.pump();
+    expect(s.paintRows.single.index, 0);
+    // With hold off, the original ten-second interval still applies.
+    await tester.pumpWidget(host(controller, preset: spatial));
+    expect(s.paintRows.single.index, 0);
+  });
+
   testWidgets('same-style rebuild on a timestamp keeps both paragraphs',
       (tester) async {
     final controller = LyricController()

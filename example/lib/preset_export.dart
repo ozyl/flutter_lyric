@@ -86,6 +86,7 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
   }
 
   add('displayMode', preset.displayMode, base.displayMode, literal);
+  add('holdLastLine', preset.holdLastLine, base.holdLastLine, literal);
   add('showTranslation', preset.showTranslation, base.showTranslation, literal);
   add('textStyle', preset.textStyle, base.textStyle, _textStyle);
   add(

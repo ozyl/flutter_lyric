@@ -475,6 +475,12 @@ class _EditPresetState extends State<EditPreset> {
       },
       (v) => update(p.copyWith(displayMode: v)),
     ),
+    if (p.displayMode == LyricDisplayMode.activeLine)
+      _toggle(
+        PresetControl.holdLastLine,
+        p.holdLastLine,
+        (v) => update(p.copyWith(holdLastLine: v)),
+      ),
     _choice(
       PresetControl.layoutMode,
       p.layoutMode,
