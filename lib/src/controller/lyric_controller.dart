@@ -51,6 +51,7 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
   _ProgressSampler? _sampler;
   bool _disposed = false;
   int _documentRevision = 0;
+  int _notifiedDocumentRevision = 0;
 
   @override
   LyricPlaybackState get value => _state;
@@ -161,12 +162,12 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
     _state = next;
     if (old.activeLineIndex != next.activeLineIndex) _activeIndex.changed();
     if (!_disposed) _changes.changed();
+    if (force) _notifiedDocumentRevision = _documentRevision;
   }
 
   Future<void> resumeFollow({Object? viewId, bool animate = true}) {
     _checkAlive();
-    return Future.wait(_targets(viewId).map((view) => view.resume(animate)))
-        .then((_) {});
+    return _dispatch(_targets(viewId), (view) => view.resume(animate));
   }
 
   Future<void> scrollToLine(int index, {Object? viewId, bool animate = true}) {
@@ -176,8 +177,27 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
     if (index < 0 || index >= (document?.lines.length ?? 0)) {
       throw RangeError.index(index, document?.lines ?? const <LyricLine>[]);
     }
-    return Future.wait(targets.map((view) => view.scroll(index, animate)))
-        .then((_) {});
+    return _dispatch(targets, (view) => view.scroll(index, animate));
+  }
+
+  Future<void> _dispatch(List<LyricViewConnection> targets,
+      Future<void> Function(LyricViewConnection) send) async {
+    // A callback on the first view can issue a newer command to any subset
+    // of the remaining views. Reserve all targets before invoking the first.
+    final command = Object();
+    final revision = _documentRevision;
+    for (final view in targets) {
+      view._command = command;
+    }
+    // Playback listeners can run before the views discard the old layout.
+    if (revision != _notifiedDocumentRevision) await Future<void>.value();
+    await Future.wait<void>([
+      for (final view in targets)
+        if (view._attached &&
+            view._command == command &&
+            revision == _documentRevision)
+          send(view),
+    ]);
   }
 
   List<LyricViewConnection> _targets(Object? id) {
@@ -236,6 +256,7 @@ class LyricViewConnection {
   final Future<void> Function(int index, bool animate) scroll;
   bool _enabled = false;
   bool _attached = true;
+  Object? _command;
   int get documentRevision => controller._documentRevision;
 
   LyricViewConnection(

@@ -118,6 +118,9 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
                 fade: preset.edgeFade,
                 cache: _fade,
                 child: Scrollable(
+                    // A reused Scrollable carries its drag or fling into a
+                    // replacement controller, even after correcting pixels.
+                    key: ObjectKey(_session),
                     controller: _session.scrollController,
                     physics: canScroll
                         ? const ClampingScrollPhysics()

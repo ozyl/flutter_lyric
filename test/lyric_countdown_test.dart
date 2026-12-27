@@ -17,6 +17,76 @@ LyricDocument song() => LyricDocument(lines: [
 
 void main() {
   const config = LyricCountdown(breathDuration: Duration(seconds: 7));
+  for (final seek in [
+    'follow',
+    'selection',
+    'before layout',
+    'during animation'
+  ]) {
+    testWidgets('scrollToLine keeps its row across a countdown seek ($seek)',
+        (tester) async {
+      final controller =
+          LyricController(document: song(), initialPosition: seconds(8));
+      addTearDown(controller.dispose);
+      final animate = seek == 'during animation';
+      final base = animate ? LyricPresets.aurora : quietPreset;
+      final preset = base.copyWith(
+          countdown: config,
+          clearResumeDelay: true,
+          selectionSnapMode: LyricSelectionSnapMode.none);
+      void endIntro() => controller.setPosition(seconds(10));
+      await tester.pumpWidget(
+          host(controller, preset: preset, onFollowChanged: (following) {
+        if (!following && seek == 'follow') endIntro();
+      }, onSelectionChanged: (details) {
+        if (details?.index == 1 && seek == 'selection') endIntro();
+      }));
+      await tester.pumpAndSettle();
+      final state = session(tester);
+      expect(state.hasCountdown, isTrue);
+      final move = controller.scrollToLine(1, animate: animate);
+      if (animate) {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      if (seek == 'before layout' || animate) endIntro();
+      await tester.pumpAndSettle();
+      await move;
+      expect(state.hasCountdown, isFalse);
+      expect(state.selectedIndex, 1);
+      expect(state.selectionDetails!.isSnapped, isTrue);
+      controller.setPosition(seconds(8));
+      await tester.pumpAndSettle();
+      expect(state.selectedIndex, 1);
+      expect(state.selectionDetails!.isSnapped, isTrue);
+    });
+  }
+
+  testWidgets('a drag takes over the requested row before the intro ends',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [for (var i = 10; i < 40; i++) line(i)]),
+        initialPosition: seconds(8));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+        host(controller, preset: quietPreset.copyWith(countdown: config)));
+    await tester.pumpAndSettle();
+    final state = session(tester);
+    await controller.scrollToLine(5, animate: false);
+    final drag =
+        await tester.startGesture(tester.getCenter(find.byType(LyricView)));
+    await drag.moveBy(const Offset(0, -50));
+    await drag.moveBy(const Offset(0, -160));
+    await tester.pump();
+    final y = state.scrollY;
+    expect(state.selectedIndex, greaterThan(5));
+    controller.setPosition(seconds(10));
+    await tester.pump();
+    expect(state.scrollY, closeTo(y, .01));
+    await drag.up();
+    await tester.pumpAndSettle();
+  });
+
   test('only verified silence counts, including blank LRC markers', () {
     final timeline = LyricGapTimeline(song());
     expect(timeline.at(seconds(0), config)!.isIntro, isTrue);

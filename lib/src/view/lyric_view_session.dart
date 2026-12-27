@@ -50,7 +50,9 @@ class LyricViewSession extends ChangeNotifier
   bool following = true;
   bool dragging = false;
   int? selectedIndex;
+  int? _browseTarget;
   int _selectionRevision = 0;
+  int _scrollRevision = 0;
   int _documentRevision = 0;
   bool _disposed = false;
   bool _pendingFollow = true;
@@ -362,7 +364,20 @@ class LyricViewSession extends ChangeNotifier
     }
     _viewport.layout(controller.document, _style!, viewportSize, _transitions,
         countdownNextIndex);
+    // A countdown row can appear or disappear while the host seeks from
+    // a selection callback. Recompute the requested row's offset after layout.
+    final target = _browseTarget;
+    double? selectionOffset;
+    if (target != null && layout?.contains(target) == true) {
+      final y = layout!.lineOffsetY(target, _active, preset.selectionAnchor);
+      if (_scroll.programmatic) {
+        _scroll.retarget(y);
+      } else {
+        selectionOffset = y;
+      }
+    }
     _viewport.applyDimensions(_offset!, _transitions,
+        selectionOffset: selectionOffset,
         alignToAnchor: following &&
             (firstLayout || changedSize || (_pendingFollow && !_animateFollow)),
         preserveReflow: hasCountdown && following && _animateFollow);
@@ -375,8 +390,11 @@ class LyricViewSession extends ChangeNotifier
         !changedSize;
     _pendingFollow = false;
     if (animateFollow) {
+      final revision = _scrollRevision;
       _afterFrame(() {
-        if (following) _follow(true);
+        if (_currentScroll(revision) && following && !needsLayout) {
+          _follow(true);
+        }
       });
     }
     _transitions.clearFrame();
@@ -385,6 +403,9 @@ class LyricViewSession extends ChangeNotifier
     final ready = _layoutReady;
     if (ready != null) {
       _afterFrame(() {
+        // An earlier post-frame callback can replace the song. Wait for the
+        // new layout instead of releasing its requests with stale geometry.
+        if (needsLayout) return;
         if (!ready.isCompleted) ready.complete();
         if (identical(_layoutReady, ready)) _layoutReady = null;
       });
@@ -410,6 +431,7 @@ class LyricViewSession extends ChangeNotifier
     if (documentChanged) {
       _words.invalidate(clearCache: true);
       _documentRevision = connection.documentRevision;
+      _scrollRevision++;
       _cancelTimers();
       _viewport.resetDocument();
       _pendingFollow = true;
@@ -421,14 +443,6 @@ class LyricViewSession extends ChangeNotifier
       if (documentChanged) {
         _select(null);
         _setFollowing(true);
-        // Correcting the new layout's offset does not cancel a native fling
-        // or drag. Stop it before it can move the new song off its anchor.
-        if (scrollController.hasClients) {
-          final position = scrollController.position;
-          if (position.hasPixels && position.isScrollingNotifier.value) {
-            position.jumpTo(position.pixels);
-          }
-        }
       }
     } else if (countdownChanged && hasCountdown && activeOnly) {
       _transitions.enterCountdown();
@@ -566,13 +580,27 @@ class LyricViewSession extends ChangeNotifier
     _selectionRevision++;
     if (_style != null) _transitions.retargetFocus();
     final details = index == null ? null : lineDetails(index);
-    _emit(() => onSelectionChanged?.call(details));
+    final document = _documentRevision;
+    _emit(() {
+      if (details == null || document == connection.documentRevision) {
+        onSelectionChanged?.call(details);
+      }
+    }, selection: _selectionRevision);
     _present();
   }
 
   void _setFollowing(bool value) {
+    if (value) _browseTarget = null;
     if (following == value) return;
     following = value;
+    // Layout can realign the anchor without a scroll command. Cancel the
+    // native drag or fling now so it cannot move the aligned row next frame.
+    if (value && scrollController.hasClients) {
+      final position = scrollController.position;
+      if (position.hasPixels && position.isScrollingNotifier.value) {
+        position.jumpTo(position.pixels);
+      }
+    }
     if (_style != null) _transitions.retargetFocus();
     _emit(() => onFollowChanged?.call(value));
     _present();
@@ -585,6 +613,8 @@ class LyricViewSession extends ChangeNotifier
         isEmpty) {
       return;
     }
+    if (!programmatic) _scrollRevision++;
+    _browseTarget = null;
     _scroll.capture(_motionCandidates, scrollY);
     _pendingFollow = false;
     _cancelTimers();
@@ -682,39 +712,52 @@ class LyricViewSession extends ChangeNotifier
     await _moveTo(target, animate, origin: origin ?? countdownNextIndex);
   }
 
+  // Requests can share a layout future. Only the latest request may move
+  // the view or schedule idle work after a wait or a user callback.
+  bool _currentScroll(int revision) =>
+      !_disposed && revision == _scrollRevision;
+
   Future<void> resumeFollow(bool animate, {int? origin}) async {
     if (_disposed) return;
+    final revision = ++_scrollRevision;
     _cancelTimers();
     _setFollowing(true);
+    if (!_currentScroll(revision)) return;
     _select(null);
+    if (!_currentScroll(revision)) return;
     dragging = false;
     if (needsLayout) {
+      // Realignment during layout bypasses moveTo's cancellation of a
+      // programmatic scroll already in flight.
+      if (_scroll.programmatic) _scroll.finish();
       _pendingFollow = true;
       _animateFollow = false;
       await _waitForLayout();
     } else {
       await _follow(animate, origin: origin);
     }
-    _repaint();
+    if (_currentScroll(revision)) _repaint();
   }
 
   Future<void> scrollToLine(int index, bool animate) async {
     if (_disposed) return;
-    final revision = _documentRevision;
-    if (_style == null || needsLayout) await _waitForLayout();
-    if (_disposed || revision != _documentRevision || activeOnly) {
-      return;
+    final revision = ++_scrollRevision;
+    _cancelTimers();
+    if (_style == null || needsLayout) {
+      // Do not jump to a superseded follow target before browsing starts.
+      if (_style != null && !activeOnly) _pendingFollow = false;
+      await _waitForLayout();
     }
+    if (!_currentScroll(revision) || activeOnly) return;
     beginBrowsing(programmatic: true);
+    if (!_currentScroll(revision)) return;
     final current = layout;
     if (current == null || index < 0 || index >= current.metrics.length) return;
+    _browseTarget = index;
     await _moveTo(
         current.lineOffsetY(index, _active, preset.selectionAnchor), animate,
         origin: index);
-    if (!_disposed &&
-        !following &&
-        !dragging &&
-        revision == _documentRevision) {
+    if (_currentScroll(revision) && !following && !dragging) {
       _scheduleIdle();
     }
   }
@@ -737,6 +780,11 @@ class LyricViewSession extends ChangeNotifier
   }
 
   LyricSelectionDetails? get selectionDetails {
+    // Earlier controller listeners can run before this view sees the song
+    // change. Never combine the old layout with the new document.
+    if (_disposed || _documentRevision != connection.documentRevision) {
+      return null;
+    }
     final index = selectedIndex;
     final current = layout;
     if (following ||
@@ -752,7 +800,7 @@ class LyricViewSession extends ChangeNotifier
     final selection = _selectionRevision;
     bool valid() =>
         !_disposed &&
-        revision == _documentRevision &&
+        revision == connection.documentRevision &&
         selection == _selectionRevision &&
         !following;
     return LyricSelectionDetails(
@@ -814,10 +862,33 @@ class LyricViewSession extends ChangeNotifier
     });
   }
 
-  void _emit(VoidCallback callback) {
+  void _emit(VoidCallback callback, {int? selection}) {
     final SchedulerBinding? binding = SchedulerBinding.instance;
     if (binding!.schedulerPhase == SchedulerPhase.persistentCallbacks) {
-      _afterFrame(callback);
+      _afterFrame(() {
+        // An earlier post-frame callback can replace the lyrics or selection.
+        if (selection == null || selection == _selectionRevision) {
+          callback();
+        }
+      });
+    } else if (!_scroll.programmatic &&
+        scrollController.hasClients &&
+        scrollController.position.isScrollingNotifier.value) {
+      // ScrollStart arrives before Flutter installs the drag controller.
+      // Let it finish before a listener can cancel the gesture with jumpTo.
+      final revision = _scrollRevision;
+      scheduleMicrotask(() {
+        // A follow listener can replace the scroll but keep the exact same
+        // selection. No second _select call will announce that row.
+        if (_disposed || _documentRevision != connection.documentRevision) {
+          return;
+        }
+        if (selection == null
+            ? revision == _scrollRevision
+            : selection == _selectionRevision) {
+          callback();
+        }
+      });
     } else if (!_disposed) {
       callback();
     }

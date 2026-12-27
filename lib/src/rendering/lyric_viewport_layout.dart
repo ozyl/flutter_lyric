@@ -100,7 +100,9 @@ class LyricViewportLayout {
   /// Order matters: correct a shrinking scroll range before Flutter can
   /// interpret a fractional overshoot as a manual scroll.
   void applyDimensions(ViewportOffset offset, LyricTransitions transitions,
-      {required bool alignToAnchor, required bool preserveReflow}) {
+      {required bool alignToAnchor,
+      required bool preserveReflow,
+      double? selectionOffset}) {
     final active = transitions.activeIndex;
     final scrollY = offset.hasPixels ? offset.pixels : 0.0;
     offset.applyViewportDimension(size.height);
@@ -128,7 +130,7 @@ class LyricViewportLayout {
     }
     final pixels = alignToAnchor
         ? followOffset(active, min)
-        : scrollY.clamp(min, max).toDouble();
+        : (selectionOffset ?? scrollY).clamp(min, max).toDouble();
     if (pixels != scrollY) {
       final correction = pixels - scrollY;
       if (preserveReflow && !transitions.isComplete) {

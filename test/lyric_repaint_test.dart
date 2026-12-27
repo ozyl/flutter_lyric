@@ -162,45 +162,207 @@ void main() {
     });
   }
 
-  for (final fling in [true, false]) {
+  const destination = Duration(seconds: 5);
+  void checkScrollReset(String action,
+      Future<void> Function(WidgetTester, LyricController) reset) {
+    for (final fling in [true, false]) {
+      testWidgets('$action stops an old ${fling ? 'fling' : 'drag'}',
+          (tester) async {
+        final controller = LyricController(document: lines(count: 100));
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(host(controller));
+        await tester.pumpAndSettle();
+        final previous = session(tester);
+        final view = find.byType(LyricView);
+        TestGesture? drag;
+        if (fling) {
+          await tester.fling(view, const Offset(0, -120), 3200);
+        } else {
+          drag = await tester.startGesture(tester.getCenter(view));
+          await drag.moveBy(const Offset(0, -70));
+          await drag.moveBy(const Offset(0, -70));
+        }
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(previous.scrollController.position.isScrollingNotifier.value,
+            isTrue);
+        expect(previous.following, isFalse);
+
+        await reset(tester, controller);
+        final state = session(tester);
+        final target =
+            state.layout!.lineOffsetY(5, 5, state.preset.activeAnchor);
+        expect(state.scrollY, closeTo(target, .01));
+        if (drag != null) {
+          await drag.moveBy(const Offset(0, -190));
+          await drag.up();
+        }
+        await tester.pumpAndSettle();
+        expect(state.activeIndex, 5);
+        expect(state.following, isTrue);
+        expect(state.scrollY, closeTo(target, .01));
+        expect(state.lineRect(5).overlaps(Offset.zero & state.size), isTrue);
+      });
+    }
+  }
+
+  checkScrollReset('document replacement', (tester, controller) async {
+    controller
+      ..loadDocument(lines(count: 105))
+      ..setPosition(destination);
+    await tester.pump();
+  });
+  checkScrollReset('controller replacement', (tester, _) async {
+    final next = LyricController(
+        document: lines(count: 105), initialPosition: destination);
+    addTearDown(next.dispose);
+    await tester.pumpWidget(host(next));
+  });
+  checkScrollReset('view ID change', (tester, controller) async {
+    controller.setPosition(destination);
+    await tester.pumpWidget(host(controller, viewId: 'new'));
+  });
+  checkScrollReset('disabling interaction', (tester, controller) async {
+    controller.setPosition(destination);
+    await tester.pumpWidget(
+        host(controller, preset: quietPreset.copyWith(interactive: false)));
+  });
+  checkScrollReset('resumeFollow', (tester, controller) async {
+    controller.setPosition(destination);
+    final ready = controller.resumeFollow(animate: false);
+    await tester.pump();
+    await ready;
+  });
+
+  testWidgets('resumeFollow interrupts a pending scroll during reflow',
+      (tester) async {
+    final controller = LyricController(document: lines(count: 100));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+    await tester.pumpAndSettle();
+    final state = session(tester);
+    final moving = controller.scrollToLine(2);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(state.following, isFalse);
+    controller.setPosition(destination);
+    final ready = controller.resumeFollow(animate: false);
+    await tester.pump();
+    await ready;
+    final target = state.layout!.lineOffsetY(5, 5, state.preset.activeAnchor);
+    await tester.pumpAndSettle();
+    await moving;
+    expect(state.following, isTrue);
+    expect(state.scrollY, closeTo(target, .01));
+  });
+
+  // A null target requests following. Both operations share one layout pass.
+  void checkScrollOrder(int? first, int? last, {bool animate = false}) {
     testWidgets(
-        'a replacement and seek stop an old ${fling ? 'fling' : 'drag'}',
+        'only the latest request runs after layout ($first to $last, animate=$animate)',
         (tester) async {
-      final controller = LyricController(document: lines(count: 100));
+      final controller = LyricController(document: lines(count: 60));
       addTearDown(controller.dispose);
-      await tester.pumpWidget(host(controller));
+      final selections = <int?>[];
+      final preset = LyricPresets.aurora.copyWith(
+          resumeDelay: null, selectionSnapMode: LyricSelectionSnapMode.none);
+      await tester.pumpWidget(host(controller,
+          preset: preset,
+          onSelectionChanged: (line) => selections.add(line?.index)));
       await tester.pumpAndSettle();
       final state = session(tester);
-      final view = find.byType(LyricView);
-      TestGesture? drag;
-      if (fling) {
-        await tester.fling(view, const Offset(0, -120), 3200);
-      } else {
-        drag = await tester.startGesture(tester.getCenter(view));
-        await drag.moveBy(const Offset(0, -70));
-        await drag.moveBy(const Offset(0, -70));
-      }
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(state.scrollController.position.isScrollingNotifier.value, isTrue);
-      expect(state.following, isFalse);
+      if (first == null) await controller.scrollToLine(10, animate: false);
 
-      controller
-        ..loadDocument(lines(count: 105))
-        ..setPosition(const Duration(seconds: 5));
-      await tester.pump();
-      final target = state.layout!.lineOffsetY(5, 5, state.preset.activeAnchor);
-      expect(state.scrollY, closeTo(target, .01));
-      if (drag != null) {
-        await drag.moveBy(const Offset(0, -190));
-        await drag.up();
-      }
+      controller.setPosition(destination);
+      expect(state.needsLayout, isTrue);
+      Future<void> request(int? index) => index == null
+          ? controller.resumeFollow(animate: false)
+          : controller.scrollToLine(index, animate: animate);
+      final old = request(first);
+      final latest = request(last);
       await tester.pumpAndSettle();
-      expect(state.activeIndex, 5);
-      expect(state.following, isTrue);
+      await Future.wait([old, latest]);
+      final target = state.layout!.lineOffsetY(last ?? 5, 5,
+          last == null ? preset.activeAnchor : preset.selectionAnchor);
+      expect(state.following, last == null);
+      expect(state.selectedIndex, last);
       expect(state.scrollY, closeTo(target, .01));
-      expect(state.lineRect(5).overlaps(Offset.zero & state.size), isTrue);
+      // A superseded resume must not first jump to the active line either.
+      expect(selections, isNot(contains(first ?? 5)));
     });
   }
+
+  checkScrollOrder(20, null);
+  checkScrollOrder(20, null, animate: true);
+  checkScrollOrder(null, 12);
+  checkScrollOrder(20, 12);
+
+  testWidgets('a follow callback can supersede the scroll that invoked it',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    late Future<void> latest;
+    await tester.pumpWidget(
+        host(controller, preset: quietPreset, onFollowChanged: (following) {
+      if (following) latest = controller.scrollToLine(12, animate: false);
+    }));
+    await controller.scrollToLine(2, animate: false);
+    await controller.resumeFollow(animate: false);
+    await latest;
+    final state = session(tester);
+    expect(state.following, isFalse);
+    expect(state.selectedIndex, 12);
+    expect(state.selectionDetails!.isSnapped, isTrue);
+  });
+
+  void checkSelectionAction(
+      String action, Future<void> Function(LyricController) run,
+      {int? selected}) {
+    for (final animate in [false, true]) {
+      testWidgets(
+          'selection callback can $action during a ${animate ? 'scroll' : 'jump'}',
+          (tester) async {
+        final controller = LyricController(document: lines());
+        addTearDown(controller.dispose);
+        final following = <bool>[];
+        final preset = LyricPresets.aurora.copyWith(
+            clearResumeDelay: true,
+            selectionSnapMode: LyricSelectionSnapMode.none);
+        Future<void>? latest;
+        await tester.pumpWidget(host(controller,
+            preset: preset,
+            onFollowChanged: following.add, onSelectionChanged: (line) {
+          if (line?.index == 5) latest ??= run(controller);
+        }));
+        await tester.pumpAndSettle();
+        final moving = controller.scrollToLine(5, animate: animate);
+        await tester.pumpAndSettle();
+        await moving;
+        expect(latest, isNotNull);
+        await latest;
+        final state = session(tester);
+        final active = controller.activeLineIndex!;
+        final target = state.layout!.lineOffsetY(selected ?? active, active,
+            selected == null ? preset.activeAnchor : preset.selectionAnchor);
+        expect(following, selected == null ? [false, true] : [false]);
+        expect(state.following, selected == null);
+        expect(state.selectedIndex, selected);
+        expect(state.scrollY, closeTo(target, .01));
+      });
+    }
+  }
+
+  checkSelectionAction('resume following',
+      (controller) => controller.resumeFollow(animate: false));
+  checkSelectionAction('seek and resume', (controller) {
+    controller.setPosition(const Duration(seconds: 8));
+    return controller.resumeFollow(animate: false);
+  });
+  checkSelectionAction('replace the song', (controller) async {
+    controller.loadDocument(lines(count: 2));
+  });
+  checkSelectionAction('select another line',
+      (controller) => controller.scrollToLine(8, animate: false),
+      selected: 8);
 
   testWidgets('a replacement discards pending hits and interrupted exits',
       (tester) async {

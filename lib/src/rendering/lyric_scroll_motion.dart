@@ -22,7 +22,7 @@ class LyricScrollMotion {
   Completer<void>? _travelDone;
   late LyricPreset _preset;
   bool _animate = false;
-  bool _programmatic = false;
+  int _jumpDepth = 0;
 
   LyricScrollMotion(TickerProvider vsync, this.onFrame) {
     _travel = AnimationController(vsync: vsync, value: 1)
@@ -34,7 +34,7 @@ class LyricScrollMotion {
     _settle = AnimationController(vsync: vsync, value: 1)..addListener(onFrame);
   }
 
-  bool get programmatic => _programmatic;
+  bool get programmatic => _travelDone != null || _jumpDepth > 0;
   bool get isMoving =>
       _travel.isAnimating || _wave.isAnimating || _settle.isAnimating;
 
@@ -117,6 +117,23 @@ class LyricScrollMotion {
     _wave.forward(from: 0);
   }
 
+  // jumpTo notifies position listeners before sending scroll notifications.
+  // A selection callback can cancel travel or start another jump in between.
+  // The outer jump remains programmatic until its notifications finish.
+  void _jumpTo(ScrollPosition position, double target) {
+    _jumpDepth++;
+    try {
+      position.jumpTo(target);
+    } finally {
+      _jumpDepth--;
+    }
+  }
+
+  // Preserve elapsed time when layout moves a requested lyric mid-scroll.
+  void retarget(double target) {
+    if (_travelDone != null) _travelTo = target;
+  }
+
   void _travelTick() {
     if (_travelDone == null || !controller.hasClients) {
       return;
@@ -125,10 +142,7 @@ class LyricScrollMotion {
     final target = _travelPosition(0)
         .clamp(position.minScrollExtent, position.maxScrollExtent)
         .toDouble();
-    // jumpTo cancels native ballistic motion. The programmatic flag prevents
-    // the resulting scroll notifications from being interpreted as browsing.
-    _programmatic = true;
-    if (position.pixels != target) position.jumpTo(target);
+    if (position.pixels != target) _jumpTo(position, target);
     onFrame();
   }
 
@@ -158,12 +172,7 @@ class LyricScrollMotion {
         animation.duration == Duration.zero) {
       _residual.clear();
       _settle.value = 1;
-      _programmatic = true;
-      try {
-        position.jumpTo(target);
-      } finally {
-        _programmatic = false;
-      }
+      _jumpTo(position, target);
       onFrame();
       return;
     }
@@ -174,7 +183,6 @@ class LyricScrollMotion {
     _travel.duration = animation.duration + _preset.lineMotion.maxDelay;
     final done = Completer<void>();
     _travelDone = done;
-    _programmatic = true;
     // Completion is shared with cancellation through _travelDone.
     // ignore: unawaited_futures
     _travel.forward(from: 0);
@@ -182,7 +190,6 @@ class LyricScrollMotion {
   }
 
   void _completeMove() {
-    _programmatic = false;
     final done = _travelDone;
     _travelDone = null;
     if (done != null && !done.isCompleted) done.complete();

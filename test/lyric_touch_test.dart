@@ -73,6 +73,237 @@ void main() {
     expect(session(tester).following, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  void checkGesture(String action, Future<void> Function(LyricController) run,
+      {int? selected}) {
+    for (final fling in [false, true]) {
+      testWidgets('${fling ? 'fling selection' : 'drag start'} can $action',
+          (tester) async {
+        final controller = LyricController(document: lines());
+        addTearDown(controller.dispose);
+        final preset = LyricPresets.aurora.copyWith(
+            clearResumeDelay: true,
+            selectionSnapMode: LyricSelectionSnapMode.none);
+        late Future<void> latest;
+        var fired = false;
+        void interrupt() {
+          if (fired) return;
+          fired = true;
+          latest = run(controller);
+        }
+
+        await tester.pumpWidget(
+            host(controller, preset: preset, onFollowChanged: (following) {
+          if (!fling && !following) interrupt();
+        }, onSelectionChanged: (line) {
+          // The initial 120 px drag cannot reach this row.
+          if (fling && (line?.index ?? 0) >= 4) interrupt();
+        }));
+        await tester.pumpAndSettle();
+        final view = find.byType(LyricView);
+        if (fling) {
+          await tester.fling(view, const Offset(0, -120), 3200);
+        } else {
+          await tester.drag(view, const Offset(0, -180));
+        }
+        await tester.pumpAndSettle();
+        expect(fired, isTrue);
+        await latest;
+        final state = session(tester);
+        expect(state.dragging, isFalse);
+        expect(state.following, selected == null);
+        expect(state.selectedIndex, selected);
+        expect(
+            state.scrollY,
+            closeTo(
+                state.layout!.lineOffsetY(
+                    selected ?? 0,
+                    0,
+                    selected == null
+                        ? preset.activeAnchor
+                        : preset.selectionAnchor),
+                .01));
+      });
+    }
+  }
+
+  checkGesture('resume following', (controller) => controller.resumeFollow());
+  checkGesture('select another row',
+      (controller) => controller.scrollToLine(8, animate: false),
+      selected: 8);
+  checkGesture('replace the song', (controller) async {
+    controller.loadDocument(lines(count: 2));
+  });
+
+  for (final target in [0, 8]) {
+    testWidgets(
+        'drag start reports the row requested by the follow callback ($target)',
+        (tester) async {
+      final controller = LyricController(document: lines());
+      addTearDown(controller.dispose);
+      final events = <int?>[];
+      await tester.pumpWidget(host(controller,
+          preset: quietPreset,
+          onFollowChanged: (following) {
+            if (!following) controller.scrollToLine(target, animate: false);
+          },
+          onSelectionChanged: (line) => events.add(line?.index)));
+      final gesture =
+          await tester.startGesture(tester.getCenter(find.byType(LyricView)));
+      await gesture.moveBy(const Offset(0, -50));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(session(tester).selectedIndex, target);
+      expect(events, [target]);
+    });
+  }
+
+  testWidgets('a batch of drag updates reports only the latest selection',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    final events = <int?>[];
+    await tester.pumpWidget(host(controller,
+        preset: quietPreset,
+        onSelectionChanged: (line) => events.add(line?.index)));
+    await tester.pumpAndSettle();
+
+    const pointer = 77;
+    var position = tester.getCenter(find.byType(LyricView));
+    tester.binding.handlePointerEvent(
+        PointerDownEvent(pointer: pointer, position: position));
+    for (var i = 0; i < 3; i++) {
+      const delta = Offset(0, -52);
+      position += delta;
+      tester.binding.handlePointerEvent(
+          PointerMoveEvent(pointer: pointer, position: position, delta: delta));
+    }
+    await tester.pump();
+
+    final selected = session(tester).selectedIndex;
+    expect(selected, greaterThan(1));
+    expect(events, [selected]);
+
+    tester.binding.handlePointerEvent(
+        PointerUpEvent(pointer: pointer, position: position));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final action in [
+    'replace the song',
+    'resume following',
+    'keep browsing'
+  ]) {
+    testWidgets('resize selection respects a post-frame request to $action',
+        (tester) async {
+      final controller = LyricController(document: lines());
+      addTearDown(controller.dispose);
+      final events = <int?>[];
+      Widget frame(double height) => host(controller,
+          preset: quietPreset,
+          size: Size(400, height),
+          onSelectionChanged: (details) => events.add(details?.index));
+
+      await tester.pumpWidget(frame(160));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(LyricView), const Offset(0, -190));
+      await tester.pumpAndSettle();
+      final view = session(tester);
+      final original = view.selectedIndex;
+      expect(original, isNotNull);
+      events.clear();
+
+      // Register before layout schedules its selection notification.
+      tester.binding.addPostFrameCallback((_) {
+        if (action == 'replace the song') {
+          controller.loadDocument(lines(count: 1));
+        } else if (action == 'resume following') {
+          controller.resumeFollow(animate: false);
+        }
+      });
+      await tester.pumpWidget(frame(500));
+      await tester.pumpAndSettle();
+
+      if (action == 'keep browsing') {
+        expect(view.selectedIndex, isNot(original));
+      } else {
+        expect(view.selectedIndex, isNull);
+      }
+      expect(events, [view.selectedIndex]);
+    });
+  }
+
+  testWidgets('consecutive song replacements deliver one selection clear',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    final selections = <int?>[];
+    final following = <bool>[];
+    final lyricView = host(controller,
+        preset: quietPreset,
+        onSelectionChanged: (line) => selections.add(line?.index),
+        onFollowChanged: following.add);
+    Widget frame({bool replace = false}) => Builder(builder: (_) {
+          if (replace) {
+            controller
+              ..loadDocument(lines(count: 2))
+              ..loadDocument(lines(count: 1));
+          }
+          return lyricView;
+        });
+
+    await tester.pumpWidget(frame());
+    await controller.scrollToLine(7, animate: false);
+    expect(selections.last, 7);
+    expect(following, [false]);
+    selections.clear();
+    following.clear();
+
+    await tester.pumpWidget(frame(replace: true));
+    await tester.pumpAndSettle();
+    expect(selections, [null]);
+    expect(following, [true]);
+  });
+
+  for (final count in [0, 2, 30]) {
+    testWidgets('old selection expires before listeners see $count new lines',
+        (tester) async {
+      final controller = LyricController(document: lines());
+      addTearDown(controller.dispose);
+      final taps = <LyricLineDetails>[];
+      LyricSelectionDetails? selected;
+      bool? followingInListener;
+      LyricSelectionDetails? during;
+      controller.addListener(() {
+        selected!.onTap!();
+        selected!.resumeFollow();
+        final view = session(tester);
+        followingInListener = view.following;
+        during = view.selectionDetails;
+      });
+      await tester.pumpWidget(host(controller, preset:
+          quietPreset.copyWith(selectionForegroundBuilder: (context, details) {
+        selected = details;
+        return const SizedBox.shrink();
+      }), onLineTap: taps.add));
+      await tester.pumpAndSettle();
+      await controller.scrollToLine(10, animate: false);
+      await tester.pumpAndSettle();
+      expect(selected!.line.index, 10);
+      if (count == 0) {
+        controller.clear();
+      } else {
+        controller.loadDocument(lines(count: count));
+      }
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(taps, isEmpty);
+      expect(followingInListener, isFalse);
+      expect(during, isNull);
+      expect(session(tester).following, isTrue);
+    });
+  }
+
   testWidgets('reselecting a line does not revive its old actions',
       (tester) async {
     final controller = LyricController(document: lines());

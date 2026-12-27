@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'package:flutter_lyric/src/controller/lyric_controller.dart'
+    show LyricViewConnection;
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support.dart';
 
@@ -167,6 +169,142 @@ void main() {
     await controller
         .scrollToLine(999); // broadcast to no attachments is a no-op.
   });
+  for (final activeOnly in [true, false]) {
+    testWidgets(
+        'early song listener can scroll a shorter document (active=$activeOnly)',
+        (tester) async {
+      final controller = LyricController(
+          document: lines(), initialPosition: const Duration(seconds: 25));
+      addTearDown(controller.dispose);
+      late Future<void> scroll;
+      final Listenable changes =
+          activeOnly ? controller.activeLineIndexListenable : controller;
+      changes.addListener(() {
+        scroll = controller.scrollToLine(0, animate: false);
+      });
+      await tester.pumpWidget(host(controller, preset: quietPreset));
+      controller.loadDocument(lines(count: 2));
+      await tester.pumpAndSettle();
+      await scroll;
+      expect(session(tester).selectedIndex, 0);
+    });
+  }
+
+  for (final resume in [true, false]) {
+    testWidgets(
+        'post-frame replacement waits for its own layout (resume=$resume)',
+        (tester) async {
+      final controller = LyricController(document: lines());
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(host(controller, preset: quietPreset));
+      controller.setPosition(const Duration(seconds: 1));
+      final old = resume
+          ? controller.resumeFollow(animate: false)
+          : controller.scrollToLine(5, animate: false);
+      late Future<void> latest;
+      tester.binding.addPostFrameCallback((_) {
+        controller.loadDocument(lines(count: 20));
+        latest = controller.scrollToLine(10, animate: false);
+      });
+      await tester.pumpAndSettle();
+      await Future.wait([old, latest]);
+      expect(session(tester).selectedIndex, 10);
+    });
+  }
+
+  // A null line means resume following. The first view interrupts the
+  // broadcast before the second view has received its command.
+  void checkBroadcast(int? first, int? next) {
+    for (final target in <String?>[null, 'a', 'b']) {
+      testWidgets(
+          'broadcast $first interrupted by $next for ${target ?? 'all'}',
+          (tester) async {
+        final controller = LyricController(document: lines());
+        addTearDown(controller.dispose);
+        Future<void> request(int? index, [String? id]) => index == null
+            ? controller.resumeFollow(viewId: id, animate: false)
+            : controller.scrollToLine(index, viewId: id, animate: false);
+        Future<void>? nested;
+        await tester.pumpWidget(Column(children: [
+          host(controller, preset: quietPreset, viewId: 'a',
+              onSelectionChanged: (line) {
+            if (line?.index == first) nested ??= request(next, target);
+          }),
+          host(controller, preset: quietPreset, viewId: 'b'),
+        ]));
+        if (first == null) await request(2);
+        final original = request(first);
+        await tester.pumpAndSettle();
+        await original;
+        await nested!;
+        for (final i in [0, 1]) {
+          final view = session(tester, at: i);
+          final expected =
+              target == null || target == view.viewId ? next : first;
+          expect(view.following, expected == null);
+          expect(view.selectedIndex, expected);
+        }
+      });
+    }
+  }
+
+  checkBroadcast(5, null);
+  checkBroadcast(5, 8);
+  checkBroadcast(null, 8);
+
+  for (final clear in [false, true]) {
+    testWidgets('a document change stops a broadcast (clear=$clear)',
+        (tester) async {
+      final controller = LyricController(document: lines());
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(Column(children: [
+        host(controller, preset: quietPreset, onSelectionChanged: (line) {
+          if (line?.index != 5) return;
+          if (clear) {
+            controller.clear();
+          } else {
+            controller.loadDocument(lines(count: 2));
+          }
+        }),
+        host(controller, preset: quietPreset),
+      ]));
+      final moving = controller.scrollToLine(5, animate: false);
+      await tester.pumpAndSettle();
+      await moving;
+      expect(controller.document?.lines.length, clear ? null : 2);
+      for (final i in [0, 1]) {
+        expect(session(tester, at: i).following, isTrue);
+        expect(session(tester, at: i).selectedIndex, isNull);
+      }
+    });
+  }
+
+  testWidgets('a broadcast skips detached views and reused IDs',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    final calls = <String>[];
+    late LyricViewConnection second;
+    LyricViewConnection attach(String id) => LyricViewConnection(
+        controller: controller,
+        id: id,
+        resume: (_) async {},
+        scroll: (index, animate) async {
+          calls.add(id);
+          if (id == 'a') {
+            second.dispose();
+            second = attach('b');
+          }
+        });
+    attach('a');
+    second = attach('b');
+    expect(() => attach('b'), throwsStateError);
+    await controller.scrollToLine(5);
+    expect(calls, ['a']);
+    await controller.scrollToLine(8, viewId: 'b');
+    expect(calls, ['a', 'b']);
+  });
+
   testWidgets('scope inheritance is whole-preset and explicit preset wins',
       (tester) async {
     final controller = LyricController(document: lines());
