@@ -130,15 +130,25 @@ void main() {
     });
   }
 
-  test('cinematic crossfade never leaves a dark gap between entries', () {
+  test('cinematic starts gently and shifts focus during the crossfade', () {
     const transition = LyricLineTransitions.cinematic;
-    for (var elapsed = 0; elapsed <= 800; elapsed += 10) {
-      final incoming = _sample(transition,
-          (elapsed / transition.enterDuration.inMilliseconds).clamp(0.0, 1.0));
-      final outgoing = _sample(transition,
-          (elapsed / transition.exitDuration.inMilliseconds).clamp(0.0, 1.0),
+    final enter = transition.enterDuration.inMilliseconds;
+    final exit = transition.exitDuration.inMilliseconds;
+    final early = _sample(transition, .1, entering: false);
+    expect(early.blurSigma, lessThan(.5));
+    expect(early.scale, greaterThan(.995));
+
+    // By the time the old line is half transparent, only the new one
+    // should be in focus.
+    final next = _sample(transition, exit / 2 / enter);
+    expect(next.blurSigma, lessThan(1));
+    expect(_sample(transition, .5, entering: false).blurSigma, greaterThan(2));
+
+    for (var elapsed = 0; elapsed <= enter || elapsed <= exit; elapsed += 10) {
+      final incoming = _sample(transition, (elapsed / enter).clamp(0.0, 1.0));
+      final outgoing = _sample(transition, (elapsed / exit).clamp(0.0, 1.0),
           entering: false);
-      expect(incoming.opacity + outgoing.opacity, greaterThan(.7));
+      expect(incoming.opacity + outgoing.opacity, greaterThan(.85));
     }
   });
 
