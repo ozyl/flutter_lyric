@@ -1,6 +1,8 @@
 # Keep analysis usable on the minimum Dart 2.12 SDK as well as current Flutter.
 # Newer SDK-specific lints should not force a higher package SDK minimum.
 analyzer:
+  exclude:
+    - build/**
   language:
     strict-inference: true
     strict-raw-types: true
