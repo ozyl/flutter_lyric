@@ -67,6 +67,22 @@ void main() {
       }
     });
 
+    test('QRC ignores commented tracks in detection and parsing', () {
+      const disabled = '<!--\n<Lyric_1 LyricContent="[ti:Old]\n'
+          '[100,300]Old(100,300)"/>\n-->';
+      const empty = '<QrcInfos>$disabled</QrcInfos>';
+      const source = '<QrcInfos>$disabled'
+          '<Lyric_2 LyricContent="[100,300]&lt;!--New--&gt;(100,300)"/>'
+          '</QrcInfos>';
+      expect(QrcParser().canParse(empty), isFalse);
+      for (final parser in <LyricParser?>[null, QrcParser()]) {
+        expect(LyricDocument.parse(empty, parser: parser).lines, isEmpty);
+        final doc = LyricDocument.parse(source, parser: parser);
+        expect(doc.title, isEmpty);
+        expect(doc.lines.single.text, '<!--New-->');
+      }
+    });
+
     test('untimed QRC XML keeps explicit metadata without matching by default',
         () {
       const source = '<QrcInfos><Lyric_1 LyricContent="[ti:Title]"/>'

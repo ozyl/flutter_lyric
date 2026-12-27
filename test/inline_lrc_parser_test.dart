@@ -167,6 +167,16 @@ void main() {
       expect(lines.map((line) => line.translation), ['甲', '乙', ' 外部 ']);
     });
 
+    test('SPL blank timestamps with padding never swallow the next lyric', () {
+      const source = '[0:1]A\n[0:2] \t\n[0:2] B \n[0:2]乙\n[0:4]\u3000';
+      for (final parser in <LyricParser?>[null, SplParser()]) {
+        final lines = LyricDocument.parse(source, parser: parser).lines;
+        expect(lines.map((line) => line.text), ['A', ' B ']);
+        expect(lines.map((line) => line.end!.inSeconds), [2, 4]);
+        expect(lines.last.translation, '乙');
+      }
+    });
+
     test('explicit SPL merges translations and uses empty timestamps as ends',
         () {
       const source = '[00:01]A\n[00:02]\n[00:02]B\n[00:01]甲\n[00:04]';

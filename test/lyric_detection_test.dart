@@ -69,7 +69,7 @@ void main() {
 
   test('YRC accepts Unicode spacing and singer labels before the first word',
       () {
-    for (final prefix in ['\u3000', '男：', 'Singer: \t', '【男】', '(合)']) {
+    for (final prefix in ['\u3000', '男：', 'Singer: \t', '【男】', '(合)', '<男>']) {
       final source = '[1000,800]$prefix(1000,800,0)A';
       expect(YrcParser().canParse(source), isTrue, reason: prefix);
       for (final document in [
@@ -91,6 +91,7 @@ void main() {
       '[1000,800]男：(1,2,3)A(1000,800)',
       '[1000,800]【男】(1,2,3)A(1000,800)',
       '[1000,800]<0,800,0>男：(1,2,3)A',
+      '[1000,800] \t<0,800,0>男：(1,2,3)A',
       '[00:01]男：(1,2,3)A',
     ]) {
       expect(YrcParser().canParse(source), isFalse, reason: source);

@@ -6,6 +6,7 @@ import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
 
 class QrcParser extends LyricParser {
+  static final _xmlComment = RegExp(r'<!--.*?-->', dotAll: true);
   static final _contentAttribute =
       RegExp(r'''\bLyricContent\s*=\s*(["'])(.*?)\1''', dotAll: true);
   static final _entity =
@@ -27,6 +28,8 @@ class QrcParser extends LyricParser {
 
   static String _lyricContent(String source) {
     if (!source.trimLeft().startsWith('<')) return source;
+    // Ignore disabled tracks before decoding any literal lyric entities.
+    source = source.replaceAll(_xmlComment, '');
     // Tracks can start with an empty slot. Never merge a later translation
     // track into the first timed one. Keep metadata for explicit parsing.
     String? first;

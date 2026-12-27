@@ -40,7 +40,8 @@
 * Return to the initial scroll position when seeking back to a short intro or resuming automatic scrolling there.
 * Keep following the active line when rounding would otherwise put the scroll position just outside its bounds after a resize.
 * Handle leading byte order marks and CRLF or CR line endings in LRC, YRC and QRC files. Decode XML character references in QRC `LyricContent` before reading tags and timestamps.
-* Preserve duplicate lines and blank timestamps when plain LRC ends with an untimed note. Recognize YRC with singer labels or full-width spaces before the first word. Skip empty and untimed QRC XML tracks to find the first track with word timings.
+* Preserve duplicate lines and blank timestamps when plain LRC ends with an untimed note. In SPL, ignore whitespace-only placeholders when pairing lyrics and translations at the same timestamp.
+* Recognize YRC singer labels such as `<男>` before the first word. Skip commented, empty and untimed QRC XML tracks to find the first track with word timings.
 * Preserve repeated LRC timestamps separated by whitespace and ignore blank or padded `//` translations when matching embedded lyrics.
 * Align dual-style highlighting with spaces between TTML spans. For words with only a start time, use the next word or line boundary to time the highlight.
 * Preserve translation `foreground` paint settings during selection and line transitions, and restore text layout after color changes.

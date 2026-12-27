@@ -130,12 +130,12 @@ abstract class _InlineLrcParser extends LyricParser {
         if (spl) {
           // An empty timestamp closes the preceding line, even when it
           // coincides with the next lyric. Never use it as a translation.
-          if (entry.text.isEmpty) {
+          if (entry.isBlank) {
             byStart.putIfAbsent(start, () => entry);
             continue;
           }
           final main = byStart[start];
-          if (main != null && main.text.isNotEmpty) {
+          if (main != null && !main.isBlank) {
             main.translations.add(entry.text);
             preceding.add(main);
             continue;
@@ -168,6 +168,8 @@ class _Entry {
   final translations = <String>[];
 
   _Entry(this.start, this.end, this.text, this.words);
+
+  bool get isBlank => text.trim().isEmpty;
 
   LyricLine toLine(Duration? next, String? external) {
     if (next != null && words.isNotEmpty) {
