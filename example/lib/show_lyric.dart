@@ -13,6 +13,12 @@ import 'studio_localizations.dart';
 import 'studio_theme.dart';
 import 'vinyl_record.dart';
 
+/// A shared divider position and each preset's preferred lyric side.
+class PreviewSplit {
+  final _swapped = <String>{};
+  double _fraction = .48;
+}
+
 /// The stage only presents a preset. Drafts and playback live outside the view.
 class ShowLyric extends StatelessWidget {
   const ShowLyric({
@@ -23,6 +29,7 @@ class ShowLyric extends StatelessWidget {
     required this.preset,
     this.song,
     this.playback,
+    this.splitLayout,
     this.showArtwork = false,
     this.completed = false,
     this.onLineTap,
@@ -38,6 +45,7 @@ class ShowLyric extends StatelessWidget {
   final LyricPreset preset;
   final DemoSong? song;
   final Widget? playback;
+  final PreviewSplit? splitLayout;
   final bool showArtwork;
   final bool completed;
   final ValueChanged<LyricLineDetails>? onLineTap;
@@ -163,6 +171,7 @@ class ShowLyric extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, bounds) => _PreviewRow(
           presetId: demo.id,
+          split: splitLayout,
           song: split ? song : null,
           player: split ? panel : null,
           size: bounds.biggest,
@@ -411,12 +420,14 @@ class ShowLyric extends StatelessWidget {
 class _PreviewRow extends StatefulWidget {
   const _PreviewRow({
     required this.presetId,
+    required this.split,
     required this.player,
     required this.song,
     required this.size,
     required this.lyricsBuilder,
   });
   final String presetId;
+  final PreviewSplit? split;
   final Widget? player;
   final DemoSong? song;
   final Size size;
@@ -427,9 +438,9 @@ class _PreviewRow extends StatefulWidget {
 }
 
 class _PreviewRowState extends State<_PreviewRow> {
-  final _swapped = <String>{};
-  bool get _lyricsOnLeft => _swapped.contains(widget.presetId);
-  double _fraction = .48;
+  late final _localSplit = PreviewSplit();
+  PreviewSplit get _split => widget.split ?? _localSplit;
+  bool get _lyricsOnLeft => _split._swapped.contains(widget.presetId);
 
   @override
   Widget build(BuildContext context) {
@@ -450,7 +461,7 @@ class _PreviewRowState extends State<_PreviewRow> {
       children: [
         if (split) ...[
           SizedBox(
-            width: available * _fraction.clamp(min, max),
+            width: available * _split._fraction.clamp(min, max),
             child: _artwork(song, cover),
           ),
           GestureDetector(
@@ -460,10 +471,8 @@ class _PreviewRowState extends State<_PreviewRow> {
               final delta =
                   (_lyricsOnLeft ? -1 : 1) * event.delta.dx / available;
               setState(
-                () => _fraction = (_fraction.clamp(min, max) + delta).clamp(
-                  min,
-                  max,
-                ),
+                () => _split._fraction =
+                    (_split._fraction.clamp(min, max) + delta).clamp(min, max),
               );
             },
             child: MouseRegion(
@@ -481,9 +490,9 @@ class _PreviewRowState extends State<_PreviewRow> {
                     color: Colors.white60,
                     onPressed: () => setState(() {
                       if (_lyricsOnLeft) {
-                        _swapped.remove(widget.presetId);
+                        _split._swapped.remove(widget.presetId);
                       } else {
-                        _swapped.add(widget.presetId);
+                        _split._swapped.add(widget.presetId);
                       }
                     }),
                   ),

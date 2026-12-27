@@ -844,6 +844,47 @@ void main() {
   );
 
   testWidgets(
+    '3D preview keeps the swapped side and width across immersive playback',
+    (tester) async {
+      final player = await _mount(tester, const Size(1024, 720));
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      final curved = state.catalog.singleWhere(
+        (item) => item.id == 'curved-3d',
+      );
+      final lyrics = find.byType(LyricView);
+      state.select(curved);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('swap-preview-sides')));
+      await tester.pump();
+      await tester.drag(
+        find.byKey(const ValueKey('preview-divider')),
+        const Offset(50, 0),
+      );
+      await tester.pump();
+      final bounds = tester.getRect(lyrics);
+      final mirrored = curved.preset.edgeTransform.mirrored();
+      expect(tester.widget<LyricView>(lyrics).preset!.edgeTransform, mirrored);
+
+      state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('open-spatial-player')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('exit-spatial-player')));
+      await tester.pump();
+      state.select(curved);
+      await tester.pump();
+      expect(tester.getRect(lyrics), bounds);
+      expect(tester.widget<LyricView>(lyrics).preset!.edgeTransform, mirrored);
+      expect(state.preset, same(curved.preset));
+      expect(state.canUndo, isFalse);
+      expect(player.assets, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'swapping mirrors only horizontal values and keeps the draft intact',
     (tester) async {
       await _mount(tester, const Size(1440, 940));

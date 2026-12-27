@@ -54,6 +54,10 @@ class _LyricStudioState extends State<LyricStudio> {
   final _draftKey = GlobalKey();
   // Move the same camera and its in-flight strokes into the full-screen player.
   final _spatialViewKey = GlobalKey();
+  // Immersive playback unmounts both preview rows. Keep their layout separate
+  // from preset edits so moving the divider never changes undo or export.
+  final _draftSplit = PreviewSplit();
+  final _originalSplit = PreviewSplit();
   bool _plainLrc = false;
   StudioPreview? _preview;
 
@@ -552,6 +556,7 @@ class _LyricStudioState extends State<LyricStudio> {
     showArtwork: original
         ? _state.selected.preset.hasPerspective
         : _state.showArtwork,
+    splitLayout: original ? _originalSplit : _draftSplit,
     showHeader: showHeader,
     playback: playback,
     onToggleMist: original || !_state.selected.isMist ? null : _toggleMist,
