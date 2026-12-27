@@ -14,8 +14,9 @@ class LyricWordPainter {
   LyricWordPainter(this.source,
       {this.baseColor, this.rasterCache, this.pixelRatio = 1});
   void paint(Canvas canvas, LyricWordLine line, int index, double activity) {
+    final gradient = _gradientPaint(line, activity);
     if (source.characterFloatEnabled) {
-      _floatingMain(canvas, line, index, activity);
+      _floatingMain(canvas, line, index, activity, gradient);
       return;
     }
     final segments = line.segments;
@@ -24,7 +25,7 @@ class LyricWordPainter {
         line.text.paint(canvas, Offset.zero);
         return;
       }
-      _coloredMask(canvas, line, null, 1, activity);
+      _coloredMask(canvas, line, null, 1, activity, gradient);
       return;
     }
     // Unmatched text, spaces and glyph overhang remain at their original
@@ -34,19 +35,70 @@ class LyricWordPainter {
     line.text.paint(canvas, Offset.zero);
     canvas.restore();
     final position = source.positionFor(index);
-    for (final segment in segments) {
+    final solid = gradient == null;
+    for (var i = 0; i < segments.length; i++) {
+      final segment = segments[i];
+      if (segment.clips.isEmpty) continue;
       final progress = segment.progress(position);
       final lift = source.wordPopLift(index, segment);
+      var bounds = segment.bounds;
+      // Adjacent pieces of the same shaped paragraph can share one mask
+      // once they have the same solid color and vertical displacement.
+      // Keep soft edges, gaps, wrapped words and moving pieces independent.
+      if (solid && segment.canJoin && (progress == 0 || progress == 1)) {
+        while (i + 1 < segments.length) {
+          final next = segments[i + 1];
+          if (!next.canJoin) break;
+          final rect = next.clips.single;
+          if (rect.top != bounds.top ||
+              rect.bottom != bounds.bottom ||
+              (rect.left != bounds.right && rect.right != bounds.left) ||
+              next.progress(position) != progress ||
+              source.wordPopLift(index, next) != lift) {
+            break;
+          }
+          bounds = bounds.expandToInclude(rect);
+          i++;
+        }
+      }
       canvas.save();
       canvas.translate(0, -lift);
-      canvas.clipPath(segment.clipPath, doAntiAlias: false);
-      _coloredMask(canvas, line, segment, progress, activity);
+      if (segment.clips.length == 1) {
+        canvas.clipRect(bounds, doAntiAlias: false);
+      } else {
+        canvas.clipPath(segment.clipPath, doAntiAlias: false);
+      }
+      _coloredMask(canvas, line, segment, progress, activity, gradient,
+          bounds: bounds);
       canvas.restore();
     }
   }
 
-  void _floatingMain(
-      Canvas canvas, LyricWordLine line, int index, double activity) {
+  // Word clips include extra room for overhang. Only the unpadded paragraph
+  // defines the color field, regardless of timing, wrapping or lift.
+  Paint? _gradientPaint(LyricWordLine line, double activity) {
+    final gradient = source.preset.highlight.gradient;
+    if (gradient == null || line.text.size.isEmpty) return null;
+    final active = activity == 1
+        ? gradient
+        : LinearGradient(
+            colors: gradient.colors
+                .map((c) => colorWithOpacity(c, colorOpacity(c) * activity))
+                .toList(),
+            stops: gradient.stops,
+            begin: gradient.begin,
+            end: gradient.end,
+            tileMode: gradient.tileMode,
+            transform: gradient.transform,
+          );
+    return Paint()
+      ..isAntiAlias = false
+      ..shader = active.createShader(Offset.zero & line.text.size,
+          textDirection: line.style.direction);
+  }
+
+  void _floatingMain(Canvas canvas, LyricWordLine line, int index,
+      double activity, Paint? gradient) {
     final characters = line.characters;
     final untimedLine = line.segments.isEmpty;
     final position = source.positionFor(index);
@@ -140,8 +192,8 @@ class LyricWordPainter {
             raster = null;
           }
         }
-        _coloredMask(
-            canvas, line, segment, segment?.progress(position) ?? 1, activity,
+        _coloredMask(canvas, line, segment, segment?.progress(position) ?? 1,
+            activity, gradient,
             isolated: true, maskPainted: reuseCoverage && raster != null);
       }
       canvas.restore();
@@ -187,20 +239,25 @@ class LyricWordPainter {
     return matched == character.clips.length ? result : null;
   }
 
-  void _coloredMask(Canvas canvas, LyricWordLine line,
-      LyricWordSegment? segment, double progress, double activity,
-      {bool isolated = false, bool maskPainted = false}) {
-    final highlight = source.preset.highlight;
+  void _coloredMask(
+      Canvas canvas,
+      LyricWordLine line,
+      LyricWordSegment? segment,
+      double progress,
+      double activity,
+      Paint? gradient,
+      {Rect? bounds,
+      bool isolated = false,
+      bool maskPainted = false}) {
     final base = baseColor ??
         line.style.text.foreground?.color ??
         line.style.text.color ??
         const Color(0xFF000000);
-    final bounds = segment == null || segment.boxes.isEmpty
+    bounds ??= segment == null || segment.boxes.isEmpty
         ? line.paintBounds
         : segment.bounds;
     if (!isolated) canvas.saveLayer(bounds, Paint());
     if (!maskPainted) line.mask.paint(canvas, Offset.zero);
-    final gradient = highlight.gradient;
     if (gradient == null) {
       _solidColors(canvas, segment, bounds, base, progress, activity);
       if (!isolated) canvas.restore();
@@ -215,22 +272,10 @@ class LyricWordPainter {
           ..isAntiAlias = false
           ..color = base);
     if (progress > 0) {
-      final paint = Paint()
-        ..isAntiAlias = false
-        ..shader = LinearGradient(
-          colors: gradient.colors
-              .map((c) => colorWithOpacity(c, colorOpacity(c) * activity))
-              .toList(),
-          stops: gradient.stops,
-          begin: gradient.begin,
-          end: gradient.end,
-          tileMode: gradient.tileMode,
-          transform: gradient.transform,
-        ).createShader(bounds);
       if (segment == null || progress >= 1) {
-        canvas.drawRect(bounds, paint);
+        canvas.drawRect(bounds, gradient);
       } else {
-        final tail = highlight.tailFadeWidth;
+        final tail = source.preset.highlight.tailFadeWidth;
         var remaining = progress * (segment.highlightWidth + tail);
         for (var i = 0; i < segment.boxes.length; i++) {
           final box = segment.boxes[i];
@@ -251,7 +296,7 @@ class LyricWordPainter {
                         ? clip.right
                         : (solid >= width ? clip.right : rect.left + solid),
                     clip.bottom),
-                paint);
+                gradient);
           }
           if (tail > 0 && extent > solid) {
             final start = remaining - tail;
@@ -272,7 +317,7 @@ class LyricWordPainter {
                         ? (solid <= 0 ? clip.right : rect.right - solid)
                         : (extent >= width ? clip.right : rect.left + extent),
                     clip.bottom),
-                paint);
+                gradient);
             canvas.drawRect(
                 clip,
                 Paint()

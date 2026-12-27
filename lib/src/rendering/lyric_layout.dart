@@ -14,7 +14,7 @@ class LyricLayout {
   Size _viewSize;
   Size get viewSize => _viewSize;
   final int firstIndex;
-  final Map<int, Duration?> _ends;
+  final Map<int, Duration?> _nextStarts;
 
   /// The visible countdown row before its next lyric. Hidden countdowns do not
   /// contribute to lyric positions or content height.
@@ -22,8 +22,8 @@ class LyricLayout {
   double countdownExtent = 0;
   late final List<double> _starts = _computeStarts();
 
-  LyricLayout._(
-      this.metrics, this.style, this._viewSize, this.firstIndex, this._ends);
+  LyricLayout._(this.metrics, this.style, this._viewSize, this.firstIndex,
+      this._nextStarts);
 
   factory LyricLayout.compute(
       LyricDocument document, ResolvedPreset style, Size viewSize,
@@ -46,7 +46,7 @@ class LyricLayout {
       return result;
     }
 
-    final ends = <int, Duration?>{};
+    final nextStarts = <int, Duration?>{};
     Duration? next;
     if (onlyIndex != null) {
       var low = onlyIndex + 1;
@@ -68,8 +68,7 @@ class LyricLayout {
           document.lines[i + 1].start > document.lines[i].start) {
         next = document.lines[i + 1].start;
       }
-      final line = document.lines[i];
-      ends[i] = line.end != null && line.end! > line.start ? line.end : next;
+      nextStarts[i] = next;
     }
     return LyricLayout._(
         lines
@@ -92,7 +91,7 @@ class LyricLayout {
         style,
         viewSize,
         onlyIndex ?? 0,
-        ends);
+        nextStarts);
   }
 
   double get contentWidth =>
@@ -146,7 +145,6 @@ class LyricLayout {
               style.preset.wordEffects.floatAmplitude));
   bool get fixed => style.preset.layoutMode == LyricLayoutMode.fixed;
   double get headroom => style.preset.wordEffects.extent;
-  Duration? inferredEnd(int index) => _ends[index];
   LyricWordLine wordLine(int index, bool active) => metric(index).wordLine(
       ResolvedWordStyle(
           text: active || fixed ? style.activeTextStyle : style.textStyle,
@@ -159,29 +157,32 @@ class LyricLayout {
           locale: style.locale,
           effects: style.preset.wordEffects,
           translationSpacing: style.preset.translationSpacing),
-      inferredEnd(index),
+      _nextStarts[index],
       active || fixed);
 
-  /// Width along the wrapped paragraph, before any visual transformation.
+  bool usesWordPainter(int index) =>
+      fixed ||
+      style.preset.wordEffects.enabled ||
+      (style.preset.highlight.enabled && metric(index).needsSeparateHighlights);
+
+  /// Width along the wrapped paragraph, or zero for independent word masks.
   double highlightWidth(int index, bool active, Duration time) {
     final preset = style.preset;
-    if (!preset.highlight.enabled || fixed || preset.wordEffects.enabled) {
+    if (!preset.highlight.enabled || usesWordPainter(index)) {
       return 0;
     }
-    final words = metric(index).words ?? [];
+    final row = metric(index);
+    final words = row.words ?? [];
+    final nextLine = _nextStarts[index];
     var width = 0.0;
     for (var i = 0; i < words.length; i++) {
       final word = words[i];
       if (time < word.word.start) continue;
-      // Match the word-effects renderer without changing the source timings.
-      final end = word.word.end ??
-          (i + 1 < words.length
-              ? words[i + 1].word.start
-              : inferredEnd(index)) ??
-          word.word.start;
+      final end = resolvedWordEnd(row.line, i, nextLine);
       width += active ? word.highlightGapWidth : word.gapWidth;
       var segment = active ? word.highlightWidth : word.width;
-      if (i == words.length - 1 && end > word.word.start) {
+      // An instant word also needs to move the fade beyond the final glyph.
+      if (i == words.length - 1) {
         segment += preset.highlight.tailFadeWidth;
       }
       final duration = (end - word.word.start).inMicroseconds;
@@ -293,7 +294,7 @@ class LyricLayout {
       _viewSize = size;
       return this;
     }
-    return LyricLayout._(metrics, next, size, firstIndex, _ends);
+    return LyricLayout._(metrics, next, size, firstIndex, _nextStarts);
   }
 
   void dispose() {

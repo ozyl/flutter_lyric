@@ -7,6 +7,45 @@ import 'lyric_word_layout.dart';
 // 单行测量结果
 class LineMetrics {
   final LyricLine line;
+  // A continuous left-to-right sweep cannot follow overlapping words,
+  // untimed text or a right-to-left run inside a paragraph.
+  late final bool _hasGapsOrOverlap = _checkWordCoverage();
+  bool _hasRtl = false;
+
+  bool get needsSeparateHighlights {
+    if (_hasGapsOrOverlap) return true;
+    _ensureWordMetrics();
+    return _hasRtl;
+  }
+
+  bool _checkWordCoverage() {
+    final words = line.words;
+    if (words == null) return false;
+    var offset = 0;
+    LyricWord? previous;
+    for (final word in words) {
+      if (word.text.isEmpty) continue;
+      final begin = lyricWordOffset(line.text, word, offset);
+      if (begin < 0) continue;
+      if (begin > offset &&
+          line.text.substring(offset, begin).trim().isNotEmpty) {
+        return true;
+      }
+      if (previous != null) {
+        final end = previous.end;
+        if (word.start < previous.start ||
+            (end == null ? word.start == previous.start : word.start < end)) {
+          return true;
+        }
+      }
+      offset = begin + word.text.length;
+      previous = word;
+    }
+    return offset > 0 &&
+        offset < line.text.length &&
+        line.text.substring(offset).trim().isNotEmpty;
+  }
+
   final TextPainter textPainter;
   final TextPainter translationTextPainter;
   TextPainter? _activeTextPainter;
@@ -33,15 +72,17 @@ class LineMetrics {
   bool get debugWordMaskComputed =>
       (_normalWordLine?.debugMaskComputed ?? false) ||
       (_activeWordLine?.debugMaskComputed ?? false);
-  LyricWordLine wordLine(ResolvedWordStyle style, Duration? end, bool active) {
+  LyricWordLine wordLine(
+      ResolvedWordStyle style, Duration? nextStart, bool active) {
     if (active) {
-      return _activeWordLine ??= LyricWordLine(line, style, _maxWidth!, end,
+      return _activeWordLine ??= LyricWordLine(
+          line, style, _maxWidth!, nextStart,
           paragraph: activeTextPainter,
           translationParagraph: line.translation?.isNotEmpty == true
               ? activeTranslationTextPainter
               : null);
     }
-    return _normalWordLine ??= LyricWordLine(line, style, _maxWidth!, end,
+    return _normalWordLine ??= LyricWordLine(line, style, _maxWidth!, nextStart,
         paragraph: textPainter, translationParagraph: translationTextPainter);
   }
 
@@ -106,12 +147,16 @@ class LineMetrics {
   }
 
   List<WordMetrics>? get words {
+    _ensureWordMetrics();
+    return _words;
+  }
+
+  void _ensureWordMetrics() {
     assert(!_disposed);
     if (!_wordsComputed) {
       _words = _calcWordMetrics();
       _wordsComputed = true;
     }
-    return _words;
   }
 
   Iterable<TextPainter> get _initializedPainters sync* {
@@ -189,6 +234,7 @@ class LineMetrics {
     _translationHeight = _translationWidth = null;
     _metrics = _activeMetrics = null;
     _words = null;
+    _hasRtl = false;
     _wordsComputed = false;
   }
 
@@ -226,25 +272,29 @@ class LineMetrics {
     );
   }
 
-  // Separators between timed spans advance the highlight to the next word.
-  // A space at a soft wrap can have a selection box outside the painted row.
-  static double _gapWidth(
-      TextPainter painter, List<ui.LineMetrics> rows, TextSelection gap) {
-    if (rows.isEmpty) return 0;
+  static final _whitespace = RegExp(r'\s');
+
+  // Spaces both inside and between timed spans can have selection boxes
+  // beyond a soft wrap. Only advance by the visible part of each row.
+  Size _selectionSize(TextPainter painter, TextSelection selection,
+      List<ui.LineMetrics>? rows) {
     var width = 0.0;
-    for (final box in painter.getBoxesForSelection(gap)) {
-      final row = rows[lyricRowForBox(rows, box)];
-      final right = row.left + row.width;
-      width +=
-          box.right.clamp(row.left, right) - box.left.clamp(row.left, right);
+    var height = 0.0;
+    for (final box in painter.getBoxesForSelection(selection)) {
+      // Reuse the engine's resolved run direction during width measurement.
+      if (box.direction == TextDirection.rtl) _hasRtl = true;
+      final visible = rows == null ? box : visibleLyricBox(rows, box);
+      width += visible.right - visible.left;
+      final boxHeight = box.bottom - box.top;
+      if (boxHeight > height) height = boxHeight;
     }
-    return width;
+    return Size(width, height);
   }
 
   List<WordMetrics>? _calcWordMetrics() {
     var currentOffset = 0;
     return line.words?.map((word) {
-      final wordStart = line.text.indexOf(word.text, currentOffset);
+      final wordStart = lyricWordOffset(line.text, word, currentOffset);
       if (wordStart == -1) {
         return WordMetrics(
           word: word,
@@ -261,24 +311,20 @@ class LineMetrics {
       currentOffset = wordEnd;
       final selection =
           TextSelection(baseOffset: wordStart, extentOffset: wordEnd);
-      Size wordSize(TextPainter painter) {
-        var width = 0.0;
-        var height = 0.0;
-        for (final box in painter.getBoxesForSelection(selection)) {
-          width += box.right - box.left;
-          final boxHeight = box.bottom - box.top;
-          if (boxHeight > height) height = boxHeight;
-        }
-        return Size(width, height);
-      }
-
-      final normal = wordSize(textPainter);
-      final active = wordSize(activeTextPainter);
+      // Preserve deferred row measurement for words without whitespace.
+      final clip = _whitespace.hasMatch(word.text);
+      final normal =
+          _selectionSize(textPainter, selection, clip ? metrics : null);
+      final active = _selectionSize(
+          activeTextPainter, selection, clip ? activeMetrics : null);
+      final gapWidth =
+          gap == null ? 0.0 : _selectionSize(textPainter, gap, metrics).width;
       return WordMetrics(
         word: word,
-        gapWidth: gap == null ? 0 : _gapWidth(textPainter, metrics, gap),
-        highlightGapWidth:
-            gap == null ? 0 : _gapWidth(activeTextPainter, activeMetrics, gap),
+        gapWidth: gapWidth,
+        highlightGapWidth: gap == null
+            ? gapWidth
+            : _selectionSize(activeTextPainter, gap, activeMetrics).width,
         width: normal.width,
         height: normal.height,
         highlightWidth: active.width,

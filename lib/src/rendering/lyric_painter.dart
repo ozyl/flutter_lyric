@@ -254,17 +254,18 @@ class _ParagraphPainter {
         _transitionColor(style.textStyle, style.activeTextStyle, activity));
     final effects = style.preset.wordEffects;
     final hasHighlight = style.preset.highlight.enabled;
-    final usesWordEffects =
-        row != null && (row.layout.fixed || effects.enabled);
     final canHighlight = hasHighlight &&
         highlightOpacity > 0 &&
         (row != null ||
             isActive ||
             (index == switchState.exitIndex &&
                 style.preset.lineTransition.enabled));
+    final useWordPainter = row != null &&
+        highlightOpacity > 0 &&
+        row.layout.usesWordPainter(index);
     var highlightWidth = double.infinity;
     if (canHighlight &&
-        !usesWordEffects &&
+        !useWordPainter &&
         (row != null || isActive) &&
         metric.words?.isNotEmpty == true) {
       highlightWidth = row == null
@@ -273,7 +274,7 @@ class _ParagraphPainter {
               .highlightWidth(index, isActive, source!.positionFor(index));
     }
     final drawHighlighted = canHighlight && highlightWidth > 0;
-    if (!drawHighlighted || usesWordEffects) {
+    if (!drawHighlighted || useWordPainter) {
       _applyColor(painter, layout.fixed ? style.activeTextStyle : baseStyle,
           targetColor);
     }
@@ -282,9 +283,8 @@ class _ParagraphPainter {
     final switchOffset = row == null
         ? _applyStandaloneScale(canvas, metric, index, painter)
         : 0.0;
-    if (usesWordEffects &&
+    if (useWordPainter &&
         source != null &&
-        highlightOpacity > 0 &&
         (hasHighlight ||
             (effects.lift > 0 &&
                 effects.liftDuration > Duration.zero &&
@@ -350,6 +350,7 @@ void _drawHighlightColors(
   Canvas canvas,
   List<ui.LineMetrics> metrics,
   Rect bounds, {
+  required TextDirection textDirection,
   double highlightTotalWidth = 0,
   double animationOpacity = 1.0,
   Color? baseColor,
@@ -381,10 +382,14 @@ void _drawHighlightColors(
         )
       : grad;
   final extraFadeWidth = highlight.tailFadeWidth;
-  late final fade = LinearGradient(colors: [
-    gradient.colors.last,
-    colorWithOpacity(gradient.colors.last, 0)
-  ]);
+  // The fade meets the right edge of the painted prefix. A directional
+  // gradient in RTL can put its first color at that edge.
+  late final edgeColor = gradient.begin.resolve(textDirection).x >
+          gradient.end.resolve(textDirection).x
+      ? gradient.colors.first
+      : gradient.colors.last;
+  late final fade =
+      LinearGradient(colors: [edgeColor, colorWithOpacity(edgeColor, 0)]);
 
   const pad = 2;
   // These rectangles only supply colors; the text mask supplies all glyph
@@ -436,7 +441,7 @@ void _drawHighlightColors(
       );
       drawSegment(
         Rect.fromLTRB(bounds.left, paintTop, bounds.right, paintBottom),
-        gradient.createShader(rect),
+        gradient.createShader(rect, textDirection: textDirection),
       );
       accWidth += line.width;
       continue;
@@ -460,7 +465,7 @@ void _drawHighlightColors(
           solidEnd >= line.width ? bounds.right : solidRect.right,
           paintBottom,
         ),
-        gradient.createShader(solidRect),
+        gradient.createShader(solidRect, textDirection: textDirection),
       );
     }
 
@@ -529,6 +534,7 @@ void _drawHighlightedText(
   }
   if (nonOverlapping) {
     _drawHighlightColors(highlight, canvas, metrics, bounds,
+        textDirection: maskPainter.textDirection!,
         highlightTotalWidth: highlightTotalWidth,
         animationOpacity: animationOpacity,
         baseColor: baseColor);
@@ -538,6 +544,7 @@ void _drawHighlightedText(
   canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.srcIn);
   canvas.drawRect(bounds, Paint()..color = baseColor);
   _drawHighlightColors(highlight, canvas, metrics, bounds,
+      textDirection: maskPainter.textDirection!,
       highlightTotalWidth: highlightTotalWidth,
       animationOpacity: animationOpacity);
   canvas.restore();

@@ -33,12 +33,14 @@ class LyricWordSegment {
   final Duration end;
   final List<ui.TextBox> boxes;
   final List<Rect> clips;
+  final bool canJoin;
   late final Path clipPath = _pathFor(clips);
   late final Rect bounds = _boundsFor(clips);
   late final double highlightWidth =
       boxes.fold<double>(0, (sum, box) => sum + box.right - box.left);
   LyricWordSegment(this.startOffset, this.endOffset, this.start, this.end,
-      this.boxes, this.clips);
+      this.boxes, this.clips,
+      {this.canJoin = false});
 
   double progress(Duration position) => position < start
       ? 0
@@ -52,7 +54,7 @@ class LyricWordLine {
   final LyricLine source;
   final ResolvedWordStyle style;
   final double width;
-  final Duration? inferredEnd;
+  final Duration? nextLineStart;
   late final TextPainter text;
   final bool _ownsParagraphs;
   TextPainter? translation;
@@ -67,7 +69,7 @@ class LyricWordLine {
   late final double height;
   late final double translationY;
 
-  LyricWordLine(this.source, this.style, this.width, this.inferredEnd,
+  LyricWordLine(this.source, this.style, this.width, this.nextLineStart,
       {TextPainter? paragraph, TextPainter? translationParagraph})
       : _ownsParagraphs = paragraph == null {
     text = paragraph ?? _painter(source.text, style.text);
@@ -158,44 +160,101 @@ class LyricWordLine {
     return result;
   }
 
+  List<ui.TextBox> _wordBoxes(int begin, String part) {
+    final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: begin, extentOffset: begin + part.length));
+    if (boxes.length < 2 ||
+        !boxes.any((box) => box.direction == TextDirection.rtl)) {
+      return boxes;
+    }
+    // A visual box may merge logically separate runs (A and 12 in Aא12).
+    // Read graphemes from the shaped paragraph in source order and coalesce
+    // only neighbors that also touch in their direction of advance.
+    final ordered = <ui.TextBox>[];
+    var start = begin;
+    var end = begin;
+    for (final cluster in part.characters) {
+      end += cluster.length;
+      final glyphs = text.getBoxesForSelection(
+          TextSelection(baseOffset: start, extentOffset: end));
+      // A partial ligature may have no selection until the full glyph is in
+      // range. Keep its start for the next grapheme.
+      if (glyphs.isEmpty) continue;
+      start = end;
+      for (final box in glyphs) {
+        if (ordered.isNotEmpty) {
+          final last = ordered.last;
+          if (last.direction == box.direction &&
+              last.top == box.top &&
+              last.bottom == box.bottom &&
+              last.end == box.start) {
+            ordered.last = ui.TextBox.fromLTRBD(
+                math.min(last.left, box.left),
+                box.top,
+                math.max(last.right, box.right),
+                box.bottom,
+                box.direction);
+            continue;
+          }
+        }
+        ordered.add(box);
+      }
+    }
+    return ordered;
+  }
+
   List<LyricWordSegment> _computeSegments() {
     final result = <LyricWordSegment>[];
-    void add(int begin, int end, Duration start, Duration finish) {
-      final boxes = text.getBoxesForSelection(
-          TextSelection(baseOffset: begin, extentOffset: end));
-      result.add(LyricWordSegment(begin, end, start, finish, boxes,
-          boxes.map(_clipGeometry.clipFor).toList()));
+    void add(int begin, String part, Duration start, Duration finish) {
+      final end = begin + part.length;
+      final selection = _wordBoxes(begin, part);
+      final clips = selection.map(_clipGeometry.clipFor).toList();
+      // Retain the original mask for overhang, but do not let invisible
+      // whitespace at a soft wrap advance the highlight.
+      // A standalone space (including simulated timing) has no glyph whose
+      // progress could change, and must keep its original mask geometry.
+      final trimmed = part.trim();
+      final boxes = trimmed.isNotEmpty && part.contains(_whitespace)
+          ? selection
+              .map((box) => visibleLyricBox(_clipGeometry.rows, box))
+              .toList()
+          : selection;
+      result.add(LyricWordSegment(begin, end, start, finish, boxes, clips,
+          canJoin: clips.length == 1 &&
+              !clips.single.isEmpty &&
+              trimmed.length == part.length));
     }
 
     final words = source.words;
+    final header = source.end;
+    final inferredEnd =
+        header != null && header >= source.start ? header : nextLineStart;
     if (words != null && words.isNotEmpty) {
       var offset = 0;
       for (var i = 0; i < words.length; i++) {
         final word = words[i];
         if (word.text.isEmpty) continue;
-        final begin = source.text.indexOf(word.text, offset);
+        final begin = lyricWordOffset(source.text, word, offset);
         if (begin < 0) continue;
         offset = begin + word.text.length;
-        final next = i + 1 < words.length ? words[i + 1].start : inferredEnd;
-        final end = word.end ?? next ?? word.start;
-        add(begin, offset, word.start, end < word.start ? word.start : end);
+        final end = resolvedWordEnd(source, i, nextLineStart);
+        add(begin, word.text, word.start, end);
       }
     } else if (style.effects.simulateTiming &&
         inferredEnd != null &&
-        inferredEnd! > source.start) {
+        inferredEnd > source.start) {
       final clusters = source.text.characters.toList();
-      final duration = (inferredEnd! - source.start).inMicroseconds;
+      final duration = (inferredEnd - source.start).inMicroseconds;
       var offset = 0;
       for (var i = 0; i < clusters.length; i++) {
-        final end = offset + clusters[i].length;
         add(
             offset,
-            end,
+            clusters[i],
             source.start +
                 Duration(microseconds: duration * i ~/ clusters.length),
             source.start +
                 Duration(microseconds: duration * (i + 1) ~/ clusters.length));
-        offset = end;
+        offset += clusters[i].length;
       }
     }
     return result;
@@ -296,6 +355,17 @@ Path _pathFor(List<Rect> clips) {
 Rect _boundsFor(List<Rect> clips) =>
     clips.isEmpty ? Rect.zero : clips.reduce((a, b) => a.expandToInclude(b));
 
+final _whitespace = RegExp(r'\s');
+
+ui.TextBox visibleLyricBox(List<ui.LineMetrics> rows, ui.TextBox box) {
+  if (rows.isEmpty) return box;
+  final row = rows[lyricRowForBox(rows, box)];
+  final right = row.left + row.width;
+  if (box.left >= row.left && box.right <= right) return box;
+  return ui.TextBox.fromLTRBD(box.left.clamp(row.left, right), box.top,
+      box.right.clamp(row.left, right), box.bottom, box.direction);
+}
+
 int lyricRowForBox(List<ui.LineMetrics> rows, ui.TextBox box) {
   var nearest = 0;
   var distance = double.infinity;
@@ -321,31 +391,40 @@ class _LyricWordClips {
             TextSelection(baseOffset: 0, extentOffset: content.length));
 
   List<Rect> _computeRowClips() {
-    final lefts = List<double>.filled(rows.length, double.infinity);
-    final rights = List<double>.filled(rows.length, double.negativeInfinity);
+    final runs = List<Rect?>.filled(rows.length, null);
     for (final box in fullBoxes) {
       final row = lyricRowForBox(rows, box);
-      lefts[row] = math.min(lefts[row], box.left);
-      rights[row] = math.max(rights[row], box.right);
+      final rect = box.toRect();
+      runs[row] = runs[row]?.expandToInclude(rect) ?? rect;
     }
     final pad = text.preferredLineHeight;
+    var top = -pad;
     return List<Rect>.generate(rows.length, (row) {
-      // Shared non-antialiased boundaries preserve glyph coverage/overhang.
-      final top = row == 0
-          ? -pad
-          : (rows[row - 1].baseline +
-                  rows[row - 1].descent +
-                  rows[row].baseline -
-                  rows[row].ascent) /
-              2;
-      final bottom = row == rows.length - 1
-          ? text.height + pad
-          : (rows[row].baseline +
-                  rows[row].descent +
-                  rows[row + 1].baseline -
-                  rows[row + 1].ascent) /
-              2;
-      return Rect.fromLTRB(lefts[row], top, rights[row], bottom);
+      final run = runs[row];
+      var bottom = text.height + pad;
+      if (row + 1 < rows.length) {
+        final current = rows[row];
+        final next = rows[row + 1];
+        bottom =
+            (current.baseline + current.descent + next.baseline - next.ascent) /
+                2;
+        // A tight TextStyle.height can put the line edge through a
+        // descender. Keep the usual edge when it clears the font run by a
+        // pixel. Otherwise split the available gap or, for overlapping font
+        // boxes, keep the descent and its antialiasing with the upper row.
+        if (run != null && bottom < run.bottom + 1) {
+          final below = runs[row + 1];
+          final edge = below != null && below.top >= run.bottom
+              ? (run.bottom + below.top) / 2
+              : run.bottom + 1;
+          bottom = math.max(bottom, math.min(edge, next.baseline));
+        }
+      }
+      final clip = Rect.fromLTRB(run?.left ?? double.infinity, top,
+          run?.right ?? double.negativeInfinity, bottom);
+      // Use one shared edge so cutouts never overlap or leave a gap.
+      top = bottom;
+      return clip;
     });
   }
 

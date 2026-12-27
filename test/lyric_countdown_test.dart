@@ -65,6 +65,154 @@ void main() {
         isEmpty);
   });
 
+  test('an explicit zero-length line marks silence without shortening vocals',
+      () {
+    for (final doc in [
+      LyricDocument(lines: [line(1, end: 1), line(10)]),
+      TtmlParser().parse('<tt><body><p begin="1s" dur="0s">A</p>'
+          '<p begin="10s">B</p></body></tt>'),
+    ]) {
+      final gap = LyricGapTimeline(doc).at(seconds(8), config);
+      expect(gap?.start, seconds(1));
+      expect(gap?.end, seconds(10));
+      expect(gap?.nextIndex, 1);
+    }
+    for (final first in [
+      line(1),
+      line(1, end: 0),
+      LyricLine(start: seconds(1), end: seconds(1), text: 'A', words: [
+        LyricWord(text: 'A', start: seconds(1)),
+      ]),
+      LyricLine(start: seconds(1), end: seconds(1), text: 'A', words: [
+        LyricWord(text: 'A', start: seconds(1), end: seconds(9)),
+      ]),
+    ]) {
+      final timeline =
+          LyricGapTimeline(LyricDocument(lines: [first, line(10)]));
+      expect(timeline.at(seconds(8), config), isNull);
+    }
+  });
+
+  testWidgets('simulated words cannot fill an explicit zero-length line',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [line(0, end: 0), line(10)]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: LyricPresets.appleMusic));
+    expect(session(tester).layout!.wordLine(0, true).segments, isEmpty);
+  });
+
+  test('a missing end cannot shorten another word across the next line', () {
+    final docs = [
+      LyricDocument.parse('[00:00]A<00:08>B\n[00:02]C<00:03>\n[00:09]D'),
+      LyricDocument.parse(
+          '<tt><body><p begin="0s">'
+          '<span begin="0s" end="8s">A</span><span begin="1s">B</span></p>'
+          '<p begin="2s" end="3s">C</p><p begin="9s">D</p></body></tt>',
+          parser: TtmlParser()),
+    ];
+    for (final doc in docs) {
+      expect(doc.lines.first.end, isNull);
+      final timeline = LyricGapTimeline(doc);
+      expect(timeline.gaps.single.start, seconds(8));
+      expect(timeline.at(seconds(7), config), isNull);
+    }
+  });
+
+  for (final preset in [LyricPresets.cinema, LyricPresets.aurora]) {
+    testWidgets(
+        'an open out-of-order TTML word keeps ${preset.displayMode} active',
+        (tester) async {
+      final controller = LyricController()
+        ..load(
+            '<tt><body><p><span begin="8s">A</span>'
+            '<span begin="1s" end="2s">B</span></p>'
+            '<p begin="10s">C</p></body></tt>',
+            parser: LyricParser.withTtml())
+        ..setPosition(const Duration(milliseconds: 8050));
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(host(controller, preset: preset));
+      final view = session(tester);
+      expect(view.hasCountdown, isFalse);
+      expect(view.activeIndex, 0);
+      expect(controller.activeLine!.end, isNull);
+      final first = view.layout!.wordLine(0, true).segments.first;
+      expect(first.progress(seconds(9)), .5);
+      controller.setPosition(seconds(10));
+      await tester.pump();
+      expect(view.activeIndex, 1);
+    });
+  }
+
+  for (final duration in [0, 100, 8500]) {
+    test('countdown respects the later of word and ${duration}ms header', () {
+      for (final input in [
+        '[1000,$duration]A(1000,8000)\n[10000,500]B(10000,500)',
+        '[1000,$duration](1000,8000,0)A\n[10000,500](10000,500,0)B',
+        '[1000,$duration]<0,8000,0>A\n[10000,500]<0,500,0>B',
+      ]) {
+        final doc = LyricDocument.parse(input);
+        final timeline = LyricGapTimeline(doc);
+        expect(doc.lines.first.end!.inMilliseconds, 1000 + duration);
+        expect(timeline.gaps.last.start.inMilliseconds,
+            duration > 8000 ? 1000 + duration : 9000,
+            reason: input);
+        expect(timeline.at(seconds(7), config), isNull);
+      }
+    });
+  }
+
+  test('TTML keeps paragraph times while countdown waits for the last vocal',
+      () {
+    final doc = TtmlParser().parse('<tt><body>'
+        '<p begin="0s" end="2s"><span begin="0s" end="8s">A</span>'
+        '<span begin="1s">B</span></p>'
+        '<p begin="3s" end="4s">C</p><p begin="15s">D</p></body></tt>');
+    expect(doc.lines.first.end, seconds(2));
+    final timeline = LyricGapTimeline(doc);
+    expect(timeline.gaps.single.start, seconds(8));
+    expect(timeline.at(seconds(7), config), isNull);
+    expect(timeline.at(seconds(8), config)!.nextIndex, 2);
+  });
+
+  testWidgets('Cinema keeps a word visible past a short line header on seek',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[1000,100]A(1000,8000)\n[12000,500]B(12000,500)')
+      ..setPosition(seconds(7));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: LyricPresets.cinema));
+    final view = session(tester);
+    for (final position in [7, 9, 8]) {
+      controller.setPosition(seconds(position));
+      await tester.pump();
+      expect(view.hasCountdown, position == 9);
+      expect(view.activeIndex, position == 9 ? -1 : 0);
+    }
+  });
+
+  test('open words use later adjacent starts before falling back to line times',
+      () {
+    final doc = TtmlParser().parse('<tt><body>'
+        '<p begin="0s" end="2s"><span begin="3s">A</span>'
+        '<span begin="4s" end="5s">B</span></p>'
+        '<p begin="12s">C</p></body></tt>');
+    final timeline = LyricGapTimeline(doc);
+    expect(timeline.gaps.single.start, seconds(5));
+    expect(timeline.at(seconds(10), config)!.nextIndex, 1);
+  });
+
+  test('a short overlapping line cannot start a gap before a later word', () {
+    final doc = TtmlParser().parse('<tt><body>'
+        '<p begin="0s" end="2s"><span begin="0s">A</span>'
+        '<span begin="8s">B</span></p>'
+        '<p begin="3s" end="4s">C</p><p begin="12s">D</p></body></tt>');
+    final timeline = LyricGapTimeline(doc);
+    expect(timeline.at(seconds(7), config), isNull);
+    expect(timeline.gaps.single.start, seconds(8));
+    expect(timeline.at(seconds(10), config)!.nextIndex, 2);
+  });
+
   test('duration is the minimum gap and is independent of dot count', () {
     final timeline = LyricGapTimeline(song());
     const countdown =

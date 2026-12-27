@@ -12,15 +12,26 @@ import 'test_support.dart' as support;
 // Independent grouped-color reference. A neutral mask receives the complete
 // base/highlight color field, then a separate layer resamples the float. This
 // deliberately retains the expensive composition to check the fused path.
-void reference(Canvas canvas, LyricWordLine line, LyricHighlight highlight,
-    Color base, double progress, double activity, double Function(int) lift,
-    {bool floating = true}) {
-  final segment = line.segments.single;
+void reference(
+    Canvas canvas,
+    LyricWordLine line,
+    LyricHighlight highlight,
+    Color base,
+    double uniformProgress,
+    double activity,
+    double Function(int) lift,
+    {bool floating = true,
+    Duration? position}) {
   final slices = floating
       ? line.characters
       : [
-          LyricWordCharacter(
-              0, 0, line.source.text.length, segment.clips, segment)
+          for (var i = 0; i < line.segments.length; i++)
+            LyricWordCharacter(
+                i,
+                line.segments[i].startOffset,
+                line.segments[i].endOffset,
+                line.segments[i].clips,
+                line.segments[i])
         ];
   final bounds =
       (Offset.zero & line.text.size).inflate(line.text.preferredLineHeight);
@@ -37,6 +48,9 @@ void reference(Canvas canvas, LyricWordLine line, LyricHighlight highlight,
   canvas.restore();
   for (final character in slices) {
     if (character.clips.isEmpty) continue;
+    final segment = character.segment!;
+    final progress =
+        position == null ? uniformProgress : segment.progress(position);
     final path = Path();
     for (final clip in character.clips) {
       path.addRect(clip);
@@ -74,7 +88,8 @@ void reference(Canvas canvas, LyricWordLine line, LyricHighlight highlight,
       end: gradient.end,
       tileMode: gradient.tileMode,
       transform: gradient.transform,
-    ).createShader(segment.bounds);
+    ).createShader(Offset.zero & line.text.size,
+        textDirection: line.style.direction);
     final paint = Paint()
       ..isAntiAlias = false
       ..shader = shader;
@@ -153,26 +168,163 @@ Future<Uint8List> render(
   return pixels!;
 }
 
-void expectCoverage(Uint8List actual, Uint8List expected, String context) {
+void expectCoverage(Uint8List actual, Uint8List expected, String context,
+    {bool resampledSolidFade = false}) {
+  expect(actual.length, expected.length, reason: context);
   var differences = 0;
-  var maximum = 0.0;
+  var maximum = 0;
   for (var i = 0; i < actual.length; i++) {
-    final channel = i % 4;
-    final a = channel == 3
-        ? actual[i].toDouble()
-        : actual[i] * actual[i - channel + 3] / 255;
-    final e = channel == 3
-        ? expected[i].toDouble()
-        : expected[i] * expected[i - channel + 3] / 255;
-    final difference = (a - e).abs();
+    // rawRgba already premultiplies RGB by alpha. Weighting it again can
+    // amplify rounding differences between the two compositing paths.
+    final difference = (actual[i] - expected[i]).abs();
     if (difference > 2) differences++;
     if (difference > maximum) maximum = difference;
   }
+  // The reference rounds the solid fade on a separate 8-bit layer before
+  // resampling the floating glyph. Allow one extra step in one channel.
+  if (resampledSolidFade && differences == 1 && maximum == 3) return;
   expect(differences, 0,
       reason: '$context: $differences channels differ, max=$maximum');
 }
 
 void main() {
+  test('only one channel of a resampled solid fade may round by three', () {
+    void check(List<int> deltas, {bool fade = true}) {
+      expectCoverage(Uint8List.fromList(deltas), Uint8List(deltas.length),
+          'synthetic RGBA',
+          resampledSolidFade: fade);
+    }
+
+    check([2, 3, 1, 0]);
+    final fails = throwsA(isA<TestFailure>());
+    expect(() => check([0, 3, 0, 0], fade: false), fails);
+    expect(() => check([0, 3, 3, 0]), fails);
+    expect(() => check([0, 4, 0, 0]), fails);
+  });
+
+  test('overlapping font boxes keep one shared edge below the first descent',
+      () {
+    // Compress Ahem to make the natural selection boxes overlap, as they do
+    // for fonts with a taller natural line height than the configured line height.
+    final layout = appleLayout(
+        LyricDocument.parse('[0,3000]yjg (0,1000)be(2000,1000)'),
+        quiet.copyWith(
+            textStyle:
+                const TextStyle(fontFamily: 'Ahem', fontSize: 42, height: .95)),
+        210);
+    addTearDown(layout.dispose);
+    final line = layout.wordLine(0, true);
+    final upper = line.segments.first;
+    final lower = line.segments.last;
+    final edge = upper.clips.first.bottom;
+    expect(edge, greaterThanOrEqualTo(upper.boxes.first.bottom));
+    expect(edge, lower.clips.first.top);
+    expect(edge, line.characters.first.clips.first.bottom);
+    expect(edge, line.characters.last.clips.first.top);
+  });
+
+  testWidgets('a lifted word keeps its descenders above a resting wrapped row',
+      (tester) async {
+    const white = Color(0xFFFFFFFF);
+    // Ahem has square glyphs. Extend their ink slightly below the font box
+    // to reproduce the overhang of a bold y, j or g on a tight baseline.
+    const style = TextStyle(
+        fontFamily: 'Ahem',
+        fontSize: 42,
+        height: 1.1,
+        color: white,
+        shadows: [Shadow(color: white, offset: Offset(0, 1))]);
+    final controller = LyricController(
+        initialPosition: const Duration(seconds: 1),
+        document: LyricDocument(lines: [
+          LyricLine(start: Duration.zero, text: 'yjg be', words: const [
+            LyricWord(
+                text: 'yjg ', start: Duration.zero, end: Duration(seconds: 1)),
+            LyricWord(
+                text: 'be',
+                start: Duration(seconds: 2),
+                end: Duration(seconds: 3)),
+          ]),
+        ]));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller,
+        size: const Size(200, 240),
+        preset: const LyricPreset(
+            displayMode: LyricDisplayMode.activeLine,
+            activeTextStyle: style,
+            textAlign: TextAlign.start,
+            highlight: LyricHighlight.solid(white),
+            wordEffects: LyricWordEffects(lift: 3))));
+    final s = support.session(tester);
+    final line = s.layout!.wordLine(0, true);
+    final rows = line.text.computeLineMetrics();
+    expect(rows, hasLength(2));
+    expect(s.wordPopLift(0, line.segments.first), 3);
+    expect(s.wordPopLift(0, line.segments.last), 0);
+    final first = line.segments.first.clips.first;
+    final second = line.segments.last.clips.first;
+    expect(first.bottom, second.top);
+
+    // Compare to two unrestricted paragraphs, independent of the clip math.
+    TextPainter row(String text) {
+      final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      addTearDown(() => disposeTextPainter(painter));
+      return painter;
+    }
+
+    final top = row('yjg');
+    final bottom = row('be');
+    for (final scale in [1.0, 2.0, 2.75]) {
+      final actual = await render(
+          tester, (c) => LyricWordPainter(s).paint(c, line, 0, 1), scale);
+      final expected = await render(tester, (c) {
+        top.paint(c, const Offset(0, -3));
+        bottom.paint(c, Offset(0, rows.last.baseline - rows.first.baseline));
+      }, scale);
+      expectCoverage(actual, expected, 'scale=$scale');
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('splitting a lyric into timed words preserves its gradient',
+      (tester) async {
+    const text = 'you just go';
+    const end = Duration(seconds: 1);
+    const highlight = LyricHighlight.gradient(
+        LinearGradient(colors: [Color(0xFF88FCFF), Color(0xFFE7C2FF)]),
+        tailFadeWidth: 14);
+    final controller = LyricController(initialPosition: end);
+    addTearDown(controller.dispose);
+    Future<Uint8List> frame(List<String> parts, bool floating) async {
+      controller.loadDocument(LyricDocument(lines: [
+        LyricLine(start: Duration.zero, text: text, words: [
+          for (final part in parts)
+            LyricWord(text: part, start: Duration.zero, end: end),
+        ]),
+      ]));
+      controller.setPosition(end);
+      await tester.pumpWidget(host(controller,
+          style: quiet.copyWith(
+              highlight: highlight,
+              wordLift: 3,
+              characterFloatAmplitude: floating ? 1 : 0)));
+      final s = session(tester);
+      final line = s.layout!.wordLine(0, true);
+      expect(line.segments, hasLength(parts.length));
+      return render(tester, (c) => LyricWordPainter(s).paint(c, line, 0, 1), 2);
+    }
+
+    for (final floating in [false, true]) {
+      final whole = await frame([text], floating);
+      final split = await frame(['you ', 'just ', 'go'], floating);
+      expectCoverage(split, whole, 'floating=$floating');
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final text in ['AAAA AAAA AAAA AAAA', 'אבגד אבגד אבגד אבגד']) {
     for (final gradient in [false, true]) {
       for (final floating in [false, true]) {
@@ -251,7 +403,12 @@ void main() {
                           floating: floating),
                       scale);
                   expectCoverage(actual, expected,
-                      'base=$base, position=$position, scale=$scale');
+                      'base=$base, position=$position, scale=$scale',
+                      resampledSolidFade: !gradient &&
+                          floating &&
+                          tail > 0 &&
+                          position > 0 &&
+                          position < 1000);
                 }
               }
             }
@@ -261,6 +418,78 @@ void main() {
       }
     }
   }
+
+  testWidgets('Pulse shares only adjacent masks with equal color and lift',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      LyricLine(
+          text: 'ABCDEFGH',
+          start: Duration.zero,
+          end: const Duration(seconds: 2)),
+    ]));
+    addTearDown(controller.dispose);
+    await tester
+        .pumpWidget(support.host(controller, preset: LyricPresets.pulse));
+    final s = support.session(tester);
+    final line = s.layout!.wordLine(0, true);
+    expect(line.segments, hasLength(8));
+    for (final time in [0, 750, 825, 2000]) {
+      controller.setPosition(Duration(milliseconds: time));
+      final canvas = LayerCountingCanvas();
+      LyricWordPainter(s).paint(canvas, line, 0, 1);
+      // At 750ms the fourth letter starts at rest. At 825ms its tail and
+      // lift are independent of both the completed and untouched runs.
+      expect(canvas.layers, const {0: 1, 750: 2, 825: 3, 2000: 1}[time]);
+    }
+    // If a syllable ends before the lift does, its solid color alone
+    // cannot make it part of the preceding run.
+    controller.setPosition(const Duration(milliseconds: 750));
+    await tester.pumpWidget(support.host(controller,
+        preset: LyricPresets.pulse.copyWith(
+            wordEffects: const LyricWordEffects(
+                lift: 5,
+                simulateTiming: true,
+                liftDuration: Duration(milliseconds: 400)))));
+    final canvas = LayerCountingCanvas();
+    LyricWordPainter(s).paint(canvas, s.layout!.wordLine(0, true), 0, 1);
+    expect(canvas.layers, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('wrapped simulated words match per-segment composition',
+      (tester) async {
+    const base = Color(0x70408020);
+    final preset = LyricPresets.pulse.copyWith(
+        textStyle:
+            const TextStyle(fontFamily: 'Ahem', fontSize: 27.5, color: base));
+    final controller = LyricController()
+      ..load('[00:00]AAAA AAAA AAAA\n[00:02]Next');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+        support.host(controller, preset: preset, size: const Size(224, 300)));
+    final s = support.session(tester);
+    final line = s.layout!.wordLine(0, true);
+    expect(line.text.computeLineMetrics().length, greaterThan(1));
+    for (final ms in [0, 651, 1050, 1975]) {
+      final time = Duration(milliseconds: ms);
+      controller.setPosition(time);
+      for (final scale in [1.0, 2.75]) {
+        final actual = await render(
+            tester,
+            (c) => LyricWordPainter(s, baseColor: base).paint(c, line, 0, .65),
+            scale);
+        final expected = await render(
+            tester,
+            (c) => reference(c, line, preset.highlight, base, 0, .65,
+                (i) => s.wordPopLift(0, line.segments[i]),
+                floating: false, position: time),
+            scale);
+        expectCoverage(actual, expected, 'time=$ms, scale=$scale');
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('solid float uses one offscreen surface per grapheme',
       (tester) async {

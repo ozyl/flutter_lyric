@@ -91,15 +91,12 @@ class LyricGapTimeline {
   // playback, but count silence only after every known vocal has finished.
   static Duration _vocalEnd(LyricLine line, Duration nextStart) {
     final header = line.end;
-    final lineEnd = header != null && header > line.start ? header : null;
+    final lineEnd = header != null && header >= line.start ? header : null;
     final words = line.words;
     if (words == null || words.isEmpty) return lineEnd ?? nextStart;
     var latest = lineEnd;
-    for (final word in words) {
-      var end = word.end;
-      if (end == null || end < word.start) {
-        end = lineEnd != null && lineEnd > word.start ? lineEnd : nextStart;
-      }
+    for (var i = 0; i < words.length; i++) {
+      final end = resolvedWordEnd(line, i, nextStart);
       if (latest == null || end > latest) latest = end;
     }
     return latest == null || latest < line.start ? nextStart : latest;

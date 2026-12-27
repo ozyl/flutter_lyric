@@ -125,9 +125,27 @@ class PositionedLyricWord extends LyricWord {
 
 // Text order can differ from playback order. An open word needs a later
 // boundary, while an explicit zero duration means an instant highlight.
-Duration? lyricWordEnd(LyricWord word, Duration? nextStart) =>
-    word.end ??
-    (nextStart != null && nextStart > word.start ? nextStart : null);
+Duration? lyricWordEnd(LyricWord word, Duration? nextStart) {
+  final end = word.end;
+  if (end != null && end >= word.start) return end;
+  return nextStart != null && nextStart > word.start ? nextStart : null;
+}
+
+// Resolve open words identically for the countdown and both paint paths.
+// Only the next distinct line bounds this line. If it has already started,
+// a word with no later boundary highlights instantly.
+Duration resolvedWordEnd(LyricLine line, int index, Duration? nextLine) {
+  final words = line.words!;
+  final word = words[index];
+  final next = index + 1 < words.length ? words[index + 1].start : null;
+  final timedEnd = lyricWordEnd(word, next);
+  if (timedEnd != null) return timedEnd;
+  final header = line.end;
+  if (header != null && header > line.start && header > word.start) {
+    return header;
+  }
+  return nextLine != null && nextLine > word.start ? nextLine : word.start;
+}
 
 int lyricWordOffset(String text, LyricWord word, int from) {
   // Apps can reuse a parsed word in a different line.
