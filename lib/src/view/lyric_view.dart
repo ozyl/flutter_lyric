@@ -4,11 +4,11 @@ import '../controller/lyric_controller.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
 import '../preset/lyric_preset_scope.dart';
-import '../rendering/lyric_viewport.dart';
 import '../rendering/edge_fade.dart';
 import '../rendering/resolved_preset.dart';
 import 'lyric_details.dart';
 import 'lyric_view_session.dart';
+import 'lyric_viewport.dart';
 
 /// A lyric viewport. Size it with normal Flutter layout widgets. A preset
 /// switches appearance, interaction and presentation builders together.
@@ -66,8 +66,6 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
     _session.onLineTap = widget.onLineTap;
     _session.onSelectionChanged = widget.onSelectionChanged;
     _session.onFollowChanged = widget.onFollowChanged;
-    // ignore: deprecated_member_use
-    _session.connection.enabled = TickerMode.of(context);
     final media = context.dependOnInheritedWidgetOfExactType<MediaQuery>();
     // Keep bare Flutter 2 hosts (without MediaQuery) at their native resolution.
     // ignore: deprecated_member_use

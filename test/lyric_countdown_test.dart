@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/model/lyric_gap.dart';
-import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
+import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'test_support.dart';
 
 Duration seconds(int value) => Duration(seconds: value);

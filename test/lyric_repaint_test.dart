@@ -1,10 +1,43 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
-import 'package:flutter_lyric/src/rendering/lyric_viewport.dart';
+import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'test_support.dart';
 
 void main() {
+  testWidgets('settled rows reuse geometry while word progress stays live',
+      (tester) async {
+    final controller = LyricController(
+        document: lines(), initialPosition: const Duration(seconds: 3));
+    addTearDown(controller.dispose);
+    final preset = quietPreset.copyWith(
+        highlight: const LyricHighlight.solid(Color(0xFF55CCEE)));
+    Future<void> show(Size size) =>
+        tester.pumpWidget(host(controller, preset: preset, size: size));
+    await show(const Size(400, 240));
+    final state = session(tester);
+    final rows = state.paintRows;
+    final width = state.highlightWidth;
+    controller.setPosition(const Duration(milliseconds: 3500));
+    await tester.pump();
+    expect(state.paintRows, same(rows));
+    expect(state.highlightWidth, greaterThan(width));
+    controller.setPosition(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    final next = state.paintRows;
+    expect(next, isNot(same(rows)));
+    expect(next.singleWhere((row) => row.active).index, 4);
+    await show(const Size(400, 300));
+    final resized = state.paintRows;
+    expect(resized, isNot(same(next)));
+    expect(resized.singleWhere((row) => row.active).bounds.center.dy,
+        closeTo(quietPreset.activeAnchor.resolve(300), .001));
+    state.beginBrowsing();
+    expect(state.paintRows, isNot(same(resized)));
+    controller.clear();
+    expect(state.paintRows, isEmpty);
+  });
+
   testWidgets('plain LRC skips progress paints but keeps line transitions',
       (tester) async {
     final controller = LyricController()..load('[00:00]First\n[00:08]Second');
@@ -34,6 +67,43 @@ void main() {
     expect(state.activity(1), inExclusiveRange(0, 1));
     await tester.pumpAndSettle();
     expect(state.activity(1), 1);
+  });
+
+  testWidgets(
+      'timed words skip progress paints only in views without word visuals',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    final plain = LyricPresets.moss.copyWith(
+        highlight: const LyricHighlight.none(),
+        lineTransition: LyricLineTransitions.paper);
+    final lifted = plain.copyWith(wordEffects: const LyricWordEffects(lift: 4));
+    await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Row(children: [
+          Expanded(child: LyricView(controller: controller, preset: plain)),
+          Expanded(child: LyricView(controller: controller, preset: lifted)),
+        ])));
+    await tester.pumpAndSettle();
+    final first = session(tester);
+    final second = session(tester, at: 1);
+    var samples = 0, plainUpdates = 0, liftedUpdates = 0;
+    controller.addListener(() => samples++);
+    first.addListener(() => plainUpdates++);
+    second.addListener(() => liftedUpdates++);
+    controller.setPosition(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(samples, 1);
+    expect(plainUpdates, 0);
+    expect(liftedUpdates, greaterThan(0));
+    final segment = second.layout!.wordLine(0, true).segments.single;
+    expect(second.wordPopLift(0, segment), greaterThan(0));
+
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    expect(first.activeIndex, 1);
+    expect(plainUpdates, greaterThan(0));
+    await tester.pumpAndSettle();
   });
 
   testWidgets(

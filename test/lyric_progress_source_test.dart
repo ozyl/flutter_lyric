@@ -38,6 +38,32 @@ Widget _view(LyricController controller, {bool enabled = true}) => MaterialApp(
     );
 
 void main() {
+  testWidgets('changing source mode alone retains the playback snapshot',
+      (tester) async {
+    final source = _ProgressSource()
+      ..currentPosition = const Duration(seconds: 1);
+    addTearDown(source.events.close);
+    final controller = LyricController(initialPosition: source.currentPosition)
+      ..load('[00:00]One');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+    final state = session(tester);
+    final before = controller.value;
+    var notifications = 0;
+    var repaints = 0;
+    controller.addListener(() => notifications++);
+    state.addListener(() => repaints++);
+    controller.progressSource = source;
+    controller.progressSource = null;
+    expect(controller.value, same(before));
+    expect(notifications, 0);
+    expect(repaints, 0);
+    source.currentPosition = const Duration(seconds: 2);
+    controller.progressSource = source;
+    expect(notifications, 1);
+    expect(controller.position, source.currentPosition);
+  });
+
   testWidgets('multiple source events before layout follow the new document',
       (tester) async {
     final source = _ProgressSource();

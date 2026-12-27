@@ -6,31 +6,141 @@ import 'lyric_layout.dart';
 import 'line_metrics.dart';
 import 'line_transition.dart';
 import 'resolved_preset.dart';
-import '../view/lyric_view_session.dart';
+import 'lyric_paint_source.dart';
 import 'lyric_word_painter.dart';
 
-/// Pure Canvas renderer: geometry/selection callbacks never run during paint.
+/// Composes a frame in canvas order. Viewport owners supply the clipped,
+/// transformed rows. A standalone layout can also be painted without a view.
 class LyricPainter {
-  final LyricViewSession? session;
-  int debugPaintedLines = 0;
   final LyricLayout layout;
   final int playIndex;
   final double scrollY;
+  final int? selectedIndex;
+  final LyricPaintSource? _source;
+  final _ParagraphPainter _text;
+  int debugPaintedLines = 0;
+
+  LyricPainter({
+    required this.layout,
+    required this.playIndex,
+    required this.scrollY,
+    double activeHighlightWidth = 0,
+    LyricLineSwitchState switchState = const LyricLineSwitchState(),
+    bool isSelecting = false,
+    this.selectedIndex,
+    LyricPaintSource? source,
+  })  : _source = source,
+        _text = _ParagraphPainter(
+            layout, playIndex, activeHighlightWidth, switchState, isSelecting);
+
+  // Standalone callers provide progress directly. In a view each painted
+  // row samples its own time, so culled rows need no word measurements.
+  double get activeHighlightWidth {
+    final source = _source;
+    if (source == null) return _text.activeHighlightWidth;
+    if (!layout.contains(playIndex)) return 0;
+    return layout.highlightWidth(
+        playIndex, true, source.positionFor(playIndex));
+  }
+
+  void paint(Canvas canvas, Size size) {
+    debugPaintedLines = 0;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    final source = _source;
+    if (source == null) {
+      _paintLayout(canvas, size);
+    } else {
+      _paintFrame(canvas, source, size);
+    }
+    canvas.restore();
+  }
+
+  void _paintLayout(Canvas canvas, Size size) {
+    final first = layout.lineAtOffset(scrollY, playIndex);
+    canvas.translate(layout.style.padding.left, 0);
+    final innerSize = Size(layout.contentWidth, size.height);
+    for (var i = first; i < layout.firstIndex + layout.metrics.length; i++) {
+      final y = layout.lineTop(i, playIndex) - scrollY;
+      if (y >= size.height) break;
+      debugPaintedLines++;
+      canvas.save();
+      canvas.translate(0, y);
+      drawLine(canvas, layout.metric(i), innerSize, i, selectedIndex == i);
+      canvas.restore();
+    }
+  }
+
+  void _paintFrame(Canvas canvas, LyricPaintSource source, Size size) {
+    final countdown = source.countdownPainter;
+    var paintedCountdown = false;
+    final pivot = layout.style.contentOffsetX(0, layout.contentWidth);
+    for (final row in source.paintRows) {
+      if (!paintedCountdown &&
+          countdown != null &&
+          row.index >= countdown.frame.nextIndex) {
+        countdown.paint(canvas, size);
+        paintedCountdown = true;
+      }
+      debugPaintedLines++;
+      final visual = row.visual;
+      final current = row.layout;
+      final metric = current.metric(row.index);
+      canvas.save();
+      canvas.translate(current.style.padding.left + visual.offset.dx,
+          row.top + visual.offset.dy);
+      canvas.translate(pivot, 0);
+      canvas.scale(visual.scale);
+      canvas.translate(-pivot, 0);
+      final layered = visual.opacity < 1 || row.sigma > 0;
+      if (layered) _saveRowLayer(canvas, row, metric);
+      canvas.translate(0, current.headroom);
+      _text.paint(canvas, metric, current.contentWidth, row.index,
+          selectedIndex == row.index,
+          row: row, source: source);
+      if (layered) canvas.restore();
+      canvas.restore();
+    }
+    if (!paintedCountdown) countdown?.paint(canvas, size);
+  }
+
+  void _saveRowLayer(Canvas canvas, LyricPaintRow row, LineMetrics metric) {
+    final current = row.layout;
+    final bounds = Rect.fromLTWH(0, 0, current.contentWidth,
+            current.getLineHeight(row.active, row.index))
+        .inflate(metric.textPainter.preferredLineHeight +
+            row.sigma * 3 +
+            current.headroom);
+    final paint = Paint()
+      ..color = colorWithOpacity(const Color(0xFFFFFFFF), row.visual.opacity);
+    if (row.sigma > 0) {
+      paint.imageFilter =
+          ui.ImageFilter.blur(sigmaX: row.sigma, sigmaY: row.sigma);
+    }
+    canvas.saveLayer(bounds, paint);
+  }
+
+  void drawLine(Canvas canvas, LineMetrics metric, Size size, int index,
+          bool isInAnchorArea, {bool isolated = false}) =>
+      _text.paint(canvas, metric, size.width, index, isInAnchorArea,
+          isolated: isolated);
+
+  double contentOffsetX(double contentWidth, double containerWidth) =>
+      layout.style.contentOffsetX(contentWidth, containerWidth);
+}
+
+/// Colors the main paragraph and translation after the compositor has placed
+/// the row. Standalone switch animations and prepared rows share this path.
+class _ParagraphPainter {
+  final LyricLayout layout;
+  final int playIndex;
   final double activeHighlightWidth;
   final LyricLineSwitchState switchState;
   final bool isSelecting;
-  final int? selectedIndex;
   ResolvedPreset get style => layout.style;
 
-  LyricPainter(
-      {required this.layout,
-      required this.playIndex,
-      required this.scrollY,
-      required this.activeHighlightWidth,
-      this.switchState = const LyricLineSwitchState(),
-      this.isSelecting = false,
-      this.selectedIndex,
-      this.session});
+  const _ParagraphPainter(this.layout, this.playIndex,
+      this.activeHighlightWidth, this.switchState, this.isSelecting);
 
   static Color? _textColor(TextStyle style) =>
       style.color ?? style.foreground?.color;
@@ -68,312 +178,16 @@ class LyricPainter {
     }
   }
 
-  void paint(Canvas canvas, Size size) {
-    if (session != null) {
-      _paintSession(canvas, size);
-      return;
-    }
-    final first = layout.lineAtOffset(scrollY, playIndex);
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.translate(style.padding.left, 0);
-    final innerSize = Size(layout.contentWidth, size.height);
-    for (var i = first; i < layout.firstIndex + layout.metrics.length; i++) {
-      final y = layout.lineTop(i, playIndex) - scrollY;
-      if (y >= size.height) break;
-      canvas.save();
-      canvas.translate(0, y);
-      drawLine(canvas, layout.metric(i), innerSize, i, selectedIndex == i);
-      canvas.restore();
-    }
-    canvas.restore();
-  }
-
-  void _paintSession(Canvas canvas, Size size) {
-    final state = session!;
-    debugPaintedLines = 0;
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    final countdown = state.countdownPainter;
-    var paintedCountdown = false;
-    for (final index in state.visibleIndices) {
-      if (!paintedCountdown &&
-          countdown != null &&
-          index >= countdown.frame.nextIndex) {
-        countdown.paint(canvas, size);
-        paintedCountdown = true;
-      }
-      final current = state.layoutFor(index)!;
-      final visual = state.visualState(index);
-      final sigma = state.blurFor(index);
-      if (visual.opacity <= 0 ||
-          !state
-              .lineRect(index)
-              .inflate(
-                  (sigma * 3 + style.preset.wordEffects.extent) * visual.scale)
-              .overlaps(Offset.zero & size)) {
-        continue;
-      }
-      debugPaintedLines++;
-      canvas.save();
-      canvas.translate(style.padding.left + visual.offset.dx,
-          state.lineTop(index) + visual.offset.dy);
-      canvas.translate(state.pivotX, 0);
-      canvas.scale(visual.scale);
-      canvas.translate(-state.pivotX, 0);
-      final bounds = Rect.fromLTWH(0, 0, current.contentWidth,
-              current.getLineHeight(state.paintsActive(index), index))
-          .inflate(current.metric(index).textPainter.preferredLineHeight +
-              sigma * 3 +
-              current.headroom);
-      final layered = visual.opacity < 1 || sigma > 0;
-      if (layered) {
-        final paint = Paint()
-          ..color = colorWithOpacity(const Color(0xFFFFFFFF), visual.opacity);
-        if (sigma > 0) {
-          paint.imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
-        }
-        canvas.saveLayer(bounds, paint);
-      }
-      canvas.translate(0, current.headroom);
-      drawLine(
-          canvas,
-          current.metric(index),
-          Size(current.contentWidth, size.height),
-          index,
-          selectedIndex == index);
-      if (layered) canvas.restore();
-      canvas.restore();
-    }
-    if (!paintedCountdown) countdown?.paint(canvas, size);
-    canvas.restore();
-  }
-
-  void _drawHighlightColors(
-    Canvas canvas,
-    List<ui.LineMetrics> metrics,
-    Rect bounds, {
-    double highlightTotalWidth = 0,
-    double animationOpacity = 1.0,
-    Color? baseColor,
-  }) {
-    if (highlightTotalWidth < 0 || animationOpacity <= 0) return;
-    final activeHighlightColor = style.preset.highlight.color;
-    final activeHighlightGradient = style.preset.highlight.gradient;
-    if (activeHighlightColor == null && activeHighlightGradient == null) {
-      return;
-    }
-
-    final highlightFullMode = highlightTotalWidth == double.infinity;
-    var accWidth = 0.0;
-
-    final grad = activeHighlightGradient ??
-        LinearGradient(colors: [activeHighlightColor!, activeHighlightColor]);
-
-    final opColors = animationOpacity < 1.0
-        ? grad.colors
-            .map((c) => colorWithOpacity(
-                c, (colorOpacity(c) * animationOpacity).clamp(0.0, 1.0)))
-            .toList()
-        : grad.colors;
-
-    final extraFadeWidth = style.preset.highlight.tailFadeWidth;
-    final fadeEndColor = colorWithOpacity(opColors.last, 0);
-
-    const pad = 2;
-    // These rectangles only supply colors; the text mask supplies all glyph
-    // antialiasing. AA on adjoining solid/fade rectangles would leave a seam.
-    final paint = Paint()
-      ..isAntiAlias = false
-      ..blendMode = baseColor == null ? BlendMode.srcOver : BlendMode.srcIn
-      ..colorFilter = baseColor == null
-          ? null
-          : ColorFilter.mode(baseColor, BlendMode.dstOver);
-    // dstOver places the constant base behind each shader sample *before*
-    // srcIn applies neutral glyph coverage. This preserves arbitrary alpha
-    // without another offscreen color group. Each pixel must be colored once;
-    // fill only the gaps and the unhighlighted suffixes with the base below.
-    final basePaint = Paint()
-      ..isAntiAlias = false
-      ..color = baseColor ?? const Color(0x00000000)
-      ..blendMode = BlendMode.srcIn;
-    var remainingTop = bounds.top;
-    var remainingLeft = bounds.left;
-    void drawBase(Rect rect) {
-      if (baseColor != null && !rect.isEmpty) canvas.drawRect(rect, basePaint);
-    }
-
-    void drawSegment(Rect rect, ui.Shader shader) {
-      paint.shader = shader;
-      canvas.drawRect(rect, paint);
-      remainingLeft = rect.right;
-    }
-
-    for (var line in metrics) {
-      final top = line.baseline - line.ascent;
-      final height = line.ascent + line.descent;
-      // Extend the outside edges beyond the glyph coverage. Keep wrapped rows
-      // adjacent so their color fields cannot overlap each other.
-      final paintTop = line == metrics.first ? bounds.top : top;
-      final paintBottom = line == metrics.last ? bounds.bottom : top + height;
-      final fadeEnd = highlightTotalWidth - accWidth;
-      if (!highlightFullMode && fadeEnd <= 0) break;
-      drawBase(
-          Rect.fromLTRB(bounds.left, remainingTop, bounds.right, paintTop));
-      remainingTop = paintBottom;
-      remainingLeft = bounds.left;
-      if (highlightFullMode) {
-        final rect = Rect.fromLTWH(
-          line.left - pad,
-          line.baseline - line.ascent,
-          line.width + pad,
-          line.ascent + line.descent,
-        );
-        drawSegment(
-          Rect.fromLTRB(bounds.left, paintTop, bounds.right, paintBottom),
-          LinearGradient(
-            colors: opColors,
-            stops: grad.stops,
-            begin: grad.begin,
-            end: grad.end,
-            tileMode: grad.tileMode,
-            transform: grad.transform,
-          ).createShader(rect),
-        );
-        accWidth += line.width;
-        continue;
-      }
-
-      final fadeWidth = extraFadeWidth > 0 ? extraFadeWidth : 0.0;
-      final fadeStart = fadeEnd - fadeWidth;
-      final solidEnd = fadeWidth > 0 ? fadeStart : fadeEnd;
-
-      if (solidEnd > 0) {
-        final solidRect = Rect.fromLTRB(
-          line.left - pad,
-          top,
-          line.left + solidEnd.clamp(0.0, line.width),
-          top + height,
-        );
-        drawSegment(
-          Rect.fromLTRB(
-            bounds.left,
-            paintTop,
-            solidEnd >= line.width ? bounds.right : solidRect.right,
-            paintBottom,
-          ),
-          LinearGradient(
-            colors: opColors,
-            stops: grad.stops,
-            begin: grad.begin,
-            end: grad.end,
-            tileMode: grad.tileMode,
-            transform: grad.transform,
-          ).createShader(solidRect),
-        );
-      }
-
-      if (fadeWidth > 0 && fadeStart < line.width) {
-        final fadeRect = Rect.fromLTRB(
-          line.left + fadeStart,
-          top,
-          line.left + fadeEnd,
-          top + height,
-        );
-        drawSegment(
-          Rect.fromLTRB(
-            fadeStart <= 0 ? bounds.left : fadeRect.left,
-            paintTop,
-            fadeEnd >= line.width ? bounds.right : fadeRect.right,
-            paintBottom,
-          ),
-          LinearGradient(colors: [opColors.last, fadeEndColor])
-              .createShader(fadeRect),
-        );
-      }
-
-      drawBase(
-          Rect.fromLTRB(remainingLeft, paintTop, bounds.right, paintBottom));
-
-      accWidth += line.width;
-
-      if (highlightTotalWidth <= accWidth) break;
-    }
-    drawBase(
-        Rect.fromLTRB(bounds.left, remainingTop, bounds.right, bounds.bottom));
-  }
-
-  void _drawHighlightedText(
-    Canvas canvas,
-    TextPainter maskPainter,
-    List<ui.LineMetrics> metrics,
-    Color baseColor, {
-    required double highlightTotalWidth,
-    required double animationOpacity,
-  }) {
-    // Rasterize the glyph coverage once. Compose base/highlight colors before
-    // applying that coverage, otherwise srcOver blends the AA edge twice and
-    // leaves a base-colored fringe. An opaque mask also keeps highlight alpha
-    // independent of the active text alpha (issue #41).
-    // Bound the offscreen surfaces to this paragraph, allowing for glyph
-    // overhang and antialiasing beyond the typographic line metrics.
-    final bounds = (Offset.zero & maskPainter.size)
-        .inflate(maskPainter.preferredLineHeight);
-    canvas.saveLayer(bounds, Paint());
-    maskPainter.paint(canvas, Offset.zero);
-    // Unusual line metrics can overlap vertically. Keep group composition in
-    // that case because independently replacing overlapping color fields would
-    // apply coverage twice. Compare the same edges used by drawSegment.
-    var nonOverlapping = true;
-    for (var i = 1; i < metrics.length; i++) {
-      final previous = metrics[i - 1];
-      if (metrics[i].baseline - metrics[i].ascent <
-          previous.baseline -
-              previous.ascent +
-              (previous.ascent + previous.descent)) {
-        nonOverlapping = false;
-        break;
-      }
-    }
-    if (nonOverlapping) {
-      _drawHighlightColors(canvas, metrics, bounds,
-          highlightTotalWidth: highlightTotalWidth,
-          animationOpacity: animationOpacity,
-          baseColor: baseColor);
-      canvas.restore();
-      return;
-    }
-    canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.srcIn);
-    canvas.drawRect(bounds, Paint()..color = baseColor);
-    _drawHighlightColors(canvas, metrics, bounds,
-        highlightTotalWidth: highlightTotalWidth,
-        animationOpacity: animationOpacity);
-    canvas.restore();
-    canvas.restore();
-  }
-
-  double handleSwitchAnimation(
+  double _applyStandaloneScale(
     Canvas canvas,
     LineMetrics metric,
     int index,
-    LyricLineSwitchState switchState,
     TextPainter painter,
-    Size size,
   ) {
-    if (session != null || style.preset.lineTransition.enabled != true) {
+    if (!style.preset.lineTransition.enabled) {
       return 0;
     }
-    double calcTranslateX(double contentWidth) {
-      var transX = 0.0;
-      if (style.preset.contentAlignment == LyricContentAlignment.center) {
-        transX = contentWidth / 2;
-      } else if (style.preset.contentAlignment == LyricContentAlignment.end) {
-        transX = contentWidth;
-      }
-      return transX;
-    }
-
-    final transX = calcTranslateX(painter.width);
+    final transX = style.contentOffsetX(0, painter.width);
     if (index == switchState.enterIndex) {
       final enterAnimationValue = switchState.enterAnimationValue;
       final fromHeight = metric.height;
@@ -384,7 +198,6 @@ class LyricPainter {
           1 - ((toHeight - fromHeight) / toHeight) * (1 - enterAnimationValue));
       canvas.translate(-transX, -transY);
     }
-    // EXIT
     if (index == switchState.exitIndex) {
       final exitAnimationValue = switchState.exitAnimationValue;
       final fromHeight = metric.activeHeight;
@@ -408,17 +221,20 @@ class LyricPainter {
         (layout.fixed ? const Color(0xFFFFFFFF) : const Color(0xFF000000));
   }
 
-  void drawLine(
+  void paint(
     Canvas canvas,
     LineMetrics metric,
-    Size size,
+    double width,
     int index,
-    bool isInAnchorArea,
-  ) {
-    final isActive = session?.paintsActive(index) ?? (playIndex == index);
+    bool isInAnchorArea, {
+    LyricPaintRow? row,
+    LyricPaintSource? source,
+    bool isolated = false,
+  }) {
+    final isActive = row?.active ?? (playIndex == index);
 
     final painter = isActive ? metric.activeTextPainter : metric.textPainter;
-    double? activity = session?.activity(index);
+    double? activity = row?.visual.activity;
     if (activity == null && style.preset.lineTransition.enabled) {
       if (index == switchState.enterIndex) {
         activity = switchState.enterAnimationValue;
@@ -436,56 +252,60 @@ class LyricPainter {
             (!layout.fixed || style.preset.selectedTextColor != null),
         isInAnchorArea,
         _transitionColor(style.textStyle, style.activeTextStyle, activity));
-    final hasHighlight = style.preset.highlight.color != null ||
-        style.preset.highlight.gradient != null;
-    final isExiting = session != null
-        ? !isActive && session!.activity(index) > 0
-        : index == switchState.exitIndex &&
-            switchState.exitAnimationValue < 1 &&
-            style.preset.lineTransition.enabled;
-    final usesWordEffects = session != null &&
-        (session!.layoutFor(index)!.fixed || style.preset.wordEffects.enabled);
-    final highlightWidth = !usesWordEffects &&
-            (isActive || (session != null && isExiting)) &&
-            metric.words?.isNotEmpty == true
-        ? session?.highlightWidthFor(index, isActive) ?? activeHighlightWidth
-        : double.infinity;
-    final drawHighlighted = hasHighlight &&
-        (isActive || isExiting) &&
+    final effects = style.preset.wordEffects;
+    final hasHighlight = style.preset.highlight.enabled;
+    final usesWordEffects =
+        row != null && (row.layout.fixed || effects.enabled);
+    final canHighlight = hasHighlight &&
         highlightOpacity > 0 &&
-        highlightWidth > 0;
+        (row != null ||
+            isActive ||
+            (index == switchState.exitIndex &&
+                style.preset.lineTransition.enabled));
+    var highlightWidth = double.infinity;
+    if (canHighlight &&
+        !usesWordEffects &&
+        (row != null || isActive) &&
+        metric.words?.isNotEmpty == true) {
+      highlightWidth = row == null
+          ? activeHighlightWidth
+          : row.layout
+              .highlightWidth(index, isActive, source!.positionFor(index));
+    }
+    final drawHighlighted = canHighlight && highlightWidth > 0;
     if (!drawHighlighted || usesWordEffects) {
       _applyColor(painter, layout.fixed ? style.activeTextStyle : baseStyle,
           targetColor);
     }
     canvas.save();
-    canvas.translate(contentOffsetX(painter.width, size.width), 0);
-    final switchOffset = handleSwitchAnimation(
-        canvas, metric, index, switchState, painter, size);
-    final current = session?.layoutFor(index);
-    final wordEffects =
-        session != null && (current!.fixed || style.preset.wordEffects.enabled);
-    if (wordEffects &&
+    canvas.translate(style.contentOffsetX(painter.width, width), 0);
+    final switchOffset = row == null
+        ? _applyStandaloneScale(canvas, metric, index, painter)
+        : 0.0;
+    if (usesWordEffects &&
+        source != null &&
         highlightOpacity > 0 &&
         (hasHighlight ||
-            (style.preset.wordEffects.lift > 0 &&
-                style.preset.wordEffects.liftDuration > Duration.zero &&
-                !session!.reduceMotion) ||
-            session!.characterFloatEnabled)) {
-      final line = current!.wordLine(index, isActive);
-      LyricWordPainter(session!,
+            (effects.lift > 0 &&
+                effects.liftDuration > Duration.zero &&
+                !source.reduceMotion) ||
+            source.characterFloatEnabled)) {
+      final line = row!.layout.wordLine(index, isActive);
+      LyricWordPainter(source,
               baseColor: targetColor,
-              rasterCache: session!.wordRasterCache,
-              pixelRatio: session!.devicePixelRatio)
+              rasterCache: source.wordRasterCache,
+              pixelRatio: source.devicePixelRatio)
           .paint(canvas, line, index, highlightOpacity);
     } else if (drawHighlighted) {
       _drawHighlightedText(
+        style.preset.highlight,
         canvas,
         isActive ? metric.activeMaskPainter : metric.textMaskPainter,
         isActive ? metric.activeMetrics : metric.metrics,
         targetColor,
         highlightTotalWidth: highlightWidth,
         animationOpacity: highlightOpacity,
+        isolated: isolated,
       );
     } else {
       painter.paint(canvas, Offset.zero);
@@ -493,8 +313,8 @@ class LyricPainter {
     // Keep the last painted color. Restoring the span here invalidates Flutter's
     // paragraph cache, even when the next frame uses exactly the same color.
     canvas.restore();
-    final mainHeight = isActive ? metric.activeHeight : metric.height;
     if (metric.line.translation?.isNotEmpty == true) {
+      final mainHeight = isActive ? metric.activeHeight : metric.height;
       final tPainter = isActive
           ? metric.activeTranslationTextPainter
           : metric.translationTextPainter;
@@ -511,32 +331,215 @@ class LyricPainter {
       _applyColor(
           tPainter, isActive || layout.fixed ? active : normal, tTargetColor);
       canvas.save();
-      canvas.translate(contentOffsetX(tPainter.width, size.width), 0);
+      canvas.translate(style.contentOffsetX(tPainter.width, width), 0);
       canvas.translate(0, switchOffset);
       tPainter.paint(
           canvas,
           Offset(
               0,
               mainHeight +
-                  style.preset.wordEffects.floatAmplitude +
+                  effects.floatAmplitude +
                   style.preset.translationSpacing));
-      canvas.translate(0, -switchOffset);
       canvas.restore();
     }
   }
+}
 
-  double contentOffsetX(double contentWidth, double containerWidth) {
-    switch (style.preset.contentAlignment) {
-      case LyricContentAlignment.start:
-        return style.direction == TextDirection.ltr
-            ? 0
-            : containerWidth - contentWidth;
-      case LyricContentAlignment.end:
-        return style.direction == TextDirection.ltr
-            ? containerWidth - contentWidth
-            : 0;
-      case LyricContentAlignment.center:
-        return (containerWidth - contentWidth) / 2;
+void _drawHighlightColors(
+  LyricHighlight highlight,
+  Canvas canvas,
+  List<ui.LineMetrics> metrics,
+  Rect bounds, {
+  double highlightTotalWidth = 0,
+  double animationOpacity = 1.0,
+  Color? baseColor,
+}) {
+  if (highlightTotalWidth < 0 || animationOpacity <= 0) return;
+  final activeHighlightColor = highlight.color;
+  final activeHighlightGradient = highlight.gradient;
+  if (activeHighlightColor == null && activeHighlightGradient == null) {
+    return;
+  }
+
+  final highlightFullMode = highlightTotalWidth == double.infinity;
+  var accWidth = 0.0;
+
+  final grad = activeHighlightGradient ??
+      LinearGradient(colors: [activeHighlightColor!, activeHighlightColor]);
+
+  final gradient = animationOpacity < 1.0
+      ? LinearGradient(
+          colors: grad.colors
+              .map((c) => colorWithOpacity(
+                  c, (colorOpacity(c) * animationOpacity).clamp(0.0, 1.0)))
+              .toList(),
+          stops: grad.stops,
+          begin: grad.begin,
+          end: grad.end,
+          tileMode: grad.tileMode,
+          transform: grad.transform,
+        )
+      : grad;
+  final extraFadeWidth = highlight.tailFadeWidth;
+  late final fade = LinearGradient(colors: [
+    gradient.colors.last,
+    colorWithOpacity(gradient.colors.last, 0)
+  ]);
+
+  const pad = 2;
+  // These rectangles only supply colors; the text mask supplies all glyph
+  // antialiasing. AA on adjoining solid/fade rectangles would leave a seam.
+  final paint = Paint()
+    ..isAntiAlias = false
+    ..blendMode = baseColor == null ? BlendMode.srcOver : BlendMode.srcIn
+    ..colorFilter = baseColor == null
+        ? null
+        : ColorFilter.mode(baseColor, BlendMode.dstOver);
+  // dstOver places the constant base behind each shader sample *before*
+  // srcIn applies neutral glyph coverage. This preserves arbitrary alpha
+  // without another offscreen color group. Each pixel must be colored once;
+  // fill only the gaps and the unhighlighted suffixes with the base below.
+  final basePaint = Paint()
+    ..isAntiAlias = false
+    ..color = baseColor ?? const Color(0x00000000)
+    ..blendMode = BlendMode.srcIn;
+  var remainingTop = bounds.top;
+  var remainingLeft = bounds.left;
+  void drawBase(Rect rect) {
+    if (baseColor != null && !rect.isEmpty) canvas.drawRect(rect, basePaint);
+  }
+
+  void drawSegment(Rect rect, ui.Shader shader) {
+    paint.shader = shader;
+    canvas.drawRect(rect, paint);
+    remainingLeft = rect.right;
+  }
+
+  for (var line in metrics) {
+    final top = line.baseline - line.ascent;
+    final height = line.ascent + line.descent;
+    // Extend the outside edges beyond the glyph coverage. Keep wrapped rows
+    // adjacent so their color fields cannot overlap each other.
+    final paintTop = line == metrics.first ? bounds.top : top;
+    final paintBottom = line == metrics.last ? bounds.bottom : top + height;
+    final fadeEnd = highlightTotalWidth - accWidth;
+    if (!highlightFullMode && fadeEnd <= 0) break;
+    drawBase(Rect.fromLTRB(bounds.left, remainingTop, bounds.right, paintTop));
+    remainingTop = paintBottom;
+    remainingLeft = bounds.left;
+    if (highlightFullMode) {
+      final rect = Rect.fromLTWH(
+        line.left - pad,
+        line.baseline - line.ascent,
+        line.width + pad,
+        line.ascent + line.descent,
+      );
+      drawSegment(
+        Rect.fromLTRB(bounds.left, paintTop, bounds.right, paintBottom),
+        gradient.createShader(rect),
+      );
+      accWidth += line.width;
+      continue;
+    }
+
+    final fadeWidth = extraFadeWidth > 0 ? extraFadeWidth : 0.0;
+    final fadeStart = fadeEnd - fadeWidth;
+    final solidEnd = fadeWidth > 0 ? fadeStart : fadeEnd;
+
+    if (solidEnd > 0) {
+      final solidRect = Rect.fromLTRB(
+        line.left - pad,
+        top,
+        line.left + solidEnd.clamp(0.0, line.width),
+        top + height,
+      );
+      drawSegment(
+        Rect.fromLTRB(
+          bounds.left,
+          paintTop,
+          solidEnd >= line.width ? bounds.right : solidRect.right,
+          paintBottom,
+        ),
+        gradient.createShader(solidRect),
+      );
+    }
+
+    if (fadeWidth > 0 && fadeStart < line.width) {
+      final fadeRect = Rect.fromLTRB(
+        line.left + fadeStart,
+        top,
+        line.left + fadeEnd,
+        top + height,
+      );
+      drawSegment(
+        Rect.fromLTRB(
+          fadeStart <= 0 ? bounds.left : fadeRect.left,
+          paintTop,
+          fadeEnd >= line.width ? bounds.right : fadeRect.right,
+          paintBottom,
+        ),
+        fade.createShader(fadeRect),
+      );
+    }
+
+    drawBase(Rect.fromLTRB(remainingLeft, paintTop, bounds.right, paintBottom));
+
+    accWidth += line.width;
+
+    if (highlightTotalWidth <= accWidth) break;
+  }
+  drawBase(
+      Rect.fromLTRB(bounds.left, remainingTop, bounds.right, bounds.bottom));
+}
+
+void _drawHighlightedText(
+  LyricHighlight highlight,
+  Canvas canvas,
+  TextPainter maskPainter,
+  List<ui.LineMetrics> metrics,
+  Color baseColor, {
+  required double highlightTotalWidth,
+  required double animationOpacity,
+  required bool isolated,
+}) {
+  // Rasterize the glyph coverage once. Compose base/highlight colors before
+  // applying that coverage, otherwise srcOver blends the AA edge twice and
+  // leaves a base-colored fringe. An opaque mask also keeps highlight alpha
+  // independent of the active text alpha (issue #41).
+  // Bound the offscreen surfaces to this paragraph, allowing for glyph
+  // overhang and antialiasing beyond the typographic line metrics.
+  final bounds =
+      (Offset.zero & maskPainter.size).inflate(maskPainter.preferredLineHeight);
+  // Reuse an existing isolation layer before painting the translation.
+  if (!isolated) canvas.saveLayer(bounds, Paint());
+  maskPainter.paint(canvas, Offset.zero);
+  // Unusual line metrics can overlap vertically. Keep group composition in
+  // that case because independently replacing overlapping color fields would
+  // apply coverage twice. Compare the same edges used by drawSegment.
+  var nonOverlapping = true;
+  for (var i = 1; i < metrics.length; i++) {
+    final previous = metrics[i - 1];
+    if (metrics[i].baseline - metrics[i].ascent <
+        previous.baseline -
+            previous.ascent +
+            (previous.ascent + previous.descent)) {
+      nonOverlapping = false;
+      break;
     }
   }
+  if (nonOverlapping) {
+    _drawHighlightColors(highlight, canvas, metrics, bounds,
+        highlightTotalWidth: highlightTotalWidth,
+        animationOpacity: animationOpacity,
+        baseColor: baseColor);
+    if (!isolated) canvas.restore();
+    return;
+  }
+  canvas.saveLayer(bounds, Paint()..blendMode = BlendMode.srcIn);
+  canvas.drawRect(bounds, Paint()..color = baseColor);
+  _drawHighlightColors(highlight, canvas, metrics, bounds,
+      highlightTotalWidth: highlightTotalWidth,
+      animationOpacity: animationOpacity);
+  canvas.restore();
+  if (!isolated) canvas.restore();
 }

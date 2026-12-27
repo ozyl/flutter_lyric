@@ -162,6 +162,38 @@ class LyricLayout {
       inferredEnd(index),
       active || fixed);
 
+  /// Width along the wrapped paragraph, before any visual transformation.
+  double highlightWidth(int index, bool active, Duration time) {
+    final preset = style.preset;
+    if (!preset.highlight.enabled || fixed || preset.wordEffects.enabled) {
+      return 0;
+    }
+    final words = metric(index).words ?? [];
+    var width = 0.0;
+    for (var i = 0; i < words.length; i++) {
+      final word = words[i];
+      if (time < word.word.start) continue;
+      // Match the word-effects renderer without changing the source timings.
+      final end = word.word.end ??
+          (i + 1 < words.length
+              ? words[i + 1].word.start
+              : inferredEnd(index)) ??
+          word.word.start;
+      width += active ? word.highlightGapWidth : word.gapWidth;
+      var segment = active ? word.highlightWidth : word.width;
+      if (i == words.length - 1 && end > word.word.start) {
+        segment += preset.highlight.tailFadeWidth;
+      }
+      final duration = (end - word.word.start).inMicroseconds;
+      width += segment *
+          (duration <= 0
+              ? 1
+              : ((time - word.word.start).inMicroseconds / duration)
+                  .clamp(0.0, 1.0));
+    }
+    return width;
+  }
+
   double getLineHeight(bool active, int index) {
     if (!contains(index)) return 0;
     final line = metric(index);
