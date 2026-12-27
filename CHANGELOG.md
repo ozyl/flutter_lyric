@@ -39,6 +39,7 @@
 * Use the new song’s lyrics and latest position when a song change and a seek occur in the same frame. Stop any drag or fling from the previous song.
 * Return to the initial scroll position when seeking back to a short intro or resuming automatic scrolling there.
 * Keep following the active line when rounding would otherwise put the scroll position just outside its bounds after a resize.
+* Preserve the current lyric or browsing position when adding or removing a `LyricView.sceneBuilder` during playback.
 * Handle leading byte order marks and CRLF or CR line endings in LRC, YRC and QRC files. Decode XML character references in QRC `LyricContent` before reading tags and timestamps.
 * Preserve duplicate lines and blank timestamps when plain LRC ends with an untimed note. In SPL, ignore whitespace-only placeholders when pairing lyrics and translations at the same timestamp.
 * Recognize YRC singer labels such as `<男>` before the first word. Skip commented, empty and untimed QRC XML tracks to find the first track with word timings.

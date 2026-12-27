@@ -43,6 +43,8 @@ class LyricView extends StatefulWidget {
 class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
   final EdgeFade _fade = EdgeFade();
   final Object _automaticId = Object();
+  // Keep the Scrollable and its position when a scene reparents the viewport.
+  final _viewportKey = GlobalKey();
   late LyricViewSession _session;
   @override
   void initState() {
@@ -109,7 +111,7 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
                 : builder(context, details);
           },
         );
-    final viewport = Stack(fit: StackFit.expand, children: [
+    final viewport = Stack(key: _viewportKey, fit: StackFit.expand, children: [
       Positioned.fill(child: IgnorePointer(child: presentation(false))),
       Positioned.fill(
           child: Listener(
