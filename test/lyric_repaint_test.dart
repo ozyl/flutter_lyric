@@ -5,6 +5,150 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_support.dart';
 
 void main() {
+  testWidgets('plain LRC skips progress paints but keeps line transitions',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]First\n[00:08]Second');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+    await tester.pumpAndSettle();
+    final viewport =
+        tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
+    final state = viewport.session;
+    var samples = 0, updates = 0;
+    controller.addListener(() => samples++);
+    state.addListener(() => updates++);
+    for (var i = 1; i <= 60; i++) {
+      controller.setPosition(Duration(milliseconds: 16 * i));
+      expect(viewport.debugNeedsPaint, isFalse);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(samples, 60);
+    expect(updates, 0);
+
+    controller.setPosition(const Duration(seconds: 8));
+    await tester.pump();
+    expect(state.activeIndex, 1);
+    final before = updates;
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(updates, greaterThan(before));
+    expect(state.activity(1), inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(state.activity(1), 1);
+  });
+
+  testWidgets(
+      'timed words, simulated timing and countdowns repaint on progress',
+      (tester) async {
+    final controller = LyricController();
+    addTearDown(controller.dispose);
+
+    Future<void> check(String source, {LyricPreset? preset}) async {
+      controller
+        ..setPosition(Duration.zero)
+        ..load(source);
+      await tester.pumpWidget(host(controller, preset: preset));
+      await tester.pumpAndSettle();
+      final viewport =
+          tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
+      expect(viewport.debugNeedsPaint, isFalse);
+      controller.setPosition(const Duration(milliseconds: 500));
+      expect(viewport.debugNeedsPaint, isTrue);
+      await tester.pump();
+    }
+
+    await check('[0,1000]First(0,1000)');
+    await check('[00:00]First\n[00:08]Second', preset: LyricPresets.pulse);
+    await check('[00:03]First');
+  });
+
+  for (final preset in {
+    'default': null,
+    'fixed': LyricPresets.cascade,
+    'activeLine': LyricPresets.cinema.copyWith(interactive: true),
+  }.entries) {
+    testWidgets('a same-frame seek uses only the new song in ${preset.key}',
+        (tester) async {
+      final controller = LyricController()..load('[00:00]A0\n[00:01]A1');
+      addTearDown(controller.dispose);
+      final taps = <LyricLineDetails>[];
+      await tester.pumpWidget(
+          host(controller, preset: preset.value, onLineTap: taps.add));
+      await tester.pumpAndSettle();
+
+      controller
+        ..load('[00:00]B0\n[00:01]B1')
+        ..setPosition(const Duration(seconds: 1));
+      await tester.pump();
+      final state = session(tester);
+      expect(state.layout!.metric(1).line.text, 'B1');
+      expect(state.activity(1), 1);
+      if (state.activeOnly) expect(state.visibleIndices, [1]);
+      await tester.pumpAndSettle();
+      expect(state.layout!.metric(1).line, same(controller.activeLine));
+      await tester.tapAt(
+          tester.getTopLeft(find.byType(LyricView)) + state.lineRect(1).center);
+      expect(taps.single.line.text, 'B1');
+      expect(taps.single.seekPosition, const Duration(seconds: 1));
+    });
+  }
+
+  testWidgets('a replacement discards pending hits and interrupted exits',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]A0\n[00:01]A1');
+    addTearDown(controller.dispose);
+    final taps = <LyricLineDetails>[];
+    await tester.pumpWidget(host(controller,
+        preset: LyricPresets.cinema.copyWith(interactive: true),
+        onLineTap: taps.add));
+    final state = session(tester);
+    final oldHit = state.lineRect(0).center;
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(state.visibleIndices, [0, 1]);
+
+    controller.load('[00:00]B0');
+    state.tapAt(oldHit);
+    expect(taps, isEmpty);
+    await tester.pump();
+    expect(state.visibleIndices, [0]);
+    expect(state.layout!.metric(0).line.text, 'B0');
+    expect(state.layoutFor(1), isNull);
+  });
+
+  testWidgets('a seek from the follow callback wins during replacement',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]A0');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, onFollowChanged: (following) {
+      if (following) controller.setPosition(const Duration(seconds: 1));
+    }));
+    final state = session(tester);
+    state.beginBrowsing();
+    controller.load('[00:00]B0\n[00:01]B1');
+    await tester.pump();
+    expect(controller.activeLine!.text, 'B1');
+    expect(state.activeIndex, 1);
+    expect(state.activity(1), 1);
+  });
+
+  testWidgets('seeks from an empty intro still animate within the same song',
+      (tester) async {
+    final controller = LyricController()..load('[00:01]A1\n[00:02]A2');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: LyricPresets.cinema));
+    final state = session(tester);
+    expect(state.layout, isNull);
+    controller
+      ..setPosition(const Duration(seconds: 1))
+      ..setPosition(const Duration(seconds: 2));
+    await tester.pump();
+    expect(state.activeIndex, 1);
+    expect(state.activity(1), 0);
+    await tester.pumpAndSettle();
+    expect(state.activity(1), 1);
+  });
+
   for (final animate in [false, true]) {
     testWidgets('progress and distant seeks retain viewport widget ($animate)',
         (tester) async {

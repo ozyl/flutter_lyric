@@ -610,6 +610,38 @@ void main() {
   });
 
   for (final layoutMode in LyricLayoutMode.values) {
+    testWidgets('following returns to a short intro in $layoutMode',
+        (tester) async {
+      final controller = LyricController(
+          document: LyricDocument(lines: [
+        for (var i = 0; i < 30; i++) line(i + 2),
+      ]));
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(host(controller,
+          preset: LyricPresets.aurora.copyWith(layoutMode: layoutMode)));
+      await tester.pumpAndSettle();
+      final state = session(tester);
+      final initial = state.scrollY;
+      expect(state.hasCountdown, isFalse);
+
+      controller.setPosition(seconds(22));
+      await tester.pumpAndSettle();
+      expect(state.scrollY, greaterThan(initial));
+      controller.setPosition(Duration.zero);
+      await tester.pumpAndSettle();
+      expect(state.following, isTrue);
+      expect(state.activeIndex, -1);
+      expect(state.scrollY, closeTo(initial, .01));
+
+      await controller.scrollToLine(20, animate: false);
+      expect(state.following, isFalse);
+      expect(state.scrollY, greaterThan(initial));
+      await controller.resumeFollow(animate: false);
+      expect(state.following, isTrue);
+      expect(state.scrollY, closeTo(initial, .01));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('hidden countdown leaves no space in $layoutMode',
         (tester) async {
       final controller = LyricController(document: song());

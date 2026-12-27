@@ -301,6 +301,86 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Cinema releases each exit during uninterrupted rapid seeks',
+      (tester) async {
+    final controller = LyricController(document: lines(count: 45));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: LyricPresets.cinema));
+    final s = session(tester);
+    const step = Duration(milliseconds: 50);
+    final lifetime = s.preset.lineTransition.exitDuration;
+    for (var i = 1; i <= 40; i++) {
+      controller.setPosition(Duration(seconds: i));
+      await tester.pump();
+      await tester.pump(step);
+      final expected = [
+        for (var j = 0; j < i; j++)
+          if (step * (i - j) < lifetime) j,
+        i,
+      ];
+      expect(s.visibleIndices, expected, reason: 'after seek $i');
+      if (expected.first > 0) expect(s.layoutFor(expected.first - 1), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(s.visibleIndices, [40]);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('post-frame seeks start both sides of the fade together',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: LyricPresets.cinema));
+    final s = session(tester);
+    tester.binding.addPostFrameCallback((_) {
+      controller.setPosition(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    // No animated frame has been rendered during this delay.
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(s.visibleIndices, [0, 1]);
+    expect(s.visualState(0).opacity, 1);
+    expect(s.visualState(1).opacity, 0);
+    await tester.pumpAndSettle();
+    expect(s.visibleIndices, [1]);
+  });
+
+  testWidgets('interrupted exits keep their curve until a row re-enters',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller,
+        preset: LyricPresets.cinema.copyWith(
+            lineTransition: const LyricLineTransition.effects(
+                [LyricLineEffect.fade(0)],
+                enterDuration: Duration(seconds: 1),
+                exitDuration: Duration(seconds: 1),
+                enterCurve: Curves.linear,
+                exitCurve: Curves.linear))));
+    final s = session(tester);
+    final first = s.layout;
+    for (var i = 1; i <= 3; i++) {
+      controller.setPosition(Duration(seconds: i));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(s.visualState(0).opacity, closeTo(1 - .25 * i, .001));
+    }
+    final before = s.visualState(0);
+    controller.setPosition(Duration.zero);
+    await tester.pump();
+    expect(s.layout, same(first));
+    expect(s.visualState(0), before);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(s.visualState(0).opacity, greaterThan(before.opacity));
+    expect(s.layout, same(first));
+    controller.setPosition(const Duration(seconds: 4));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(s.visibleIndices, [0, 4]);
+    await tester.pumpAndSettle();
+    expect(s.visibleIndices, [4]);
+  });
+
   testWidgets('outgoing timed highlight keeps its last sampled position',
       (tester) async {
     final controller = LyricController(
@@ -341,7 +421,9 @@ void main() {
 
   testWidgets('activeLine handles multiple seeks before the next frame',
       (tester) async {
-    final controller = LyricController(document: lines());
+    const lastPainted = Duration(milliseconds: 500);
+    final controller =
+        LyricController(document: lines(), initialPosition: lastPainted);
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
@@ -350,11 +432,15 @@ void main() {
             lineTransition:
                 const LyricLineTransition.effects([LyricLineEffect.fade(0)]))));
     final s = session(tester);
+    final first = s.layout;
     controller.setPosition(const Duration(seconds: 1));
+    controller.setPosition(const Duration(milliseconds: 100));
     controller.setPosition(const Duration(seconds: 2));
     controller.setPosition(const Duration(seconds: 3));
     await tester.pump();
     expect(s.visibleIndices.toList(), [0, 3]);
+    expect(s.layoutFor(0), same(first));
+    expect(s.positionFor(0), lastPainted);
     await tester.pumpAndSettle();
     expect(s.visibleIndices.toList(), [3]);
     expect(tester.takeException(), isNull);

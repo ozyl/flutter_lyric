@@ -8,6 +8,24 @@ final double Function(Color) colorOpacity = _alphaImplementation();
 
 final bool paintChangesNeedLayout = _detectPaintLayout();
 
+// Paint.from is unavailable on Flutter 2. Never mutate the preset's Paint:
+// it can be shared by several lines and by both ends of a transition.
+Paint recolorForeground(Paint source, Color color) => Paint()
+  ..color = color
+  ..style = source.style
+  ..strokeWidth = source.strokeWidth
+  ..strokeCap = source.strokeCap
+  ..strokeJoin = source.strokeJoin
+  ..strokeMiterLimit = source.strokeMiterLimit
+  ..isAntiAlias = source.isAntiAlias
+  ..blendMode = source.blendMode
+  ..shader = source.shader
+  ..maskFilter = source.maskFilter
+  ..colorFilter = source.colorFilter
+  ..imageFilter = source.imageFilter
+  ..filterQuality = source.filterQuality
+  ..invertColors = source.invertColors;
+
 bool _detectPaintLayout() {
   final painter = TextPainter(
       textDirection: TextDirection.ltr,

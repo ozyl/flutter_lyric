@@ -32,10 +32,31 @@ class LyricPainter {
       this.selectedIndex,
       this.session});
 
-  static TextStyle recolor(TextStyle style, Color color) =>
-      style.foreground == null
-          ? style.copyWith(color: color)
-          : style.copyWith(foreground: Paint()..color = color);
+  static Color? _textColor(TextStyle style) =>
+      style.color ?? style.foreground?.color;
+
+  void _applyColor(TextPainter painter, TextStyle source, Color color) {
+    final span = painter.text! as TextSpan;
+    final previous = _textColor(span.style!);
+    if (previous == color) return;
+    final foreground = source.foreground;
+    TextStyle updated = source;
+    if (foreground == null) {
+      updated = source.copyWith(color: color);
+    } else if (foreground.color != color) {
+      final tinted = recolorForeground(foreground, color);
+      // Paint stores colors at engine precision. Reuse the selected span
+      // when its color only differs from the requested Color by rounding.
+      if (previous == tinted.color) return;
+      updated = source.copyWith(foreground: tinted);
+    }
+    painter.text = TextSpan(text: span.text, style: updated);
+    // Replacing foreground invalidates geometry even on engines that keep
+    // layout for color-only changes. Width is read immediately after this.
+    if (foreground != null || paintChangesNeedLayout) {
+      painter.layout(maxWidth: layout.contentWidth);
+    }
+  }
 
   void paint(Canvas canvas, Size size) {
     if (session != null) {
@@ -373,8 +394,7 @@ class LyricPainter {
       bool isInAnchorArea, Color? customColor) {
     if (isSelecting && isInAnchorArea) return selectColor;
     return customColor ??
-        baseStyle.color ??
-        baseStyle.foreground?.color ??
+        _textColor(baseStyle) ??
         (layout.fixed ? const Color(0xFFFFFFFF) : const Color(0xFF000000));
   }
 
@@ -388,34 +408,16 @@ class LyricPainter {
     final isActive = session?.paintsActive(index) ?? (playIndex == index);
 
     final painter = isActive ? metric.activeTextPainter : metric.textPainter;
-    final oldSpan = painter.text! as TextSpan;
-
-    double highlightOpacity = 1.0;
-    Color? animatedMainColor;
-    if (style.preset.lineTransition.enabled) {
-      final normalColor = style.textStyle.color;
-      final activeColor = style.activeTextStyle.color;
-
+    double? activity = session?.activity(index);
+    if (activity == null && style.preset.lineTransition.enabled) {
       if (index == switchState.enterIndex) {
-        animatedMainColor = Color.lerp(
-            normalColor, activeColor, switchState.enterAnimationValue);
-        highlightOpacity = switchState.enterAnimationValue;
+        activity = switchState.enterAnimationValue;
       } else if (index == switchState.exitIndex) {
-        animatedMainColor = Color.lerp(
-            activeColor, normalColor, switchState.exitAnimationValue);
-        highlightOpacity = 1.0 - switchState.exitAnimationValue;
+        activity = 1.0 - switchState.exitAnimationValue;
       }
     }
 
-    if (session != null) {
-      final activity = session!.activity(index);
-      highlightOpacity = activity;
-      animatedMainColor = Color.lerp(
-          style.textStyle.color ?? style.textStyle.foreground?.color,
-          style.activeTextStyle.color ??
-              style.activeTextStyle.foreground?.color,
-          activity);
-    }
+    final highlightOpacity = activity ?? 1.0;
     final baseStyle = isActive ? style.activeTextStyle : style.textStyle;
     final targetColor = _resolveColor(
         baseStyle,
@@ -423,7 +425,10 @@ class LyricPainter {
         isSelecting &&
             (!layout.fixed || style.preset.selectedTextColor != null),
         isInAnchorArea,
-        animatedMainColor);
+        activity == null
+            ? null
+            : Color.lerp(_textColor(style.textStyle),
+                _textColor(style.activeTextStyle), activity));
     final hasHighlight = style.preset.highlight.color != null ||
         style.preset.highlight.gradient != null;
     final isExiting = session != null
@@ -442,16 +447,9 @@ class LyricPainter {
         (isActive || isExiting) &&
         highlightOpacity > 0 &&
         highlightWidth > 0;
-    final needsRestyle = (!drawHighlighted || usesWordEffects) &&
-        targetColor !=
-            (oldSpan.style!.color ?? oldSpan.style!.foreground?.color);
-
-    if (needsRestyle) {
-      painter.text = TextSpan(
-        text: oldSpan.text,
-        style: recolor(oldSpan.style!, targetColor),
-      );
-      if (paintChangesNeedLayout) painter.layout(maxWidth: layout.contentWidth);
+    if (!drawHighlighted || usesWordEffects) {
+      _applyColor(painter, layout.fixed ? style.activeTextStyle : baseStyle,
+          targetColor);
     }
     canvas.save();
     canvas.translate(contentOffsetX(painter.width, size.width), 0);
@@ -493,56 +491,20 @@ class LyricPainter {
       final tPainter = isActive
           ? metric.activeTranslationTextPainter
           : metric.translationTextPainter;
-      final tOldSpan = tPainter.text! as TextSpan;
-
-      Color? animatedTranslationColor;
-      if (style.preset.lineTransition.enabled) {
-        final normalTransColor = style.translationTextStyle.color;
-        final activeTransColor =
-            style.activeTranslationTextStyle.color ?? normalTransColor;
-
-        if (index == switchState.enterIndex) {
-          animatedTranslationColor = Color.lerp(normalTransColor,
-              activeTransColor, switchState.enterAnimationValue);
-        } else if (index == switchState.exitIndex) {
-          animatedTranslationColor = Color.lerp(activeTransColor,
-              normalTransColor, switchState.exitAnimationValue);
-        }
-      }
-
-      if (session != null) {
-        animatedTranslationColor = Color.lerp(style.translationTextStyle.color,
-            style.activeTranslationTextStyle.color, session!.activity(index));
-      }
-      final tBaseColor = isActive
-          ? (style.activeTranslationTextStyle.color ??
-              style.translationTextStyle.color)
-          : style.translationTextStyle.color;
+      final normal = style.translationTextStyle;
+      final active = style.activeTranslationTextStyle;
       final tTargetColor = _resolveColor(
-          recolor(
-              tOldSpan.style!,
-              tBaseColor ??
-                  (layout.fixed
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFF000000))),
+          isActive ? active : normal,
           style.selectedTranslationTextColor,
           isSelecting &&
               (!layout.fixed ||
                   style.preset.selectedTranslationTextColor != null),
           isInAnchorArea,
-          animatedTranslationColor);
-      final tNeedsRestyle = tTargetColor !=
-          (tOldSpan.style!.color ?? tOldSpan.style!.foreground?.color);
-
-      if (tNeedsRestyle) {
-        tPainter.text = TextSpan(
-          text: tOldSpan.text,
-          style: recolor(tOldSpan.style!, tTargetColor),
-        );
-        if (paintChangesNeedLayout) {
-          tPainter.layout(maxWidth: layout.contentWidth);
-        }
-      }
+          activity == null
+              ? null
+              : Color.lerp(_textColor(normal), _textColor(active), activity));
+      _applyColor(
+          tPainter, isActive || layout.fixed ? active : normal, tTargetColor);
       canvas.save();
       canvas.translate(contentOffsetX(tPainter.width, size.width), 0);
       canvas.translate(0, switchOffset);

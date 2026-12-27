@@ -35,7 +35,7 @@ class LyricViewSession extends ChangeNotifier {
   Duration _floatBaseElapsed = Duration.zero;
   final Map<int, LyricLineVisualState> _stateFrom = {};
   final Map<int, LyricLineVisualState> _frameStates = {};
-  final Map<int, LyricLayout> _outgoing = {};
+  final Map<int, _OutgoingLine> _outgoing = {};
   int _previousActive = -1;
   bool _animateFollow = false;
   final Map<int, Duration> _exitPositions = {};
@@ -59,10 +59,12 @@ class LyricViewSession extends ChangeNotifier {
   bool dragging = false;
   bool scrolling = false;
   int? selectedIndex;
+  int _selectionRevision = 0;
   int _active = -1;
   int _documentRevision = 0;
   bool _disposed = false;
   bool _replaceLayout = true;
+  bool _awaitingDocumentLayout = true;
   bool _pendingFollow = true;
   bool _presentationScheduled = false;
   bool _programmatic = false;
@@ -178,7 +180,7 @@ class LyricViewSession extends ChangeNotifier {
       preset.lineTransition.state(false).opacity < 1;
   bool get activeOnly => preset.displayMode == LyricDisplayMode.activeLine;
   LyricLayout? layoutFor(int index) =>
-      layout?.contains(index) == true ? layout : _outgoing[index];
+      layout?.contains(index) == true ? layout : _outgoing[index]?.layout;
 
   void configure(ResolvedPreset style,
       {bool enabled = true, bool disableAnimations = false}) {
@@ -288,22 +290,33 @@ class LyricViewSession extends ChangeNotifier {
   void _frame() {
     _frameStates.clear();
     final complete = _transition.value == 1;
-    final exitComplete = complete ||
-        (_style != null &&
-            _transition.value * (_transition.duration?.inMicroseconds ?? 0) >=
-                preset.lineTransition.exitDuration.inMicroseconds);
     if (complete) {
       _stateFrom.clear();
       _exitPositions.clear();
     }
-    if (exitComplete && _outgoing.isNotEmpty) {
-      for (final entry in _outgoing.entries) {
-        entry.value.dispose();
-        _stateFrom.remove(entry.key);
-        _exitPositions.remove(entry.key);
-      }
-      _outgoing.clear();
-      _present();
+    if (_outgoing.isNotEmpty) {
+      // Restarting the entrance must not restart older exits. Use the frame
+      // clock, not song time, so seeks in either direction age them equally.
+      final SchedulerBinding? binding = SchedulerBinding.instance;
+      // Like Ticker.start, defer a post-frame seek to the next frame.
+      final phase = binding!.schedulerPhase;
+      final now = phase == SchedulerPhase.idle ||
+              phase == SchedulerPhase.postFrameCallbacks
+          ? null
+          : binding.currentFrameTimeStamp;
+      _outgoing.removeWhere((index, line) {
+        if (!complete) {
+          if (now == null || index == _active) return false;
+          line.startedAt ??= now;
+          line.elapsed = now - line.startedAt!;
+          if (line.elapsed < preset.lineTransition.exitDuration) return false;
+        }
+        line.layout.dispose();
+        _stateFrom.remove(index);
+        _exitPositions.remove(index);
+        return true;
+      });
+      if (_outgoing.isEmpty) _present();
     }
     _syncFloatTicker();
     _repaint();
@@ -395,15 +408,16 @@ class LyricViewSession extends ChangeNotifier {
 
   LyricLineVisualState _resolveVisualState(int index) {
     final transition = preset.lineTransition;
-    final target = transition.state(index == _active);
-    final from = _stateFrom[index];
+    final entering = index == _active;
+    final exit = entering ? null : _outgoing[index];
+    final target = transition.state(entering);
+    final from = exit?.from ?? _stateFrom[index];
     if (from == null || from == target || _transition.value == 1) {
       return target;
     }
-    final entering = index == _active;
     final duration =
         entering ? transition.enterDuration : transition.exitDuration;
-    final elapsed =
+    final elapsed = exit?.elapsed.inMicroseconds ??
         _transition.value * (_transition.duration?.inMicroseconds ?? 0);
     final raw = duration == Duration.zero
         ? 1.0
@@ -422,8 +436,8 @@ class LyricViewSession extends ChangeNotifier {
             from: from,
             to: target,
             index: index,
-            activeIndex: _active,
-            previousActiveIndex: _previousActive,
+            activeIndex: exit?.destination ?? _active,
+            previousActiveIndex: exit == null ? _previousActive : index,
             entering: entering,
             lineRect: baseRect(index),
             viewportSize: size)) ??
@@ -457,7 +471,7 @@ class LyricViewSession extends ChangeNotifier {
 
   void _retarget({int? active}) {
     final indices = <int>{
-      ...visibleIndices,
+      if (!activeOnly) ...visibleIndices,
       if (!activeOnly && _countdownGap != null) _countdownGap!.nextIndex,
       _active,
       if (active != null) active
@@ -503,7 +517,8 @@ class LyricViewSession extends ChangeNotifier {
       ..clear()
       ..addAll(values);
     _frameStates.clear();
-    _exitPositions.removeWhere((index, _) => !values.containsKey(index));
+    _exitPositions.removeWhere((index, _) =>
+        !values.containsKey(index) && !_outgoing.containsKey(index));
     final duration = _transitionDuration;
     if (reduceMotion ||
         !_enabled ||
@@ -560,10 +575,6 @@ class LyricViewSession extends ChangeNotifier {
     _frameStates.clear();
     _exitPositions.clear();
     _residual.clear();
-    for (final value in _outgoing.values) {
-      value.dispose();
-    }
-    _outgoing.clear();
   }
 
   void _stopTravel() {
@@ -758,11 +769,11 @@ class LyricViewSession extends ChangeNotifier {
     if (document == null ||
         document.lines.isEmpty ||
         (activeOnly && _active < 0)) {
-      if (!_outgoing.containsValue(old)) old?.dispose();
+      old?.dispose();
       layout = null;
     } else if (rebuild) {
-      if (!_outgoing.containsValue(old)) old?.dispose();
-      layout = _outgoing.remove(_active) ??
+      old?.dispose();
+      layout = _outgoing.remove(_active)?.layout ??
           LyricLayout.compute(document, style, size,
               onlyIndex: preset.displayMode == LyricDisplayMode.activeLine
                   ? _active
@@ -792,6 +803,7 @@ class LyricViewSession extends ChangeNotifier {
           activity: state.activity));
     }
     _replaceLayout = false;
+    _awaitingDocumentLayout = false;
     needsLayout = false;
     final offset = _offset!;
     offset.applyViewportDimension(size.height);
@@ -821,7 +833,7 @@ class LyricViewSession extends ChangeNotifier {
     if (following &&
         (firstLayout || changedSize || !_animateFollow) &&
         (_pendingFollow || changedSize || firstLayout)) {
-      pixels = current != null ? _followOffset(current) ?? min : min;
+      pixels = current != null ? _followOffset(current, min) : min;
     }
     if (pixels != scrollY) {
       final correction = pixels - scrollY;
@@ -843,19 +855,17 @@ class LyricViewSession extends ChangeNotifier {
     }
     offset.applyContentDimensions(min, max);
     _updateSelection();
-    if (_pendingFollow &&
+    final animateFollow = _pendingFollow &&
         following &&
         current != null &&
-        _followOffset(current) != null) {
-      final animate = _animateFollow && !firstLayout && !changedSize;
-      _pendingFollow = false;
-      if (animate) {
-        _afterFrame(() {
-          if (following) _follow(true);
-        });
-      }
-    } else {
-      _pendingFollow = false;
+        _animateFollow &&
+        !firstLayout &&
+        !changedSize;
+    _pendingFollow = false;
+    if (animateFollow) {
+      _afterFrame(() {
+        if (following) _follow(true);
+      });
     }
     _frameStates.clear();
     _syncFloatTicker();
@@ -889,56 +899,65 @@ class LyricViewSession extends ChangeNotifier {
       wordRasterCache.clear();
       _documentRevision = connection.documentRevision;
       _cancelTimers();
-      if (_style != null) _finishAnimations();
-      _active = next;
-      _select(null);
-      _setFollowing(true);
-      _focusFrom = _focusTo = _playbackFocus;
-      _replaceLayout = true;
+      // The old paragraphs must not participate in hit testing or be captured
+      // as outgoing rows if the player seeks before the next layout pass.
+      layout?.dispose();
+      layout = null;
+      _awaitingDocumentLayout = true;
       needsLayout = true;
       _pendingFollow = true;
-    } else if (activeChanged) {
-      if (_style == null) {
-        _active = next;
-      } else {
-        // Keep the outgoing word fill/lift at its last rendered time during a
-        // seek; filling the old line completely would create a white flash.
-        if (_active >= 0) _exitPositions[_active] = previousPosition;
-        if (activeOnly && layout?.contains(_active) == true) {
-          if (_active >= 0 &&
-              retainsOutgoing &&
-              preset.lineTransition.enabled &&
-              preset.lineTransition.exitDuration > Duration.zero &&
-              !reduceMotion &&
-              _enabled) {
-            _outgoing[_active]?.dispose();
-            _outgoing[_active] = layout!;
-          }
-        }
-        _retarget(active: next);
-        if (activeOnly || preset.layoutMode == LyricLayoutMode.dualStyle) {
-          needsLayout = true;
-          _replaceLayout = activeOnly;
-          _pendingFollow = following;
-          _animateFollow = !activeOnly;
-        }
-        if (following && !needsLayout) {
-          if (next >= 0) {
-            _follow(true);
-          } else if (scrollController.hasClients) {
-            _moveTo(scrollController.position.minScrollExtent, true);
-          }
-        }
+      _animateFollow = false;
+      if (_style != null) _finishAnimations();
+    }
+    if (_awaitingDocumentLayout) {
+      // Coalesce progress updates into the first frame of the new song.
+      _active = next;
+      if (documentChanged) {
+        _select(null);
+        _setFollowing(true);
       }
-      _present();
+      _focusFrom = _focusTo = _playbackFocus;
+    } else if (activeChanged) {
+      // Keep the outgoing word fill/lift at its last rendered time during a
+      // seek; filling the old line completely would create a white flash.
+      if (_active >= 0 && !_outgoing.containsKey(_active)) {
+        _exitPositions[_active] = previousPosition;
+      }
+      if (activeOnly &&
+          layout?.contains(_active) == true &&
+          retainsOutgoing &&
+          preset.lineTransition.enabled &&
+          preset.lineTransition.exitDuration > Duration.zero &&
+          !reduceMotion &&
+          _enabled) {
+        // Move ownership until the exit ends or layout reclaims this row.
+        _outgoing[_active] = _OutgoingLine(layout!, visualState(_active), next);
+        layout = null;
+      }
+      _retarget(active: next);
+      if (activeOnly || preset.layoutMode == LyricLayoutMode.dualStyle) {
+        needsLayout = true;
+        _replaceLayout = _replaceLayout || activeOnly;
+        _pendingFollow = following;
+        _animateFollow = !activeOnly;
+      }
+      if (following && !needsLayout) _follow(true);
     }
-    if (countdownChanged) {
-      if (!documentChanged && !activeChanged && !activeOnly) _retarget();
-      needsLayout = true;
+    if (countdownChanged && !_awaitingDocumentLayout) {
+      if (!activeChanged && !activeOnly) _retarget();
       _pendingFollow = following;
-      _animateFollow = !activeOnly && !documentChanged;
+      _animateFollow = !activeOnly;
     }
-    if (countdownChanged) _present();
+    if (documentChanged || activeChanged || countdownChanged) {
+      _present();
+    } else if (!needsLayout &&
+        !hasCountdown &&
+        !preset.wordEffects.enabled &&
+        controller.activeLine?.words?.isNotEmpty != true) {
+      // Position alone cannot change a plain line. Scroll and transition
+      // animations still schedule their own frames.
+      return;
+    }
     _syncFloatTicker();
     _repaint();
   }
@@ -977,7 +996,7 @@ class LyricViewSession extends ChangeNotifier {
   LyricPainter? get painter => layout == null && _outgoing.isEmpty
       ? null
       : LyricPainter(
-          layout: layout ?? _outgoing.values.first,
+          layout: layout ?? _outgoing.values.first.layout,
           playIndex: _active,
           scrollY: scrollY,
           activeHighlightWidth: highlightWidth,
@@ -1010,6 +1029,7 @@ class LyricViewSession extends ChangeNotifier {
   void _select(int? index) {
     if (selectedIndex == index) return;
     selectedIndex = index;
+    _selectionRevision++;
     if (_style != null) _retargetFocus();
     final details = index == null ? null : lineDetails(index);
     _emit(() => onSelectionChanged?.call(details));
@@ -1157,11 +1177,10 @@ class LyricViewSession extends ChangeNotifier {
 
   Future<void> _follow(bool animate, {int? origin}) async {
     final current = layout;
-    final target = current == null ? null : _followOffset(current);
-    if (target != null) {
-      await _moveTo(target, animate,
-          origin: origin ?? _countdownGap?.nextIndex);
-    }
+    if (current == null || !scrollController.hasClients) return;
+    final target =
+        _followOffset(current, scrollController.position.minScrollExtent);
+    await _moveTo(target, animate, origin: origin ?? _countdownGap?.nextIndex);
   }
 
   double _countdownOffset(LyricLayout current, int nextIndex) =>
@@ -1170,12 +1189,13 @@ class LyricViewSession extends ChangeNotifier {
       preset.countdown.height / 2 -
       preset.activeAnchor.resolve(size.height);
 
-  double? _followOffset(LyricLayout current) =>
+  // Before the first line, a short intro has no active row or countdown.
+  double _followOffset(LyricLayout current, double minScrollExtent) =>
       _countdownGap != null && !activeOnly
           ? _countdownOffset(current, _countdownGap!.nextIndex)
           : current.contains(_active)
               ? current.lineOffsetY(_active, _active, preset.activeAnchor)
-              : null;
+              : minScrollExtent;
 
   Future<void> resumeFollow(bool animate, {int? origin}) async {
     if (_disposed) return;
@@ -1233,7 +1253,7 @@ class LyricViewSession extends ChangeNotifier {
 
   double scaleFor(int index) => visualState(index).scale;
   double contentX(double width) {
-    final current = layout ?? _outgoing.values.first;
+    final current = layout ?? _outgoing.values.first.layout;
     switch (preset.contentAlignment) {
       case LyricContentAlignment.center:
         return (current.contentWidth - width) / 2;
@@ -1314,10 +1334,12 @@ class LyricViewSession extends ChangeNotifier {
     }
     final rect = lineRect(index);
     final revision = _documentRevision;
+    // Returning to this row creates a new selection, even in the same song.
+    final selection = _selectionRevision;
     bool valid() =>
         !_disposed &&
         revision == _documentRevision &&
-        selectedIndex == index &&
+        selection == _selectionRevision &&
         !following;
     return LyricSelectionDetails(
         line: lineDetails(index),
@@ -1421,8 +1443,8 @@ class LyricViewSession extends ChangeNotifier {
     _settle.dispose();
     _floatTicker.dispose();
     scrollController.dispose();
-    for (final value in _outgoing.values) {
-      value.dispose();
+    for (final line in _outgoing.values) {
+      line.layout.dispose();
     }
     _outgoing.clear();
     layout?.dispose();
@@ -1430,6 +1452,16 @@ class LyricViewSession extends ChangeNotifier {
     presentation.dispose();
     super.dispose();
   }
+}
+
+class _OutgoingLine {
+  final LyricLayout layout;
+  final LyricLineVisualState from;
+  final int destination;
+  Duration? startedAt;
+  Duration elapsed = Duration.zero;
+
+  _OutgoingLine(this.layout, this.from, this.destination);
 }
 
 // Flutter 2 does not allow removing a listener after notifier disposal. A child
