@@ -47,10 +47,6 @@ class LyricWordPainter {
   void _floatingMain(
       Canvas canvas, LyricWordLine line, int index, double activity) {
     final characters = line.characters;
-    canvas.save();
-    canvas.clipPath(line.characterCutouts, doAntiAlias: false);
-    line.text.paint(canvas, Offset.zero);
-    canvas.restore();
     final untimedLine = line.segments.isEmpty;
     final position = session.positionFor(index);
     final highlight = session.preset.highlight;
@@ -65,8 +61,27 @@ class LyricWordPainter {
                 highlight.color!, colorOpacity(highlight.color!) * activity),
             base);
     var raster = highlight.enabled && highlight.gradient == null
-        ? rasterCache?.get(line, pixelRatio)
+        ? rasterCache?.get(line, pixelRatio,
+            transition: session.preset.lineTransition)
         : null;
+    // Even a tightly clipped paragraph may cause the engine to rasterize
+    // new glyphs at each transition scale. At full size keep native text for
+    // the highlight boundary, where it has the exact screen pixel phase.
+    var reuseCoverage = false;
+    if (raster != null && session.visualState(index).scale < 1) {
+      try {
+        reuseCoverage = raster.paintRemainder(canvas, line);
+      } on Exception {
+        rasterCache!.reject(line);
+        raster = null;
+      }
+    }
+    if (!reuseCoverage) {
+      canvas.save();
+      canvas.clipPath(line.characterCutouts, doAntiAlias: false);
+      line.text.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
     final basePaint = Paint()
       ..isAntiAlias = false
       ..filterQuality = FilterQuality.low
@@ -108,7 +123,7 @@ class LyricWordPainter {
                 Matrix4.translationValues(0, -lift, 0).storage,
                 filterQuality: FilterQuality.low));
       canvas.save();
-      canvas.clipPath(character.clipPath, doAntiAlias: false);
+      character.clip(canvas);
       if (!session.preset.highlight.enabled ||
           (!untimedLine && segment == null)) {
         line.text.paint(canvas, Offset.zero);
@@ -117,9 +132,17 @@ class LyricWordPainter {
         // word contains several independently floating characters.
         // The translation layer already isolates coverage; reuse it for the
         // color mask instead of allocating another surface for every glyph.
+        if (reuseCoverage && raster != null) {
+          try {
+            raster.paintMask(canvas, character.ordinal);
+          } on Exception {
+            rasterCache!.reject(line);
+            raster = null;
+          }
+        }
         _coloredMask(
             canvas, line, segment, segment?.progress(position) ?? 1, activity,
-            isolated: true);
+            isolated: true, maskPainted: reuseCoverage && raster != null);
       }
       canvas.restore();
       canvas.restore();
@@ -166,7 +189,7 @@ class LyricWordPainter {
 
   void _coloredMask(Canvas canvas, LyricWordLine line,
       LyricWordSegment? segment, double progress, double activity,
-      {bool isolated = false}) {
+      {bool isolated = false, bool maskPainted = false}) {
     final highlight = session.preset.highlight;
     final base = baseColor ??
         line.style.text.foreground?.color ??
@@ -176,7 +199,7 @@ class LyricWordPainter {
         ? line.paintBounds
         : segment.bounds;
     if (!isolated) canvas.saveLayer(bounds, Paint());
-    line.mask.paint(canvas, Offset.zero);
+    if (!maskPainted) line.mask.paint(canvas, Offset.zero);
     if (highlight.gradient == null) {
       _solidColors(canvas, segment, bounds, base, progress, activity);
       if (!isolated) canvas.restore();

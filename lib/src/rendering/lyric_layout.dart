@@ -11,7 +11,8 @@ import 'lyric_word_layout.dart';
 class LyricLayout {
   final List<LineMetrics> metrics;
   ResolvedPreset style;
-  final Size viewSize;
+  Size _viewSize;
+  Size get viewSize => _viewSize;
   final int firstIndex;
   final Map<int, Duration?> _ends;
 
@@ -22,7 +23,7 @@ class LyricLayout {
   late final List<double> _starts = _computeStarts();
 
   LyricLayout._(
-      this.metrics, this.style, this.viewSize, this.firstIndex, this._ends);
+      this.metrics, this.style, this._viewSize, this.firstIndex, this._ends);
 
   factory LyricLayout.compute(
       LyricDocument document, ResolvedPreset style, Size viewSize,
@@ -145,6 +146,7 @@ class LyricLayout {
               style.preset.wordEffects.floatAmplitude));
   bool get fixed => style.preset.layoutMode == LyricLayoutMode.fixed;
   double get headroom => style.preset.wordEffects.extent;
+  Duration? inferredEnd(int index) => _ends[index];
   LyricWordLine wordLine(int index, bool active) => metric(index).wordLine(
       ResolvedWordStyle(
           text: active || fixed ? style.activeTextStyle : style.textStyle,
@@ -157,7 +159,7 @@ class LyricLayout {
           locale: style.locale,
           effects: style.preset.wordEffects,
           translationSpacing: style.preset.translationSpacing),
-      _ends[index],
+      inferredEnd(index),
       active || fixed);
 
   double getLineHeight(bool active, int index) {
@@ -249,12 +251,14 @@ class LyricLayout {
             activeTranslationStyle: next.activeTranslationTextStyle);
       }
     }
-    if (fixed &&
-        size == viewSize &&
+    // Prefixes measure normal rows only. The active height delta and viewport
+    // anchors are resolved on demand, including during a vertical resize.
+    if (size.width == viewSize.width &&
         style.padding == next.padding &&
         style.preset.lineSpacing == next.preset.lineSpacing &&
         style.preset.translationSpacing == next.preset.translationSpacing) {
       style = next;
+      _viewSize = size;
       return this;
     }
     return LyricLayout._(metrics, next, size, firstIndex, _ends);

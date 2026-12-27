@@ -31,6 +31,7 @@ class LyricViewSession extends ChangeNotifier {
   late final AnimationController _wave;
   late final AnimationController _settle;
   late final Ticker _floatTicker;
+  int? _checkedNext;
   Duration _floatElapsed = Duration.zero;
   Duration _floatBaseElapsed = Duration.zero;
   final Map<int, LyricLineVisualState> _stateFrom = {};
@@ -93,6 +94,7 @@ class LyricViewSession extends ChangeNotifier {
     _settle = AnimationController(vsync: vsync, value: 1)..addListener(_frame);
     _floatTicker = vsync.createTicker((elapsed) {
       _floatElapsed = _floatBaseElapsed + elapsed;
+      if (elapsed > Duration.zero) _prepareNextLine();
       // Float changes pixels only, never playback, layout or selection UI.
       _repaint();
     });
@@ -190,6 +192,7 @@ class LyricViewSession extends ChangeNotifier {
         (style.devicePixelRatio != old.devicePixelRatio ||
             style.needsTextLayout(old) ||
             !style.sameTextPaint(old))) {
+      _checkedNext = null;
       wordRasterCache.clear();
     }
     _frameStates.clear();
@@ -332,6 +335,52 @@ class LyricViewSession extends ChangeNotifier {
       (preset.wordEffects.floatMode == LyricFloatMode.all ||
           preset.highlight.enabled);
 
+  // Use already scheduled float frames only. Wait for the scroll and crossfade
+  // to settle so a scrub doesn't build an atlas for every skipped line.
+  void _prepareNextLine() {
+    final next = _active + 1;
+    final current = layout;
+    if (_checkedNext == next ||
+        _active < 0 ||
+        needsLayout ||
+        !following ||
+        _transition.isAnimating ||
+        _travel.isAnimating ||
+        current == null) {
+      return;
+    }
+    _checkedNext = next;
+    if (!current.fixed ||
+        !current.contains(next) ||
+        !preset.highlight.enabled ||
+        preset.highlight.gradient != null ||
+        !wordRasterCache.supported) {
+      return;
+    }
+    final source = current.metric(next).line;
+    // Keep short lines and unbounded input lazy. UTF-16 length is a cheap
+    // work estimate, not a grapheme boundary.
+    const limit = 256;
+    if (source.text.length < 24 ||
+        source.text.length > limit ||
+        (source.translation?.length ?? 0) > limit ||
+        (source.words?.length ?? 0) > limit ||
+        (current.contains(next + 1) &&
+            current.metric(next + 1).line.start == source.start)) {
+      return;
+    }
+    final line = current.wordLine(next, true);
+    // Put shaping and atlas recording on separate frames. A change of target
+    // or layout between them automatically picks up the new line.
+    if (!line.charactersReady) {
+      line.characters;
+      _checkedNext = null;
+      return;
+    }
+    wordRasterCache.get(line, devicePixelRatio,
+        transition: preset.lineTransition);
+  }
+
   bool _hasFloatingCharacters(int index) {
     if (activity(index) <= 0) return false;
     if (preset.wordEffects.floatMode == LyricFloatMode.all) return true;
@@ -368,6 +417,7 @@ class LyricViewSession extends ChangeNotifier {
           ? 1
           : words.characters[character].highlightProgress(
               positionFor(line), preset.highlight.tailFadeWidth);
+      if (amount == 0) return 0;
     }
     return preset.wordEffects.floatAmplitude *
         activity(line) *
@@ -749,10 +799,11 @@ class LyricViewSession extends ChangeNotifier {
     final document = controller.document;
     final old = layout;
     final changedSize = size != viewportSize;
-    if (changedSize) {
-      wordRasterCache.clear();
-      _finishAnimations();
-    }
+    // A vertical resize changes the scroll range, not the wrapped glyphs.
+    final changedWidth = size.width != viewportSize.width;
+    if (needsLayout || changedWidth) _checkedNext = null;
+    if (changedWidth) wordRasterCache.clear();
+    if (changedSize) _finishAnimations();
     final firstLayout = old == null;
     final rebuild = _replaceLayout ||
         old == null ||
@@ -852,6 +903,11 @@ class LyricViewSession extends ChangeNotifier {
             activity: state.activity));
       }
       offset.correctBy(correction);
+      // correctBy adds a delta. Even a rounding error past the new boundary
+      // can start a native scroll that the view interprets as browsing.
+      if (offset.pixels < min || offset.pixels > max) {
+        offset.correctBy(pixels - offset.pixels);
+      }
     }
     offset.applyContentDimensions(min, max);
     _updateSelection();
@@ -915,9 +971,24 @@ class LyricViewSession extends ChangeNotifier {
       if (documentChanged) {
         _select(null);
         _setFollowing(true);
+        // Correcting the new layout's offset does not cancel a native fling
+        // or drag. Stop it before it can move the new song off its anchor.
+        if (scrollController.hasClients) {
+          final position = scrollController.position;
+          if (position.hasPixels && position.isScrollingNotifier.value) {
+            position.jumpTo(position.pixels);
+          }
+        }
       }
       _focusFrom = _focusTo = _playbackFocus;
+    } else if (countdownChanged && hasCountdown && activeOnly) {
+      // Dots replace the entire single-line view. Finish all older exits
+      // through _frame and let layout release the current row without a fade.
+      _active = -1;
+      _transition.value = 1;
+      _retargetFocus();
     } else if (activeChanged) {
+      _checkedNext = null;
       // Keep the outgoing word fill/lift at its last rendered time during a
       // seek; filling the old line completely would create a white flash.
       if (_active >= 0 && !_outgoing.containsKey(_active)) {
@@ -978,7 +1049,13 @@ class LyricViewSession extends ChangeNotifier {
     for (var i = 0; i < words.length; i++) {
       final word = words[i];
       if (time < word.word.start) continue;
-      final end = word.word.end ?? word.word.start;
+      // Match the word-effects renderer without changing the source timings.
+      final end = word.word.end ??
+          (i + 1 < words.length
+              ? words[i + 1].word.start
+              : current.inferredEnd(index)) ??
+          word.word.start;
+      width += active ? word.highlightGapWidth : word.gapWidth;
       var segment = active ? word.highlightWidth : word.width;
       if (i == words.length - 1 && end > word.word.start) {
         segment += preset.highlight.tailFadeWidth;

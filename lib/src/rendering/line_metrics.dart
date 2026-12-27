@@ -226,6 +226,21 @@ class LineMetrics {
     );
   }
 
+  // Separators between timed spans advance the highlight to the next word.
+  // A space at a soft wrap can have a selection box outside the painted row.
+  static double _gapWidth(
+      TextPainter painter, List<ui.LineMetrics> rows, TextSelection gap) {
+    if (rows.isEmpty) return 0;
+    var width = 0.0;
+    for (final box in painter.getBoxesForSelection(gap)) {
+      final row = rows[lyricRowForBox(rows, box)];
+      final right = row.left + row.width;
+      width +=
+          box.right.clamp(row.left, right) - box.left.clamp(row.left, right);
+    }
+    return width;
+  }
+
   List<WordMetrics>? _calcWordMetrics() {
     var currentOffset = 0;
     return line.words?.map((word) {
@@ -239,6 +254,9 @@ class LineMetrics {
           highlightHeight: activeHeight,
         );
       }
+      final gap = wordStart > currentOffset
+          ? TextSelection(baseOffset: currentOffset, extentOffset: wordStart)
+          : null;
       final wordEnd = wordStart + word.text.length;
       currentOffset = wordEnd;
       final selection =
@@ -258,6 +276,9 @@ class LineMetrics {
       final active = wordSize(activeTextPainter);
       return WordMetrics(
         word: word,
+        gapWidth: gap == null ? 0 : _gapWidth(textPainter, metrics, gap),
+        highlightGapWidth:
+            gap == null ? 0 : _gapWidth(activeTextPainter, activeMetrics, gap),
         width: normal.width,
         height: normal.height,
         highlightWidth: active.width,
@@ -274,6 +295,8 @@ class LineMetrics {
 }
 
 class WordMetrics {
+  final double gapWidth;
+  final double highlightGapWidth;
   final double width;
   final double height;
   final LyricWord word;
@@ -282,6 +305,8 @@ class WordMetrics {
 
   WordMetrics({
     required this.word,
+    this.gapWidth = 0,
+    this.highlightGapWidth = 0,
     required this.width,
     required this.height,
     required this.highlightWidth,

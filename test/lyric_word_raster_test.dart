@@ -13,7 +13,27 @@ import 'test_support.dart' as support;
 
 class _CountingCanvas implements Canvas {
   int images = 0;
+  int paragraphs = 0;
   int layers = 0;
+  int rectClips = 0;
+  int pathClips = 0;
+
+  @override
+  void drawParagraph(ui.Paragraph paragraph, Offset offset) => paragraphs++;
+
+  @override
+  void clipRect(Rect rect,
+      {ui.ClipOp clipOp = ui.ClipOp.intersect, bool doAntiAlias = true}) {
+    expect(doAntiAlias, isFalse);
+    rectClips++;
+  }
+
+  @override
+  void clipPath(Path path, {bool doAntiAlias = true}) {
+    expect(doAntiAlias, isFalse);
+    pathClips++;
+  }
+
   @override
   void drawImageRect(
       ui.Image image, Rect source, Rect destination, Paint paint) {
@@ -27,8 +47,10 @@ class _CountingCanvas implements Canvas {
 }
 
 class _FailingImageCanvas extends _CountingCanvas {
+  final int failAt;
   int imageAttempts = 0;
   int saveDepth = 0;
+  _FailingImageCanvas({this.failAt = 1});
 
   @override
   void save() => saveDepth++;
@@ -48,7 +70,10 @@ class _FailingImageCanvas extends _CountingCanvas {
   void drawImageRect(
       ui.Image image, Rect source, Rect destination, Paint paint) {
     imageAttempts++;
-    throw Exception('Simulated deferred image rasterization failure');
+    if (imageAttempts == failAt) {
+      throw Exception('Simulated deferred image rasterization failure');
+    }
+    super.drawImageRect(image, source, destination, paint);
   }
 }
 
@@ -269,6 +294,288 @@ void _expectResampledCoverage(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  LyricDocument longLines() => LyricDocument(
+      lines: List.generate(
+          10,
+          (i) => LyricLine(
+              start: Duration(seconds: i * 4),
+              text: '$i ${'ABCD EFGH ' * 7}')));
+
+  testWidgets('steady float prepares just the next long line across frames',
+      (tester) async {
+    if (!_syncImagesSupported()) return;
+    final controller = LyricController(
+        document: longLines(), initialPosition: const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller,
+        preset: LyricPresets.appleMusic, size: const Size(400, 640)));
+    final state = support.session(tester);
+    final layout = state.layout!;
+    final cache = state.wordRasterCache;
+    final next = layout.metric(1);
+    expect(cache.debugEntryCount, 1);
+    expect(next.debugCharactersComputed, isFalse);
+    const tick = Duration(milliseconds: 16);
+    await tester.pump(tick);
+    expect(next.debugCharactersComputed, isTrue);
+    expect(next.debugWordMaskComputed, isFalse);
+    await tester.pump(tick);
+    expect(next.debugWordMaskComputed, isTrue);
+    expect(cache.debugEntryCount, 2);
+    final atlas = cache.get(layout.wordLine(1, true), state.devicePixelRatio);
+    await tester.pump(tick);
+    expect(layout.metric(2).debugWordLineComputed, isFalse);
+    controller.setPosition(const Duration(milliseconds: 4200));
+    await tester.pump();
+    await tester.pump(tick);
+    expect(cache.get(layout.wordLine(1, true), state.devicePixelRatio),
+        same(atlas));
+    expect(layout.metric(2).debugWordLineComputed, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(cache.debugEntryCount, 0);
+  });
+
+  testWidgets('height changes preserve line positions and prepared glyphs',
+      (tester) async {
+    final controller = LyricController(
+        document: longLines(), initialPosition: const Duration(seconds: 6));
+    addTearDown(controller.dispose);
+    final preset = LyricPresets.appleMusic;
+    Future<void> resize(double height, {double width = 400}) =>
+        tester.pumpWidget(support.host(controller,
+            preset: preset, size: Size(width, height)));
+    await resize(440);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    final state = support.session(tester);
+    final layout = state.layout!;
+    final cache = state.wordRasterCache;
+    final supported = _syncImagesSupported();
+    if (supported) expect(cache.debugEntryCount, 2);
+    LyricWordRaster? atlas(int i) =>
+        cache.get(layout.wordLine(i, true), state.devicePixelRatio);
+    final current = supported ? atlas(1) : null;
+    final next = supported ? atlas(2) : null;
+    final anchor = preset.activeAnchor;
+    final center =
+        layout.lineTop(1, 1) + layout.anchorOffsetY(1, true, anchor.target);
+    for (final height in [360.5, 205.0, 147.25, 440.0]) {
+      await resize(height);
+      expect(state.layout, same(layout));
+      expect(layout.viewSize.height, height);
+      expect(state.following, isTrue);
+      expect(center - state.scrollY, closeTo(anchor.resolve(height), .001));
+      expect(state.scrollController.position.viewportDimension, height);
+      if (supported) {
+        expect(cache.debugEntryCount, 2);
+        expect(atlas(1), same(current));
+        expect(atlas(2), same(next));
+      }
+    }
+    await resize(300, width: 320);
+    expect(state.layout, isNot(same(layout)));
+    if (supported) {
+      _expectDisposed(current!.image);
+      _expectDisposed(next!.image);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('replacing the document between preparation frames is safe',
+      (tester) async {
+    if (!_syncImagesSupported()) return;
+    final controller = LyricController(
+        document: longLines(), initialPosition: const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller,
+        preset: LyricPresets.appleMusic, size: const Size(400, 640)));
+    final state = support.session(tester);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(state.layout!.metric(1).debugCharactersComputed, isTrue);
+    controller.loadDocument(_document('Replacement'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(state.layout!.metrics.single.line.text, 'Replacement');
+    expect(state.wordRasterCache.debugEntryCount, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('scaled long lines reuse coverage through the highlight tail',
+      (tester) async {
+    if (!_syncImagesSupported()) return;
+    final controller = LyricController(
+        document: longLines(), initialPosition: const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller,
+        preset: LyricPresets.appleMusic, size: const Size(400, 640)));
+    final state = support.session(tester);
+    const tick = Duration(milliseconds: 16);
+    await tester.pump(tick);
+    await tester.pump(tick);
+    controller.setPosition(const Duration(milliseconds: 4200));
+    await tester.pump();
+    await tester.pump(tick);
+    final painter = LyricWordPainter(state,
+        rasterCache: state.wordRasterCache, pixelRatio: state.devicePixelRatio);
+    final line = state.layout!.wordLine(1, true);
+    expect(state.visualState(1).scale, lessThan(1));
+    final scaled = _CountingCanvas();
+    painter.paint(scaled, line, 1, state.activity(1));
+    expect(scaled.layers, greaterThan(0));
+    expect(scaled.paragraphs, 0);
+    expect(
+        scaled.images,
+        greaterThanOrEqualTo(
+            line.characters.where((c) => c.clips.isNotEmpty).length));
+
+    // The entering line must keep the same paragraph when the two endpoint
+    // colors are identical, even at fractional transition progress.
+    final span = line.text.text;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(tick);
+      expect(line.text.text, same(span));
+    }
+
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(state.visualState(1).scale, 1);
+    final resting = _CountingCanvas();
+    painter.paint(resting, line, 1, state.activity(1));
+    expect(resting.paragraphs, greaterThan(1));
+    expect(resting.layers, scaled.layers);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('failed transition image draws resume with balanced layers',
+      (tester) async {
+    if (!_syncImagesSupported()) return;
+    final controller = LyricController(
+        document: longLines(), initialPosition: const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller,
+        preset: LyricPresets.appleMusic, size: const Size(400, 640)));
+    final state = support.session(tester);
+    // Put the soft highlight boundary in the first glyph.
+    controller.setPosition(const Duration(milliseconds: 4010));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    final line = state.layout!.wordLine(1, true);
+    for (final failAt in [1, 2]) {
+      final cache = LyricWordRasterCache();
+      addTearDown(cache.clear);
+      final canvas = _FailingImageCanvas(failAt: failAt);
+      LyricWordPainter(state,
+              rasterCache: cache, pixelRatio: state.devicePixelRatio)
+          .paint(canvas, line, 1, state.activity(1));
+      expect(canvas.imageAttempts, failAt);
+      expect(canvas.saveDepth, 0);
+      expect(canvas.paragraphs, greaterThan(0));
+      expect(cache.debugBytes, 0);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('scaled partial highlights retain coverage at fractional DPR',
+      (tester) async {
+    if (!_syncImagesSupported()) return;
+    final controller = LyricController(document: longLines());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller,
+        preset: LyricPresets.appleMusic, size: const Size(400, 640)));
+    controller.setPosition(const Duration(milliseconds: 4200));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    final state = support.session(tester);
+    final line = state.layout!.wordLine(1, true);
+    const ratio = 2.75;
+    final original = LyricWordRasterCache();
+    final optimized = LyricWordRasterCache();
+    addTearDown(original.clear);
+    addTearDown(optimized.clear);
+    // Populate the reference with the glyph atlas alone.
+    original.get(line, ratio);
+    Future<Uint8List> render(LyricWordRasterCache cache) =>
+        _render(tester, (canvas) {
+          canvas.scale(.92);
+          LyricWordPainter(state, rasterCache: cache, pixelRatio: ratio)
+              .paint(canvas, line, 1, state.activity(1));
+        }, ratio, const Offset(23.75, 17.35));
+    final reference = await render(original);
+    final actual = await render(optimized);
+    var mass = 0, difference = 0;
+    for (var i = 3; i < actual.length; i += 4) {
+      mass += reference[i];
+      difference += (actual[i] - reference[i]).abs();
+    }
+    expect(mass, greaterThan(0));
+    expect(difference / mass, lessThan(.01));
+  });
+
+  testWidgets('unclaimed ink is retained and invalidated on span changes',
+      (tester) async {
+    if (!_syncImagesSupported()) return;
+    final line = _line('A' * 24, fontSize: 12);
+    addTearDown(line.dispose);
+    // A shaping gap not claimed by any moving glyph stays in place.
+    line.characters.removeLast();
+    final cache = LyricWordRasterCache();
+    addTearDown(cache.clear);
+    final atlas =
+        cache.get(line, 2, transition: LyricPresets.appleMusic.lineTransition)!;
+    final expected = await _render(tester, (canvas) {
+      canvas.clipPath(line.characterCutouts, doAntiAlias: false);
+      line.text.paint(canvas, Offset.zero);
+    }, 2, const Offset(20, 20));
+    expect(expected.any((channel) => channel > 0), isTrue);
+    final actual = await _render(tester, (canvas) {
+      expect(atlas.paintRemainder(canvas, line), isTrue);
+    }, 2, const Offset(20, 20));
+    pixels.expectCoverage(actual, expected, 'unclaimed ink');
+    expect(
+        atlas.bytes, greaterThan(atlas.image.width * atlas.image.height * 4));
+    expect(cache.debugBytes, atlas.bytes);
+    line.text.text = TextSpan(
+        text: line.source.text,
+        style: line.style.text.copyWith(color: const Color(0xFF123456)));
+    expect(atlas.paintRemainder(_CountingCanvas(), line), isFalse);
+    cache.clear();
+    expect(cache.debugBytes, 0);
+  });
+
+  testWidgets('lookahead skips short, oversized and superseded lines',
+      (tester) async {
+    const start = Duration(seconds: 4);
+    final text = 'ABCD ' * 10;
+    final oversized = 'A' * 257;
+    for (final next in [
+      LyricLine(start: start, text: 'Short'),
+      LyricLine(start: start, text: oversized),
+      LyricLine(start: start, text: text, translation: oversized),
+      LyricLine(
+          start: start,
+          text: text,
+          words: List.filled(257, const LyricWord(text: 'A', start: start))),
+      LyricLine(start: start, text: text),
+    ]) {
+      final document = LyricDocument(lines: [
+        LyricLine(start: Duration.zero, text: text),
+        next,
+        if (next.text == text && next.translation == null && next.words == null)
+          LyricLine(start: start, text: 'Same timestamp'),
+      ]);
+      final controller = LyricController(
+          document: document, initialPosition: const Duration(seconds: 2));
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+          support.host(controller, preset: LyricPresets.appleMusic));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(support.session(tester).layout!.metric(1).debugWordLineComputed,
+          isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   test(
       'raster cache reuses images, bounds memory, and disposes evicted entries',
       () {
@@ -410,15 +717,47 @@ void main() {
     final canvas = _CountingCanvas();
     LyricWordPainter(state, rasterCache: cache, pixelRatio: 3)
         .paint(canvas, line, 0, 1);
+    final visible = line.characters.where((c) => c.clips.isNotEmpty);
+    expect(canvas.rectClips, visible.where((c) => c.clips.length == 1).length);
+    // Only the cutouts for the full paragraph and disjoint graphemes need paths.
+    expect(
+        canvas.pathClips, 1 + visible.where((c) => c.clips.length > 1).length);
     if (_syncImagesSupported()) {
-      expect(canvas.images,
-          line.characters.where((c) => c.clips.isNotEmpty).length);
+      expect(canvas.images, visible.length);
       expect(canvas.layers, 0);
       expect(cache.debugEntryCount, 1);
       expect(
           cache.debugBytes, lessThanOrEqualTo(LyricWordRasterCache.maxBytes));
     }
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('a multi-box grapheme keeps separate clips in both paint paths', () {
+    final line = _line('AB');
+    addTearDown(line.dispose);
+    final glyph = LyricWordCharacter(
+        0,
+        0,
+        2,
+        const [
+          Rect.fromLTWH(0, 0, 12, 24),
+          Rect.fromLTWH(24, 0, 12, 24),
+        ],
+        null);
+    line.characters
+      ..clear()
+      ..add(glyph);
+    final canvas = _CountingCanvas();
+    glyph.clip(canvas);
+    expect(canvas.pathClips, 1);
+    expect(canvas.rectClips, 0);
+    final cache = LyricWordRasterCache();
+    addTearDown(cache.clear);
+    final atlas = cache.get(line, 2.75);
+    if (!_syncImagesSupported()) return;
+    atlas!.paintCharacter(canvas, 0, .5, Paint());
+    expect(canvas.pathClips, 2);
+    expect(canvas.rectClips, 0);
   });
 
   for (final highlight in [

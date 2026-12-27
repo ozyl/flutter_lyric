@@ -99,7 +99,8 @@ class LyricWordLine {
 
   bool get debugSegmentsComputed => _segments != null;
   bool get debugMaskComputed => _mask != null;
-  bool get debugCharactersComputed => _characters != null;
+  bool get charactersReady => _characters != null;
+  bool get debugCharactersComputed => charactersReady;
   List<LyricWordSegment> get segments => _segments ??= _computeSegments();
   List<LyricWordCharacter> get characters =>
       _characters ??= _computeCharacters();
@@ -118,6 +119,15 @@ class LyricWordLine {
   List<LyricWordCharacter> _computeCharacters() {
     final result = <LyricWordCharacter>[];
     final timing = segments;
+    // Simulated segments already span exactly one grapheme each. Reuse their
+    // offsets as well as their clips instead of splitting the string again.
+    if (timing.isNotEmpty && source.words?.isNotEmpty != true) {
+      for (final segment in timing) {
+        result.add(LyricWordCharacter(result.length, segment.startOffset,
+            segment.endOffset, segment.clips, segment));
+      }
+      return result;
+    }
     var offset = 0;
     var segmentIndex = 0;
     for (final cluster in source.text.characters) {
@@ -131,8 +141,7 @@ class LyricWordLine {
               timing[segmentIndex].endOffset >= end
           ? timing[segmentIndex]
           : null;
-      // Simulated timing and character-timed formats already measured this
-      // exact shaped slice. Larger timed words still need per-character boxes.
+      // Larger timed words still need per-character boxes.
       final clips = segment != null &&
               segment.startOffset == offset &&
               segment.endOffset == end
@@ -214,6 +223,14 @@ class LyricWordCharacter {
   LyricWordCharacter(
       this.ordinal, this.startOffset, this.endOffset, this.clips, this.segment);
 
+  void clip(Canvas canvas) {
+    if (clips.length == 1) {
+      canvas.clipRect(clips.first, doAntiAlias: false);
+    } else {
+      canvas.clipPath(clipPath, doAntiAlias: false);
+    }
+  }
+
   // Cache this slice's ranges in the word's highlight reading order. This
   // keeps wrapped/RTL words aligned with the painter without reshaping text.
   late final List<_HighlightSpan> _highlightSpans = _computeHighlightSpans();
@@ -279,6 +296,20 @@ Path _pathFor(List<Rect> clips) {
 Rect _boundsFor(List<Rect> clips) =>
     clips.isEmpty ? Rect.zero : clips.reduce((a, b) => a.expandToInclude(b));
 
+int lyricRowForBox(List<ui.LineMetrics> rows, ui.TextBox box) {
+  var nearest = 0;
+  var distance = double.infinity;
+  for (var i = 0; i < rows.length; i++) {
+    final center = rows[i].baseline + (rows[i].descent - rows[i].ascent) / 2;
+    final d = ((box.top + box.bottom) / 2 - center).abs();
+    if (d < distance) {
+      nearest = i;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
 class _LyricWordClips {
   final TextPainter text;
   final List<ui.LineMetrics> rows;
@@ -289,25 +320,11 @@ class _LyricWordClips {
         fullBoxes = text.getBoxesForSelection(
             TextSelection(baseOffset: 0, extentOffset: content.length));
 
-  int rowFor(ui.TextBox box) {
-    var nearest = 0;
-    var distance = double.infinity;
-    for (var i = 0; i < rows.length; i++) {
-      final center = rows[i].baseline + (rows[i].descent - rows[i].ascent) / 2;
-      final d = ((box.top + box.bottom) / 2 - center).abs();
-      if (d < distance) {
-        nearest = i;
-        distance = d;
-      }
-    }
-    return nearest;
-  }
-
   List<Rect> _computeRowClips() {
     final lefts = List<double>.filled(rows.length, double.infinity);
     final rights = List<double>.filled(rows.length, double.negativeInfinity);
     for (final box in fullBoxes) {
-      final row = rowFor(box);
+      final row = lyricRowForBox(rows, box);
       lefts[row] = math.min(lefts[row], box.left);
       rights[row] = math.max(rights[row], box.right);
     }
@@ -335,7 +352,7 @@ class _LyricWordClips {
   Rect clipFor(ui.TextBox box) {
     final pad = text.preferredLineHeight;
     if (rows.isEmpty) return box.toRect().inflate(pad);
-    final row = _rowClips[rowFor(box)];
+    final row = _rowClips[lyricRowForBox(rows, box)];
     // Include the current box as before, even for shaping runs that were not
     // present in the full selection (or rows containing only a line break).
     final left = math.min(box.left, row.left);

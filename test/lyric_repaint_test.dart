@@ -92,6 +92,46 @@ void main() {
     });
   }
 
+  for (final fling in [true, false]) {
+    testWidgets(
+        'a replacement and seek stop an old ${fling ? 'fling' : 'drag'}',
+        (tester) async {
+      final controller = LyricController(document: lines(count: 100));
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(host(controller));
+      await tester.pumpAndSettle();
+      final state = session(tester);
+      final view = find.byType(LyricView);
+      TestGesture? drag;
+      if (fling) {
+        await tester.fling(view, const Offset(0, -120), 3200);
+      } else {
+        drag = await tester.startGesture(tester.getCenter(view));
+        await drag.moveBy(const Offset(0, -70));
+        await drag.moveBy(const Offset(0, -70));
+      }
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(state.scrollController.position.isScrollingNotifier.value, isTrue);
+      expect(state.following, isFalse);
+
+      controller
+        ..loadDocument(lines(count: 105))
+        ..setPosition(const Duration(seconds: 5));
+      await tester.pump();
+      final target = state.layout!.lineOffsetY(5, 5, state.preset.activeAnchor);
+      expect(state.scrollY, closeTo(target, .01));
+      if (drag != null) {
+        await drag.moveBy(const Offset(0, -190));
+        await drag.up();
+      }
+      await tester.pumpAndSettle();
+      expect(state.activeIndex, 5);
+      expect(state.following, isTrue);
+      expect(state.scrollY, closeTo(target, .01));
+      expect(state.lineRect(5).overlaps(Offset.zero & state.size), isTrue);
+    });
+  }
+
   testWidgets('a replacement discards pending hits and interrupted exits',
       (tester) async {
     final controller = LyricController()..load('[00:00]A0\n[00:01]A1');
