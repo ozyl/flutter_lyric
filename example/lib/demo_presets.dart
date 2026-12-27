@@ -8,6 +8,22 @@ import 'studio_localizations.dart';
 
 const mistJade = Color(0xFFBCFFF5);
 
+enum PlayerArt { cover, disc, none }
+
+enum PlayButton { plain, solid, outline, tile, glow }
+
+enum ProgressTrack { smooth, fine, dial, blocks, pulse }
+
+/// Visual choices for the example's player. The title and progress colors
+/// also use the preset's typography, accent and lyric highlight gradient.
+class PlayerStyle {
+  const PlayerStyle(this.art, this.button, [this.track = ProgressTrack.smooth]);
+
+  final PlayerArt art;
+  final PlayButton button;
+  final ProgressTrack track;
+}
+
 /// Gallery metadata stays separate from the library's reusable configuration.
 class DemoPreset {
   const DemoPreset({
@@ -17,6 +33,7 @@ class DemoPreset {
     this.caption,
     required this.accent,
     required this.background,
+    required this.player,
     this.backdrop,
     required this.preset,
   });
@@ -28,6 +45,7 @@ class DemoPreset {
   final StudioText? caption;
   final Color accent;
   final List<Color> background;
+  final PlayerStyle player;
 
   /// Optional scenery shared by the gallery, preview and immersive player.
   final Widget? backdrop;
@@ -176,6 +194,7 @@ final demoPresets = <DemoPreset>[
     id: 'apple-music',
     name: const StudioText('Apple Music', 'Apple Music'),
     libraryName: 'appleMusic',
+    player: const PlayerStyle(PlayerArt.cover, PlayButton.plain),
     accent: const Color(0xFFFFCCD5),
     background: const [Color(0xFF603B46), Color(0xFF251E29)],
     preset: LyricPresets.appleMusic,
@@ -184,6 +203,7 @@ final demoPresets = <DemoPreset>[
     id: 'curved-3d',
     name: const StudioText('Curved 3D', '3D 曲面'),
     caption: const StudioText('3D · Curved list', '3D · 弧形排列'),
+    player: const PlayerStyle(PlayerArt.disc, PlayButton.outline),
     accent: const Color(0xFFF6EFFF),
     background: const [Color(0xFF595570), Color(0xFF3A3D63), Color(0xFF6C5965)],
     preset: curved3DPreset,
@@ -192,6 +212,11 @@ final demoPresets = <DemoPreset>[
     id: 'spatial',
     name: const StudioText('Spatial', '空间'),
     caption: const StudioText('Camera · Stars', '运镜 · 星轨'),
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.outline,
+      ProgressTrack.fine,
+    ),
     accent: const Color(0xFFB3F5EF),
     background: const [Color(0xFF165564), Color(0xFF101B36), Color(0xFF38376D)],
     preset: spatialPreset,
@@ -201,6 +226,7 @@ final demoPresets = <DemoPreset>[
     name: StudioText('Mist', '雾光'),
     libraryName: 'mist',
     caption: StudioText('Soft focus · Haze', '朦胧聚焦 · 流雾'),
+    player: PlayerStyle(PlayerArt.none, PlayButton.plain, ProgressTrack.fine),
     accent: Color(0xFFCECFFF),
     background: [Color(0xFF575980), Color(0xFF222335)],
     backdrop: MistBackdrop(jade: false),
@@ -210,6 +236,7 @@ final demoPresets = <DemoPreset>[
     id: 'reel',
     name: StudioText('Reel', '滚筒'),
     caption: StudioText('3D · Rotating cylinder', '3D · 筒面旋转'),
+    player: PlayerStyle(PlayerArt.disc, PlayButton.solid, ProgressTrack.dial),
     accent: Color(0xFF88FFDC),
     background: [Color(0xFF103C3A), Color(0xFF081A1E)],
     backdrop: reelBackdrop,
@@ -254,6 +281,7 @@ final demoPresets = <DemoPreset>[
     id: 'vanishing-point',
     name: StudioText('Vanishing Point', '消失点'),
     caption: StudioText('3D · Side view', '3D · 侧向透视'),
+    player: PlayerStyle(PlayerArt.cover, PlayButton.tile, ProgressTrack.dial),
     accent: Color(0xFFF6FA83),
     background: [Color(0xFF383B25), Color(0xFF161A12), Color(0xFF0E1114)],
     backdrop: vanishingPointBackdrop,
@@ -314,6 +342,7 @@ final demoPresets = <DemoPreset>[
     id: 'silk-fan',
     name: StudioText('Silk Fan', '折扇'),
     caption: StudioText('3D · Fanned rows', '3D · 扇面舒展'),
+    player: PlayerStyle(PlayerArt.none, PlayButton.outline, ProgressTrack.fine),
     accent: Color(0xFFFFDBBF),
     background: [Color(0xFF552F46), Color(0xFF2A192E), Color(0xFF72344B)],
     backdrop: silkFanBackdrop,
@@ -364,6 +393,11 @@ final demoPresets = <DemoPreset>[
     id: 'afterglow',
     name: const StudioText('Afterglow', '暮海'),
     caption: const StudioText('Camera · Sunset', '运镜 · 落日余晖'),
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.glow,
+      ProgressTrack.fine,
+    ),
     accent: const Color(0xFFFFDEA9),
     background: const [Color(0xFF944E47), Color(0xFF271E34)],
     backdrop: afterglowBackdrop,
@@ -404,6 +438,7 @@ final demoPresets = <DemoPreset>[
     id: 'prism',
     name: const StudioText('Prism', '棱镜'),
     caption: const StudioText('Camera · Refraction', '运镜 · 折射光束'),
+    player: const PlayerStyle(PlayerArt.cover, PlayButton.tile),
     accent: const Color(0xFF94F7FF),
     background: const [Color(0xFF364FAD), Color(0xFF100F2B)],
     backdrop: prismBackdrop,
@@ -448,6 +483,7 @@ final demoPresets = <DemoPreset>[
     id: 'moss',
     name: const StudioText('Moss', '苔原'),
     libraryName: 'moss',
+    player: const PlayerStyle(PlayerArt.cover, PlayButton.solid),
     accent: const Color(0xFFD5EDAD),
     background: const [Color(0xFF273E36), Color(0xFF101F1C)],
     preset: LyricPresets.moss,
@@ -456,6 +492,7 @@ final demoPresets = <DemoPreset>[
     id: 'aurora',
     name: const StudioText('Aurora', '极光'),
     libraryName: 'aurora',
+    player: const PlayerStyle(PlayerArt.none, PlayButton.solid),
     accent: const Color(0xFF90E9EE),
     background: const [Color(0xFF283957), Color(0xFF17172E)],
     preset: LyricPresets.aurora,
@@ -464,6 +501,11 @@ final demoPresets = <DemoPreset>[
     id: 'cascade',
     name: const StudioText('Cascade', '瀑布'),
     libraryName: 'cascade',
+    player: const PlayerStyle(
+      PlayerArt.cover,
+      PlayButton.outline,
+      ProgressTrack.blocks,
+    ),
     accent: const Color(0xFF9BDCEB),
     background: const [Color(0xFF294752), Color(0xFF17272F)],
     preset: LyricPresets.cascade,
@@ -472,6 +514,11 @@ final demoPresets = <DemoPreset>[
     id: 'pulse',
     name: const StudioText('Pulse', '跃动'),
     libraryName: 'pulse',
+    player: const PlayerStyle(
+      PlayerArt.disc,
+      PlayButton.solid,
+      ProgressTrack.pulse,
+    ),
     accent: const Color(0xFFFFBE98),
     background: const [Color(0xFF633E3D), Color(0xFF2C2029)],
     preset: LyricPresets.pulse,
@@ -479,6 +526,11 @@ final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'editorial',
     name: const StudioText('Editorial', '字刊'),
+    player: const PlayerStyle(
+      PlayerArt.cover,
+      PlayButton.tile,
+      ProgressTrack.fine,
+    ),
     accent: const Color(0xFFFFD2AD),
     background: const [Color(0xFF583F36), Color(0xFF291F20)],
     preset:
@@ -498,6 +550,11 @@ final demoPresets = <DemoPreset>[
     id: 'cinema',
     name: const StudioText('Cinema', '银幕'),
     libraryName: 'cinema',
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.solid,
+      ProgressTrack.fine,
+    ),
     accent: const Color(0xFFE9D9B4),
     background: const [Color(0xFF393A38), Color(0xFF171B1C)],
     preset: LyricPresets.cinema,
@@ -505,6 +562,11 @@ final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'neon',
     name: const StudioText('Neon', '霓虹'),
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.glow,
+      ProgressTrack.pulse,
+    ),
     accent: const Color(0xFFF4A3EB),
     background: const [Color(0xFF432346), Color(0xFF211B32)],
     preset:
@@ -529,6 +591,11 @@ final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'letter',
     name: const StudioText('Letter', '来信'),
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.plain,
+      ProgressTrack.fine,
+    ),
     accent: const Color(0xFFF2C2B2),
     background: const [Color(0xFF54414A), Color(0xFF29232F)],
     preset: _style(
@@ -543,6 +610,11 @@ final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'terminal',
     name: const StudioText('Terminal', '频率'),
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.tile,
+      ProgressTrack.blocks,
+    ),
     accent: const Color(0xFFB5F58A),
     background: const [Color(0xFF263C32), Color(0xFF121F1C)],
     preset:
@@ -578,6 +650,7 @@ final demoPresets = <DemoPreset>[
     id: 'float',
     name: const StudioText('Drift', '浮游'),
     libraryName: 'drift',
+    player: const PlayerStyle(PlayerArt.none, PlayButton.outline),
     accent: const Color(0xFFD6D3FC),
     background: const [Color(0xFF3B405E), Color(0xFF222738)],
     preset: LyricPresets.drift,

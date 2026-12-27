@@ -177,6 +177,7 @@ class _PresetCard extends StatelessWidget {
               ),
             ),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -220,17 +221,20 @@ class _PresetCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 5),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    item.caption?.of(context) ??
-                        (item.libraryName == null
-                            ? context.tr('Custom preset', '自定义预设')
-                            : 'LyricPresets.${item.libraryName}'),
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: studioMuted,
+                // Let the caption fit below a scaled title in the phone strip.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      item.caption?.of(context) ??
+                          (item.libraryName == null
+                              ? context.tr('Custom preset', '自定义预设')
+                              : 'LyricPresets.${item.libraryName}'),
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        color: studioMuted,
+                      ),
                     ),
                   ),
                 ),

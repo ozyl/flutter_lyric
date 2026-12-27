@@ -6,6 +6,7 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 import 'demo_songs.dart';
 import 'edit_preset.dart';
+import 'playback_controls.dart';
 import 'preset_gallery.dart';
 import 'show_lyric.dart';
 import 'spatial_player.dart';
@@ -291,8 +292,6 @@ class _LyricStudioState extends State<LyricStudio> {
                                     ),
                                     const SizedBox(height: 10),
                                     Expanded(child: _stages()),
-                                    const SizedBox(height: 12),
-                                    widget.playback,
                                   ],
                                 ),
                               ),
@@ -545,6 +544,7 @@ class _LyricStudioState extends State<LyricStudio> {
   Widget _stage(
     bool original, {
     bool showHeader = true,
+    Widget? playback,
     VoidCallback? onExitComparison,
   }) => ShowLyric(
     // In side-by-side comparison the original has its own camera. On a
@@ -556,6 +556,7 @@ class _LyricStudioState extends State<LyricStudio> {
         ? _state.selected.preset.hasPerspective
         : _state.showArtwork,
     showHeader: showHeader,
+    playback: playback,
     onToggleMist: original || !_state.selected.isMist ? null : _toggleMist,
     onExitComparison: onExitComparison,
     key: original ? const ValueKey('original') : _draftKey,
@@ -570,20 +571,46 @@ class _LyricStudioState extends State<LyricStudio> {
   Widget _stages() => LayoutBuilder(
     builder: (context, constraints) {
       if (!_compare) {
-        return _stage(false, showHeader: constraints.maxHeight >= 250);
+        return _stage(
+          false,
+          showHeader: constraints.maxHeight >= 400 || _state.selected.isMist,
+          playback: widget.playback,
+        );
       }
       // A/B uses the full mobile stage; desktop can show both simultaneously.
       if (constraints.maxWidth < 720) {
         return _stage(
           true,
+          playback: widget.playback,
           onExitComparison: () => setState(() => _compare = false),
         );
       }
-      return Row(
+      // Keep equal lyric viewports and one set of controls for both sides.
+      final demo = _state.selected;
+      return Column(
         children: [
-          Expanded(child: _stage(false)),
-          const SizedBox(width: 12),
-          Expanded(child: _stage(true)),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: _stage(false)),
+                const SizedBox(width: 12),
+                Expanded(child: _stage(true)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: LinearGradient(colors: demo.background),
+            ),
+            child: PlayerPanel(
+              demo: demo,
+              jade: demo.usesJade(_state.preset),
+              compact: true,
+              child: widget.playback,
+            ),
+          ),
         ],
       );
     },

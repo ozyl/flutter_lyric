@@ -74,10 +74,9 @@ class SpatialPlayer extends StatelessWidget {
     final safe = MediaQuery.paddingOf(context);
     final compact = size.height < 480;
     final margin = compact ? 4.0 : 16.0;
-    final singleRow = PlaybackControls.singleRow(
-      size.width - safe.horizontal - 2 * PlaybackControls.immersiveInset,
-      compact: compact,
-    );
+    final width =
+        size.width - safe.horizontal - 2 * PlaybackControls.immersiveInset;
+    final singleRow = PlaybackControls.singleRow(width, compact: compact);
     // Keep the Mist transport near the lower quarter of a tall phone,
     // giving the space back to lyrics on shorter and landscape screens.
     final extra = demo.isMist && !singleRow
@@ -91,7 +90,9 @@ class SpatialPlayer extends StatelessWidget {
         .copyWith(
           top: math.max(safe.top, margin) + 56,
           bottom:
-              math.max(safe.bottom, margin) + bottom + (singleRow ? 90 : 168),
+              math.max(safe.bottom, margin) +
+              bottom +
+              PlaybackControls.cameraInset(context, width, compact: compact),
         );
     final lines = preset.camera.showLines;
     final jade = demo.usesJade(preset);
@@ -173,13 +174,13 @@ class SpatialPlayer extends StatelessWidget {
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
-              child: demo.isMist
-                  ? MistTransport(
-                      controller: controller,
-                      jade: jade,
-                      child: playback,
-                    )
-                  : playback,
+              child: PlayerPanel(
+                demo: demo,
+                compact: compact,
+                jade: jade,
+                immersiveController: controller,
+                child: playback,
+              ),
             ),
           ),
         ],

@@ -642,6 +642,24 @@ void main() {
     });
   }
 
+  testWidgets('small phones fit preset captions at 150% text scale', (
+    tester,
+  ) async {
+    final (state, _) = await mount(
+      tester,
+      const Size(320, 568),
+      textScale: 1.5,
+    );
+    state.select(state.catalog.singleWhere((item) => item.isMist));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('playback-slider')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('phone supports larger system text and audio failure retry', (
     tester,
   ) async {

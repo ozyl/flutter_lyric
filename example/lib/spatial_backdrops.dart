@@ -114,8 +114,15 @@ class _Afterglow extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
-    final w = size.width, h = size.height;
-    final horizon = h * .7;
+    // Leave the sun above the song title on short portrait stages. Keep
+    // the original framing in thumbnails and wide, single-row players.
+    final w = size.width;
+    final portrait = w < 528 && size.height >= 300;
+    final water = size.height < 445 ? 150.0 : 200.0;
+    final horizon = portrait
+        ? math.min(size.height * .7, size.height - water)
+        : size.height * .7;
+    final h = horizon / .7;
     final sun = Offset(w * .72, horizon - size.shortestSide * .032);
     final radius = size.shortestSide * .042;
     const dusk = LinearGradient(
@@ -132,7 +139,8 @@ class _Afterglow extends CustomPainter {
       ],
       stops: [0, .43, .62, .7, .701, .83, 1],
     );
-    final paint = Paint()..shader = dusk.createShader(bounds);
+    final paint = Paint()
+      ..shader = dusk.createShader(Rect.fromLTWH(0, 0, w, h));
     canvas.drawRect(bounds, paint);
     const glow = RadialGradient(
       colors: [Color(0xD9FFD790), Color(0x66FF8852), Color(0x00FF7853)],

@@ -7,6 +7,7 @@ import 'demo_presets.dart';
 import 'demo_songs.dart';
 import 'lyric_sizing.dart';
 import 'mist_backdrop.dart';
+import 'playback_controls.dart';
 import 'spatial_player.dart';
 import 'studio_localizations.dart';
 import 'studio_theme.dart';
@@ -20,6 +21,7 @@ class ShowLyric extends StatelessWidget {
     required this.demo,
     required this.preset,
     this.song,
+    this.playback,
     this.showArtwork = false,
     this.completed = false,
     this.onLineTap,
@@ -34,6 +36,7 @@ class ShowLyric extends StatelessWidget {
   final DemoPreset demo;
   final LyricPreset preset;
   final DemoSong? song;
+  final Widget? playback;
   final bool showArtwork;
   final bool completed;
   final ValueChanged<LyricLineDetails>? onLineTap;
@@ -110,42 +113,83 @@ class ShowLyric extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(
-              right: -90,
-              bottom: -130,
+            Positioned.fill(
               child: IgnorePointer(
-                child: Container(
-                  width: 340,
-                  height: 340,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: .05),
-                      width: 1,
+                    gradient: RadialGradient(
+                      center: Alignment.bottomRight,
+                      radius: 1.15,
+                      colors: [
+                        demo.accent.withValues(alpha: .09),
+                        demo.accent.withValues(alpha: 0),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
           ],
-          _frame(
-            context,
-            labels: !preset.hasCamera,
-            child: LayoutBuilder(
-              builder: (context, constraints) => _PreviewRow(
-                presetId: demo.id,
-                song: showArtwork ? song : null,
-                size: constraints.biggest,
-                lyricsBuilder: _lyrics,
-              ),
-            ),
-          ),
+          LayoutBuilder(builder: _stage),
         ],
       ),
     ),
   );
 
-  Widget _lyrics(bool mirrored, Size size) {
+  Widget _stage(BuildContext context, BoxConstraints constraints) {
+    final size = constraints.biggest;
+    final split =
+        showArtwork &&
+        !preset.hasCamera &&
+        song?.coverAsset != null &&
+        MediaQuery.orientationOf(context) == Orientation.landscape &&
+        size.width >= (playback == null ? 460 : 540) &&
+        size.height >= (playback == null ? 240 : 420);
+    final panel = playback == null
+        ? null
+        : PlayerPanel(
+            demo: demo,
+            jade: demo.usesJade(preset),
+            compact: size.height < 445,
+            underCover: split,
+            child: playback!,
+          );
+    return _frame(
+      context,
+      labels: !preset.hasCamera,
+      player: split ? null : panel,
+      child: LayoutBuilder(
+        builder: (context, bounds) => _PreviewRow(
+          presetId: demo.id,
+          song: split ? song : null,
+          player: split ? panel : null,
+          size: bounds.biggest,
+          lyricsBuilder: (mirrored, size) =>
+              _lyrics(context, mirrored, size, panel),
+        ),
+      ),
+    );
+  }
+
+  Widget _lyrics(
+    BuildContext context,
+    bool mirrored,
+    Size size,
+    PlayerPanel? panel,
+  ) {
+    // The camera paints edge to edge, but its text scales to reading space.
+    if (preset.hasCamera && panel != null) {
+      final available = panel.padding.deflateSize(size);
+      size = Size(
+        size.width,
+        available.height -
+            PlaybackControls.cameraInset(
+              context,
+              available.width,
+              compact: panel.compact,
+            ),
+      );
+    }
     final view = LyricView(
       key: preset.hasCamera || demo.isMist ? lyricViewKey : null,
       controller: controller,
@@ -165,6 +209,7 @@ class ShowLyric extends StatelessWidget {
                 SpatialSky.shade,
                 _frame(
                   context,
+                  player: panel,
                   child: _withGuide(
                     SpatialOutro(completed: completed, child: lyrics),
                   ),
@@ -190,6 +235,7 @@ class ShowLyric extends StatelessWidget {
     BuildContext context, {
     required Widget child,
     bool labels = true,
+    Widget? player,
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -222,6 +268,10 @@ class ShowLyric extends StatelessWidget {
                   ],
                 ),
               ),
+              if (playback != null && onExitComparison == null) ...[
+                _lineCount(),
+                const SizedBox(width: 12),
+              ],
               if (onExitComparison != null)
                 Tooltip(
                   message: context.tr('Back to preview', '返回预览'),
@@ -243,9 +293,13 @@ class ShowLyric extends StatelessWidget {
                 )
               else
                 Tooltip(
-                  message: preset.displayMode == LyricDisplayMode.activeLine
-                      ? context.tr('Single line', '单行模式')
-                      : context.tr('Multiple lines', '多行模式'),
+                  message: [
+                    if (preset.displayMode == LyricDisplayMode.activeLine)
+                      context.tr('Single line', '单行模式')
+                    else
+                      context.tr('Multiple lines', '多行模式'),
+                    if (playback != null) _interactionHint(context),
+                  ].join('\n'),
                   child: Icon(
                     preset.displayMode == LyricDisplayMode.activeLine
                         ? Icons.short_text_rounded
@@ -259,7 +313,8 @@ class ShowLyric extends StatelessWidget {
         ),
       if (labels) const SizedBox(height: 12),
       Expanded(key: const ValueKey('preview-content'), child: child),
-      if (labels)
+      if (labels && player != null) player,
+      if (labels && playback == null)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: Row(
@@ -278,21 +333,23 @@ class ShowLyric extends StatelessWidget {
                   onPressed: onToggleMist!,
                 ),
               const SizedBox(width: 8),
-              ValueListenableBuilder<int?>(
-                valueListenable: controller.activeLineIndexListenable,
-                builder: (_, index, _) => Text(
-                  '${((index ?? -1) + 1).toString().padLeft(2, '0')} / ${controller.document?.lines.length ?? 0}',
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 10,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-              ),
+              _lineCount(),
             ],
           ),
         ),
     ],
+  );
+
+  Widget _lineCount() => ValueListenableBuilder<int?>(
+    valueListenable: controller.activeLineIndexListenable,
+    builder: (_, index, _) => Text(
+      '${((index ?? -1) + 1).toString().padLeft(2, '0')} / ${controller.document?.lines.length ?? 0}',
+      style: const TextStyle(
+        color: Colors.white38,
+        fontSize: 10,
+        fontFamily: 'monospace',
+      ),
+    ),
   );
 
   Widget _withGuide(Widget child) {
@@ -341,11 +398,13 @@ class ShowLyric extends StatelessWidget {
 class _PreviewRow extends StatefulWidget {
   const _PreviewRow({
     required this.presetId,
+    required this.player,
     required this.song,
     required this.size,
     required this.lyricsBuilder,
   });
   final String presetId;
+  final Widget? player;
   final DemoSong? song;
   final Size size;
   final Widget Function(bool mirrored, Size size) lyricsBuilder;
@@ -364,22 +423,23 @@ class _PreviewRowState extends State<_PreviewRow> {
     final song = widget.song;
     final cover = song?.coverAsset;
     const handle = 36.0;
-    final wide =
-        MediaQuery.orientationOf(context) == Orientation.landscape &&
-        widget.size.width >= 460 &&
-        widget.size.height >= 120;
-    final split = wide && song != null && cover != null;
+    final split = song != null && cover != null;
     final mirrored = split && _lyricsOnLeft;
     final available = widget.size.width - handle;
-    // Keep narrower previews readable when the inspector is open.
-    final max = wide ? math.min(.56, 1 - 260 / available) : .56;
-    final fraction = _fraction.clamp(.3, max);
+    // Reserve enough space for both the transport and the lyrics.
+    final min = split && widget.player != null
+        ? math.max(.3, 224 / available)
+        : .3;
+    final max = split ? math.min(.56, 1 - 260 / available) : .56;
     return Row(
       textDirection: _lyricsOnLeft ? TextDirection.rtl : TextDirection.ltr,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (split) ...[
-          SizedBox(width: available * fraction, child: _artwork(song, cover)),
+          SizedBox(
+            width: available * _fraction.clamp(min, max),
+            child: _artwork(song, cover),
+          ),
           GestureDetector(
             key: const ValueKey('preview-divider'),
             behavior: HitTestBehavior.opaque,
@@ -387,8 +447,8 @@ class _PreviewRowState extends State<_PreviewRow> {
               final delta =
                   (_lyricsOnLeft ? -1 : 1) * event.delta.dx / available;
               setState(
-                () => _fraction = (_fraction.clamp(.3, max) + delta).clamp(
-                  .3,
+                () => _fraction = (_fraction.clamp(min, max) + delta).clamp(
+                  min,
                   max,
                 ),
               );
@@ -432,8 +492,8 @@ class _PreviewRowState extends State<_PreviewRow> {
 
   Widget _artwork(DemoSong song, String asset) {
     final compact = widget.size.height < 190;
-    final side = math.min(widget.size.height * .6, widget.size.width * .245);
-    final inset = widget.size.width * .06;
+    final side = math.min(widget.size.height * .6, widget.size.width * .30);
+    final inset = widget.player == null ? widget.size.width * .06 : 16.0;
     return Padding(
       padding: EdgeInsets.only(
         left: _lyricsOnLeft ? 12 : inset,
@@ -464,25 +524,30 @@ class _PreviewRowState extends State<_PreviewRow> {
               ),
             ),
           ),
-          SizedBox(height: compact ? 6 : 16),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              song.title,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: compact ? 15 : 24,
-                fontWeight: FontWeight.w600,
+          if (widget.player case final player?) ...[
+            const SizedBox(height: 20),
+            player,
+          ] else ...[
+            SizedBox(height: compact ? 6 : 16),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                song.title,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: compact ? 15 : 24,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            song.artist,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white60, fontSize: 12),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              song.artist,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white60, fontSize: 12),
+            ),
+          ],
         ],
       ),
     );

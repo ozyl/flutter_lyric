@@ -28,7 +28,13 @@ translations come from the song files and stay in their original languages.
 - The gallery opens on Apple Music and offers **19 presets**. Eight come from
   `LyricPresets`. Studio defines the [other 11](lib/demo_presets.dart) using
   public APIs. **Copy config** exports their lyric settings as
-  `LyricPresets.moss.copyWith(...)`. The stage backgrounds stay in Studio.
+  `LyricPresets.moss.copyWith(...)`. The backgrounds and playback controls
+  stay in Studio.
+- The player sits inside the preview. Each preset sets the cover treatment,
+  typography, play button and seek bar. Reel uses a dial, Pulse has a
+  decorative wave and Aurora carries the lyric gradient into the controls.
+  Click the song title to switch tracks, drag the seek bar or use the
+  10-second buttons. Both sides of a comparison share one set of controls.
 - Choose **Mist** (雾光) for large, centered lyrics over drifting clouds.
   Each lyric blurs away before the next comes into focus. Wrapped rows tilt
   slightly and straighten as they appear. Characters keep floating as the
@@ -47,8 +53,8 @@ translations come from the song files and stay in their original languages.
   or **Prism** (棱镜). Spatial tints a star field with the current cover.
   Afterglow sets serif lyrics over a sunset at sea and starts with lines off.
   Prism pairs bold lyrics with refracted light and shows lines without glowing dots.
-- In the preview, lines extend behind the header and footer to the card edges.
-  The lyrics stay between the labels. Select **Immersive** (沉浸播放) and press
+- In the preview, lines extend behind the header and controls to the card edges.
+  The lyrics stay between them. Select **Immersive** (沉浸播放) and press
   Play to let lyrics and lines travel behind the controls to the screen edges.
   The active lyric settles between the header and transport. Use the bottom
   controls to pause or seek. Return with the top-left down arrow, Esc or system Back.
@@ -91,12 +97,12 @@ translations come from the song files and stay in their original languages.
   horizontal offset to zero and the scale to 100%. The Curved 3D preview
   keeps its layout so you can compare both versions at the same width.
 - With 3D enabled and enough room in landscape, the preview shows the song's
-  artwork, title and artist on the left and lyrics on the right. Tap the
-  arrows to swap sides or drag them to resize. Studio remembers the side
+  artwork above the playback controls on the left and lyrics on the right.
+  Tap the arrows to swap sides or drag them to resize. Studio remembers the side
   for each preset during the session. Swapping sides reverses Y and Z rotation
   and horizontal offset in the split preview. Curvature, X rotation, scale, drafts
   and exported code stay unchanged.
-  Songs without artwork show lyrics only. The cover
+  Songs without artwork keep the controls below the lyrics. The cover
   for [STAY (Explicit)](https://music.apple.com/us/album/stay-single/1574378620)
   is bundled with the song for offline previews.
 - Apple Music shares the stage and inspector with every other preset. There is
@@ -172,7 +178,8 @@ translations come from the song files and stay in their original languages.
 - `preset_help.dart`: effect descriptions and public API field references.
 - `preset_export.dart`: standalone Dart configuration snippets for integration.
 - `scroll_tuning.dart`: reversible retiming of fixed and custom animations.
-- `playback_controls.dart`: seekable transport with loading/error states.
+- `playback_controls.dart` and `player_track.dart` render the preset's controls
+  and seek bar, including loading and retry states.
 - `studio_preview.dart`: plain LRC preview synchronized with the original player.
 - `just_audio_progress_source.dart`: frame-readable player position adapter.
 
