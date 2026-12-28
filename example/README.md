@@ -2,21 +2,17 @@
 
 A responsive, configuration-driven playground for `flutter_lyric`.
 
-- **Two bundled songs:** Be What You Wanna Be and STAY (Explicit), both with
-  word-timed lyrics and Chinese translations. Click the track information in
-  the player to switch songs. Each selection starts at zero and keeps the
-  current playing/paused state, timing preview and preset drafts. Loading
-  temporarily disables song selection and playback; retry reloads the selected
-  song if its audio or lyrics fail to load.
-- STAY loads QQ Music's vocal-start hint from its bundled `.meta.json`, at
-  00:11.438. All presets enable Canvas countdown dots by default. The Motion
-  inspector has three controls: dot count, total fade duration and optional
-  breathing duration. Breathing uses only time left over after the full fade;
-  shorter gaps show no dots. A vocal-start hint lets credits between zero and
-  vocals supply that time without changing their text or timestamps.
-  Dots exclusively own playback focus while visible; the previous line becomes
-  inactive. They share lyric scrolling and row motion, leaving no space when
-  hidden. The LRC preview retains the same hint.
+- **Beyond the Mirror** is the only bundled track. The player shows 40 lines
+  of English lyrics with word timing and Chinese translations. Playback is
+  disabled while the track loads. Retry reloads the audio and lyrics together.
+- The first word starts at 00:10.615. All presets enable Canvas countdown dots
+  by default. The Motion inspector controls dot count, total fade duration and
+  optional breathing duration. Breathing uses only time left over after the
+  full fade. Shorter gaps show no dots. The word-timed preview also has an
+  interlude from 01:10.310 to 01:24.580.
+  While the dots are visible, the previous line becomes inactive. The dots
+  scroll with the lyrics and leave no space when hidden. The LRC preview
+  retains the same vocal start.
 - **11 presets in one gallery:** Apple Music, Moss, Aurora, Cascade, Pulse,
   Editorial, Cinema, Neon, Letter, Terminal and Drift (浮游).
 - Apple Music is the first gallery entry and is selected when Studio opens.
@@ -64,16 +60,22 @@ A responsive, configuration-driven playground for `flutter_lyric`.
 - Space toggles playback; Cmd/Ctrl+Z undoes; Shift+Cmd/Ctrl+Z redoes; Escape exits
   focus mode. Lyrics support seeking and returning to playback follow.
 
+## Demo track
+
+*Beyond the Mirror* was generated with Google Gemini. The example plays the
+original mix. The English lyrics were aligned to a locally isolated vocal track
+and paired with the supplied Chinese translation. The repository's MIT license
+covers the software. Check the rights to the audio, lyrics and translation
+separately before reusing them.
+
 ## Structure
 
 - `main.dart`: audio lifecycle, loading/retry, seeking and application theme.
-- `demo_songs.dart`: song metadata and bundled lyric loaders; add songs here.
-  `loadBundledLyrics` reads `<prefix>.qrc`, `<prefix>.trans.lrc` and
-  `<prefix>.meta.json`, passing the saved `startTs` to `LyricDocument.vocalStart`.
-  The metadata uses the downloader's format: `{"startTs": 11438}` (milliseconds),
-  or `{"startTs": null}` when the provider has no hint. To add another downloaded
-  song, bundle these three files and its audio under a common prefix, then add
-  a `DemoSong` entry and loader to the catalog.
+- `demo_songs.dart` defines the track and loads all files under the
+  `assets/beyond_the_mirror` prefix. The player uses the MP3, and
+  `loadBundledLyrics` reads `.qrc`, `.trans.lrc` and `.meta.json`.
+  The metadata field `startTs` supplies `LyricDocument.vocalStart` in
+  milliseconds (10615 here). Set it to `null` to use normal gap detection.
 - `studio.dart`: adaptive shell, original comparison, focus and inspector sheet.
 - `demo_presets.dart`: gallery metadata and complete `LyricPreset` configurations.
 - `demo_line_transitions.dart`: names/descriptions for reusable library transitions.
@@ -101,23 +103,16 @@ audio playback, pause, seeking and a minute of continuous lyric effect changes.
 Run `flutter test integration_test/playback_start_test.dart -d macos` to check
 eight starts/resumes for backwards lyric progress, including replay from zero.
 This test plays the bundled audio through the current output device.
-Run `flutter test integration_test/song_switch_test.dart -d macos` to check
-both MP3s with the real decoder while switching in paused and playing states.
-For web, start ChromeDriver on port 4444 and run:
+Run `flutter test integration_test/bundled_song_test.dart -d macos` to check
+the decoded duration and seek between the first line and the end of the interlude.
+To run the same test on the web, start ChromeDriver on port 4444.
 
 ```sh
 flutter drive --driver=test_driver/integration_test.dart \
-  --target=integration_test/song_switch_test.dart -d web-server \
+  --target=integration_test/bundled_song_test.dart -d web-server \
   --browser-name=chrome --headless \
   --web-browser-flag=--autoplay-policy=no-user-gesture-required
 ```
-
-Song changes stop and release the previous audio backend before loading the
-selected asset. This avoids `just_audio_web` 0.4.16 reusing its cached first
-playlist on repeated `setAsset` calls, including on GitHub Pages; see
-[the upstream issue](https://github.com/ryanheise/just_audio/issues/1596).
-The regression test checks decoded MP3 durations as well as the selected title
-and playback state, so updating only the Dart-side source cannot make it pass.
 
 GitHub Pages uses the same Flutter 3.44.9 SDK as CI and passes the source commit
 as `--web-define=BUILD_ID=<commit>`. Both `flutter_bootstrap.js` and `main.dart.js`
@@ -133,10 +128,10 @@ an audio output device disconnected. The `just_audio` API and lyric progress
 adapter stay the same; Android, iOS and web retain their default backends.
 The adapter holds the last displayed position when native clock corrections
 arrive behind just_audio's predicted time, then follows the player again as soon
-as it catches up. Lyrics and transport use that same position. Explicit seeks,
-replays and track changes reset the held position, so backwards seeking still
-works. Both player-event and discontinuity subscriptions are released when
-controllers detach; the adapter does not run a separate playback clock.
+as it catches up. Lyrics and transport use that same position. Explicit seeks and
+replays reset the held position, so backwards seeking still works. The adapter
+releases both player-event and discontinuity subscriptions when controllers
+detach.
 Runtime audio errors and failed pause requests appear in the transport's retry
 state. Restart the app after changing native audio dependencies; hot reload is
 not enough.

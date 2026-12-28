@@ -12,9 +12,7 @@ class PlaybackControls extends StatefulWidget {
     required this.playing,
     required this.onPlay,
     required this.onSeek,
-    this.song = beWhatYouWannaBe,
-    this.songs = demoSongs,
-    this.onSongSelected,
+    this.song = beyondTheMirror,
     this.loading = false,
     this.error,
     this.onRetry,
@@ -28,8 +26,6 @@ class PlaybackControls extends StatefulWidget {
   final ValueChanged<Duration> onSeek;
   final VoidCallback? onRetry;
   final DemoSong song;
-  final List<DemoSong> songs;
-  final ValueChanged<DemoSong>? onSongSelected;
   @override
   State<PlaybackControls> createState() => _PlaybackControlsState();
 }
@@ -97,24 +93,14 @@ class _PlaybackControlsState extends State<PlaybackControls> {
         );
         final track = Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: widget.song.coverAsset != null
-                  ? Image.asset(
-                      widget.song.coverAsset!,
-                      width: 42,
-                      height: 42,
-                      fit: BoxFit.cover,
-                    )
-                  : Container(
-                      width: 42,
-                      height: 42,
-                      color: studioInk,
-                      child: const Icon(
-                        Icons.music_note_rounded,
-                        color: Colors.white,
-                      ),
-                    ),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: studioInk,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.music_note_rounded, color: Colors.white),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -141,36 +127,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                 ],
               ),
             ),
-            if (widget.onSongSelected != null)
-              const Icon(
-                Icons.unfold_more_rounded,
-                size: 18,
-                color: studioMuted,
-              ),
           ],
-        );
-        final songSelector = PopupMenuButton<DemoSong>(
-          key: const ValueKey('song-selector'),
-          tooltip: '切换歌曲',
-          enabled: !widget.loading && widget.onSongSelected != null,
-          initialValue: widget.song,
-          onSelected: widget.onSongSelected,
-          itemBuilder: (_) => [
-            for (final song in widget.songs)
-              PopupMenuItem(
-                key: ValueKey('song-${song.id}'),
-                value: song,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(song.title),
-                  subtitle: Text(song.artist),
-                  trailing: song == widget.song
-                      ? const Icon(Icons.check_rounded, color: studioAccent)
-                      : null,
-                ),
-              ),
-          ],
-          child: track,
         );
         final progress = Row(
           children: [
@@ -225,13 +182,13 @@ class _PlaybackControlsState extends State<PlaybackControls> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (constraints.maxWidth < 480) ...[
-                songSelector,
+                track,
                 const SizedBox(height: 6),
                 Center(child: transport),
               ] else
                 Row(
                   children: [
-                    Expanded(child: songSelector),
+                    Expanded(child: track),
                     if (wide) const SizedBox(width: 16),
                     transport,
                   ],

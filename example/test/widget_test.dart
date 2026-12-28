@@ -113,8 +113,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final controller = LyricController()
       ..load(
-        '[00:00.00]Be what you wanna be\n[00:03.00]Doctor actor lawyer or a singer\n[00:06.00]You can be just the one you wanna be',
-        translation: '[00:00.00]成为你想成为的人\n[00:03.00]医生演员律师或歌手',
+        '[00:00.00]Morning light\n[00:03.00]A train is pulling into the station\n[00:06.00]We are heading home',
+        translation: '[00:00.00]晨光\n[00:03.00]列车正在进站',
       );
     final state = StudioState();
     addTearDown(controller.dispose);

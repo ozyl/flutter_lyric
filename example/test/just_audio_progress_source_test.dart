@@ -19,7 +19,7 @@ class _Player implements AudioPlayer {
   @override
   int? currentIndex = 0;
   @override
-  AudioSource? audioSource = AudioSource.uri(Uri.parse('asset:///music.mp3'));
+  AudioSource? audioSource = AudioSource.uri(Uri.parse('asset:///test.mp3'));
   @override
   Stream<PlayerEvent> get playerEventStream => updates.stream;
   @override

@@ -149,7 +149,7 @@ class _PresetCard extends StatelessWidget {
                       children: [
                         if (item.id != 'cinema')
                           const Text(
-                            'whatever you wanna be',
+                            'The mirror shows a different view',
                             maxLines: 1,
                             overflow: TextOverflow.fade,
                             style: TextStyle(
@@ -160,7 +160,7 @@ class _PresetCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 3),
                           child: Text(
-                            'Be what you wanna be',
+                            'Of someone who is strong and true',
                             maxLines: 1,
                             overflow: TextOverflow.fade,
                             style: TextStyle(
@@ -175,7 +175,7 @@ class _PresetCard extends StatelessWidget {
                         ),
                         if (item.id != 'cinema')
                           const Text(
-                            '成为你想成为的人',
+                            '那是一个坚强而真实的人',
                             maxLines: 1,
                             overflow: TextOverflow.fade,
                             style: TextStyle(

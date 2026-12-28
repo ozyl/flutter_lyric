@@ -5,51 +5,29 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 
-import 'mock.dart';
-
 class DemoSong {
   const DemoSong({
-    required this.id,
     required this.title,
     required this.artist,
-    required this.audioAsset,
-    required this.loadLyrics,
-    this.coverAsset,
+    required this.assetPrefix,
   });
 
-  final String id;
   final String title;
   final String artist;
-  final String audioAsset;
-  final String? coverAsset;
-  final Future<LyricDocument> Function() loadLyrics;
+  final String assetPrefix;
+
+  String get audioAsset => '$assetPrefix.mp3';
+
+  Future<LyricDocument> loadLyrics() => loadBundledLyrics(assetPrefix);
 }
 
-const beWhatYouWannaBe = DemoSong(
-  id: 'be-what-you-wanna-be',
-  title: 'Be What You Wanna Be',
-  artist: 'Darin',
-  audioAsset: 'assets/music.mp3',
-  coverAsset: 'assets/cover.webp',
-  loadLyrics: _loadOriginalLyrics,
+const beyondTheMirror = DemoSong(
+  title: 'Beyond the Mirror',
+  artist: '使用 Gemini 生成',
+  assetPrefix: 'assets/beyond_the_mirror',
 );
 
-const stay = DemoSong(
-  id: 'stay',
-  title: 'STAY (Explicit)',
-  artist: 'The Kid LAROI / Justin Bieber',
-  audioAsset: 'assets/stay.mp3',
-  loadLyrics: _loadStayLyrics,
-);
-
-const demoSongs = [beWhatYouWannaBe, stay];
-
-Future<LyricDocument> _loadOriginalLyrics() async =>
-    LyricDocument.parse(qrc, translation: tlrc);
-
-Future<LyricDocument> _loadStayLyrics() => loadBundledLyrics('assets/stay');
-
-/// Loads the QRC, translation and downloader's `.meta.json` with one prefix.
+/// Loads the QRC, translation and vocal-start metadata with one prefix.
 /// `startTs` is an optional non-negative millisecond value on the lyric timeline.
 Future<LyricDocument> loadBundledLyrics(
   String assetPrefix, {

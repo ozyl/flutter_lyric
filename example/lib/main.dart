@@ -37,7 +37,7 @@ class _MyAppState extends State<MyApp> {
   late final _controller = LyricController(
     progressSource: JustAudioProgressSource(_player),
   );
-  DemoSong _song = beWhatYouWannaBe;
+  static const _song = beyondTheMirror;
   bool _loading = true;
   String? _error;
   Duration _duration = Duration.zero;
@@ -51,27 +51,24 @@ class _MyAppState extends State<MyApp> {
         setState(() => _error = '音频播放出错，请检查声音输出后重试');
       }
     });
-    unawaited(_load(_song));
+    unawaited(_load());
   }
 
-  Future<void> _load(DemoSong song) async {
+  Future<void> _load() async {
     final resume =
         _player.playing && _player.processingState != ProcessingState.completed;
     setState(() {
-      _song = song;
       _loading = true;
       _error = null;
       _duration = Duration.zero;
     });
     _controller.clear();
     try {
-      // Replacing a playlist in just_audio_web can reuse the first source's
-      // cached player. Release that backend before loading the selected song.
       await _player.stop();
-      final document = await song.loadLyrics();
+      final document = await _song.loadLyrics();
       if (!mounted) return;
       final duration = await _player.setAsset(
-        song.audioAsset,
+        _song.audioAsset,
         initialPosition: Duration.zero,
       );
       if (!mounted) return;
@@ -89,11 +86,6 @@ class _MyAppState extends State<MyApp> {
         });
       }
     }
-  }
-
-  void _selectSong(DemoSong song) {
-    if (_loading || song == _song) return;
-    unawaited(_load(song));
   }
 
   Future<void> _play() async {
@@ -154,9 +146,7 @@ class _MyAppState extends State<MyApp> {
           builder: (context, state) => StreamBuilder<Duration>(
             stream: _player.positionStream,
             builder: (context, _) => PlaybackControls(
-              key: ValueKey(_song.id),
               song: _song,
-              onSongSelected: _selectSong,
               position: _loading ? Duration.zero : _controller.position,
               duration: _duration,
               playing:
@@ -164,7 +154,7 @@ class _MyAppState extends State<MyApp> {
                   state.data?.processingState != ProcessingState.completed,
               loading: _loading,
               error: _error,
-              onRetry: () => unawaited(_load(_song)),
+              onRetry: () => unawaited(_load()),
               onPlay: () => unawaited(_toggle()),
               onSeek: (value) => unawaited(_seek(value)),
             ),
