@@ -10,6 +10,28 @@ void main() {
       expect(LrcParser().parse(source).lines.single.text, 'A');
     });
 
+    test('LRC skips indentation and comments while preserving lyric spaces',
+        () {
+      const comments = '  // [00:02]ignored\r\n#[00:03]ignored';
+      const source = '\uFEFF  [ti:Title]\r\n'
+          '  [00:01] A \r\n$comments\r\n\t[00:04]B';
+      expect(LrcParser().canParse(comments), isFalse);
+      expect(LrcParser().canParse(source), isTrue);
+      for (final parser in <LyricParser?>[null, LrcParser()]) {
+        final doc = LyricDocument.parse(source,
+            parser: parser, translation: '  [00:01] 甲 \n// [00:04]ignored');
+        expect(doc.title, 'Title');
+        expect(doc.lines.map((l) => l.text), [' A ', 'B']);
+        expect(doc.lines.map((l) => l.translation), [' 甲 ', null]);
+      }
+    });
+
+    test('explicit LRC keeps the old treatment of markers inside text', () {
+      final lines = LrcParser().parse('[00:01] A [00:02]B<00:03>').lines;
+      expect(lines.map((l) => l.start.inSeconds), [1, 2]);
+      expect(lines.map((l) => l.text), [' A B<00:03>', ' A B<00:03>']);
+    });
+
     test('CRLF preserves LRC spaces and skips translation placeholders', () {
       final lines = LyricDocument.parse(
         '[00:00] A \r\n[00:01]B\r\n',
@@ -151,6 +173,7 @@ void main() {
       final untimed = 'a' * 4000;
       final document = LyricDocument.parse(
         '[ti:Title]\n[100,300]A(100,300)$untimed\n'
+        '[999999999999999999999999999999,1000]untimed\n'
         '[500,300]$untimed\n[900,400]$untimed(900,400)',
         translation: '[00:00.90]译文',
       );
@@ -236,13 +259,12 @@ void main() {
   group('YrcParser', () {
     const yrcLine =
         '[54260,3090](54260,900,0)Stop (55160,480,0)and (55640,1710,0)stare';
-    const qrcLine =
-        '[126,3253]Doctor (126,1037)actor (1163,479)lawyer (1642,479)or (2121,399)a (2520,191)singer(2711,668)';
+    const qrcLine = '[120,960]Clear (120,420)sky(540,540)';
     const qrcXml = '''
 <?xml version="1.0" encoding="utf-8"?>
 <QrcInfos>
-<Lyric_1 LyricType="1" LyricContent="[ti:Be what you wanna be]
-[126,3253]Doctor (126,1037)actor (1163,479)lawyer (1642,479)or (2121,399)a (2520,191)singer(2711,668)
+<Lyric_1 LyricType="1" LyricContent="[ti:Sample]
+$qrcLine
 "/>
 </QrcInfos>
 ''';
@@ -315,10 +337,9 @@ void main() {
 
     test('LyricParser.autoDetect still handles QRC XML', () {
       final model = LyricParser.autoDetect(qrcXml);
-      expect(model.title, 'Be what you wanna be');
-      expect(model.lines, isNotEmpty);
-      expect(model.lines.last.text, 'Doctor actor lawyer or a singer');
-      expect(model.lines.last.words, isNotEmpty);
+      expect(model.title, 'Sample');
+      expect(model.lines.single.text, 'Clear sky');
+      expect(model.lines.single.words, hasLength(2));
     });
   });
 }

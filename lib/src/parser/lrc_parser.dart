@@ -8,7 +8,6 @@ import 'parser_utils.dart';
 // still part of the timestamp, including in external translations.
 const _pattern = r'\[(\d+):(\d{2})(?:[.:](\d{1,3})\d*)?\]';
 final _stamp = RegExp(_pattern);
-final _leadingStamp = RegExp('^' + _pattern, multiLine: true);
 
 // Plain and inline LRC share the same clock, with different capture precision.
 Duration? readLrcTime(Match match, {int group = 1}) {
@@ -28,11 +27,10 @@ Duration? readLrcTime(Match match, {int group = 1}) {
 
 class LrcParser extends LyricParser {
   @override
-  bool canParse(String mainLyric) {
-    return _leadingStamp
-        .allMatches(stripLyricBom(mainLyric))
-        .any((match) => readLrcTime(match) != null);
-  }
+  bool canParse(String mainLyric) => splitLyricLines(mainLyric).any((line) {
+        final first = _stamp.matchAsPrefix(line.trimLeft());
+        return first != null && readLrcTime(first) != null;
+      });
 
   @override
   LyricDocument parse(String mainLyric, {String? translationLyric}) {
@@ -40,7 +38,8 @@ class LrcParser extends LyricParser {
     final lines = <LyricLine>[];
     // 提取翻译歌词
     var translationMap = extractTranslationMap(translationLyric);
-    for (final line in splitLyricLines(mainLyric)) {
+    for (final raw in splitLyricLines(mainLyric)) {
+      final line = raw.trimLeft();
       // 提取标签内容
       final tagInfo = extractLyricTag(line);
       if (tagInfo != null) {
@@ -99,14 +98,23 @@ class LrcParser extends LyricParser {
   }
 
   static LrcLine? extractLine(String line) {
+    line = line.trimLeft();
     final durations = <Duration>[];
-    final text = line.replaceAllMapped(_stamp, (match) {
+    final text = StringBuffer();
+    var offset = 0;
+    for (final match in _stamp.allMatches(line)) {
+      if (durations.isEmpty && match.start != 0) return null;
       final time = readLrcTime(match);
-      if (time == null) return match[0]!;
+      if (time == null) continue;
+      // Ignore whitespace between leading repeats, preserving the lyric
+      // itself and literal invalid markers in the middle of the text.
+      final part = line.substring(offset, match.start);
+      if (text.isNotEmpty || part.trim().isNotEmpty) text.write(part);
       durations.add(time);
-      return '';
-    });
+      offset = match.end;
+    }
     if (durations.isEmpty) return null;
-    return LrcLine(durations: durations, text: text);
+    text.write(line.substring(offset));
+    return LrcLine(durations: durations, text: text.toString());
   }
 }

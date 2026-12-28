@@ -16,7 +16,8 @@ abstract class LrcToQrcUtil {
     final tags = <String>[];
     final entries = <_LrcEntry>[];
 
-    for (final line in splitLyricLines(lrc)) {
+    for (final raw in splitLyricLines(lrc)) {
+      final line = raw.trimLeft();
       if (extractLyricTag(line) != null) {
         tags.add(line);
         continue;

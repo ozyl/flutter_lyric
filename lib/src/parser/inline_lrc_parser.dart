@@ -3,6 +3,7 @@ import 'dart:collection';
 import '../model/lyric_document.dart' show LyricDocument, LyricLine, LyricWord;
 import 'lrc_parser.dart';
 import 'lyric_parser.dart' show LyricParser;
+import 'lyricify_parser.dart' show LysParser;
 import 'parser_utils.dart';
 
 /// Enhanced LRC (A2) uses angle brackets for word start times.
@@ -78,9 +79,15 @@ List<_Stamp> _readStamps(String line) {
 
 bool _isTranslation(String line) =>
     line.isNotEmpty &&
-    !line.startsWith('[') &&
     !line.startsWith('#') &&
-    !line.startsWith('//');
+    !line.startsWith('//') &&
+    // Brackets can be literal text. Leading timestamps that failed to
+    // parse and metadata still break translation adjacency.
+    (!line.startsWith('[') ||
+        (_stamp.matchAsPrefix(line) == null &&
+            extractLyricTag(line) == null &&
+            millisecondHeader.matchAsPrefix(line) == null &&
+            !LysParser().canParse(line)));
 
 bool _hasTextBetween(String line, int start, int end) =>
     end > start && line.substring(start, end).trim().isNotEmpty;
@@ -98,70 +105,99 @@ int _leadingStampCount(String line, List<_Stamp> stamps) {
 }
 
 LyricParser? detectInlineLrc(String source) {
-  var angle = false;
-  var square = false;
-  var followsText = false;
-  var sawTranslation = false;
-  var confirmedTranslation = false;
-  final starts = <Duration>{};
-  var repeatedStart = false;
-  for (final raw in splitLyricLines(source)) {
+  final detector = LrcDetection();
+  for (final line in splitLyricLines(source)) {
+    detector.add(line);
+    if (detector._spl) break;
+  }
+  return detector.inlineParser;
+}
+
+// The default detector counts all LRC dialects together. Standalone dialect
+// checks can stop as soon as the file is unambiguously SPL.
+class LrcDetection {
+  int count = 0;
+  bool _angle = false;
+  bool _square = false;
+  bool _followsText = false;
+  bool _sawTranslation = false;
+  bool _confirmedTranslation = false;
+  bool _repeatedStart = false;
+  bool _spl = false;
+  final _starts = <Duration>{};
+
+  LyricParser? get inlineParser {
+    if (_spl || (_confirmedTranslation && !_repeatedStart)) return SplParser();
+    if (_angle) return EnhancedLrcParser();
+    if (_square) return EslrcParser();
+    return null;
+  }
+
+  void _selectSpl() {
+    _spl = true;
+    _starts.clear();
+  }
+
+  void endTranslation() => _followsText = false;
+
+  void add(String raw) {
     final line = raw.trimLeft();
     final stamps = _readStamps(line);
     if (stamps.isEmpty) {
-      if (followsText && _isAwlrcContainer(line)) continue;
-      if (followsText && _isTranslation(line)) {
+      if (_followsText && _isAwlrcContainer(line)) return;
+      if (_followsText && _isTranslation(line)) {
         // A second lyric with its own translation resolves the ambiguity,
         // even when it is the last lyric in the file.
-        if (confirmedTranslation) return SplParser();
-        sawTranslation = true;
+        if (_confirmedTranslation) return _selectSpl();
+        _sawTranslation = true;
       }
-      followsText = false;
-      continue;
+      _followsText = false;
+      return;
     }
+    count++;
+    if (_spl) return;
     var offset = 0;
     var hasText = false;
     // A "//" placeholder may be split by valid inline stamps.
     final text =
         stamps.length > 1 && line.contains('/') ? StringBuffer() : null;
     for (final match in stamps) {
-      if (match.singleDigitSeconds) return SplParser();
+      if (match.singleDigitSeconds) return _selectSpl();
       text?.write(line.substring(offset, match.start));
       if (_hasTextBetween(line, offset, match.start)) {
         hasText = true;
       }
       if (!match.square) {
-        angle = true;
+        _angle = true;
       } else if (hasText) {
-        square = true;
+        _square = true;
       }
       offset = match.end;
     }
-    if (angle && square) return SplParser();
+    if (_angle && _square) return _selectSpl();
     // Only real lyrics can precede or confirm an untimed translation.
     if (text != null) {
       text.write(line.substring(offset));
-      followsText = !isTranslationPlaceholder(text.toString());
+      _followsText = !isTranslationPlaceholder(text.toString());
     } else {
-      followsText =
+      _followsText =
           hasText || !isTranslationPlaceholder(line.substring(offset));
     }
-    if (!followsText) continue;
-    if (sawTranslation) confirmedTranslation = true;
+    if (!_followsText) return;
+    if (_sawTranslation) _confirmedTranslation = true;
     // A lone note cannot justify merging simultaneous vocals elsewhere in
     // the file. Only count lyric starts, never word times or closing stamps.
-    if (!repeatedStart) {
+    if (!_repeatedStart) {
       final count = _leadingStampCount(line, stamps);
       for (var i = 0; i < count; i++) {
-        if (!starts.add(stamps[i].time)) repeatedStart = true;
+        if (!_starts.add(stamps[i].time)) {
+          _repeatedStart = true;
+          _starts.clear();
+          break;
+        }
       }
     }
   }
-  // A final untimed footer has no following lyric to confirm it.
-  if (confirmedTranslation && !repeatedStart) return SplParser();
-  if (angle) return EnhancedLrcParser();
-  if (square) return EslrcParser();
-  return null;
 }
 
 abstract class _InlineLrcParser extends LyricParser {

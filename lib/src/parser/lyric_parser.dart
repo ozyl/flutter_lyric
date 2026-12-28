@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import '../model/lyric_document.dart' show LyricDocument;
 
 import 'fallback_parser.dart';
@@ -23,16 +25,6 @@ export 'yrc_parser.dart' show YrcParser;
 
 /// Converts a text lyric source to a timed document.
 abstract class LyricParser {
-  // Keep the default path free of TTML references so release builds can
-  // discard the XML parser when the application never opts in.
-  static final _specificFormats = <LyricParser>[
-    LylParser(),
-    LysParser(),
-    KrcParser(),
-    YrcParser(),
-    QrcParser(),
-  ];
-
   // Keep TTML text out of the line-based detectors without retaining the XML
   // parser in default builds. Match a tt root or a p with a real begin
   // attribute, skipping other quoted attribute values.
@@ -64,31 +56,71 @@ abstract class LyricParser {
     // comments in the timed text stay literal.
     final source = parsers == null ? skipLyricXmlProlog(mainLyric) : mainLyric;
     final parser = parsers == null
-        ? _detect(source)
+        ? detectLyricParser(source)
         : parsers.firstWhere((parser) => parser.canParse(source));
     return parser.parse(source, translationLyric: translationLyric);
   }
 
-  static LyricParser _detect(String source) {
-    if (_ttmlRoot.hasMatch(source)) return FallbackParser();
-    // A line in another LyricContent track can look like a complete file.
-    // Only QRC's track selection can decide which lines belong to the song.
-    if (hasQrcXmlTracks(source)) {
-      final qrc = QrcParser();
-      return qrc.canParse(source) ? qrc : FallbackParser();
-    }
-    for (final parser in _specificFormats) {
-      if (parser.canParse(source)) return parser;
-    }
-    // LRC dialects share a prefix, so inspect their inline markers together.
-    final inline = detectInlineLrc(source);
-    if (inline != null) return inline;
-    final lrc = LrcParser();
-    return lrc.canParse(source) ? lrc : FallbackParser();
-  }
-
   /// 解析主歌词，可选传入副歌词文本
   LyricDocument parse(String mainLyric, {String? translationLyric});
+}
+
+// Internal detection entry point, also used by the standalone benchmark.
+LyricParser detectLyricParser(String source) {
+  if (LyricParser._ttmlRoot.hasMatch(source)) return FallbackParser();
+  // A line in another LyricContent track can look like a complete file.
+  // Only QRC's track selection can decide which lines belong to the song.
+  if (hasQrcXmlTracks(source)) {
+    final qrc = QrcParser();
+    return qrc.canParse(source) ? qrc : FallbackParser();
+  }
+
+  final lrc = LrcDetection();
+  final lys = LysParser();
+  var declaredLyl = false, hasRange = false;
+  var lysRows = 0, krcRows = 0, yrcRows = 0, qrcRows = 0;
+
+  for (final line in splitLyricLines(source)) {
+    // LineSplitter keeps Unicode separators within a source line. The
+    // multiline patterns can still recognize declarations after them.
+    final separator = line.contains('\u2028') || line.contains('\u2029');
+    final header = millisecondHeader.matchAsPrefix(line);
+    declaredLyl = declaredLyl ||
+        (separator
+            ? lylDeclaration.hasMatch(line)
+            : lylDeclaration.matchAsPrefix(line) != null);
+    hasRange = hasRange || (header != null && isLylRange(header));
+    if (declaredLyl && hasRange) return LylParser();
+
+    if ((separator || line.length > 2 && line[2] == ']') &&
+        lys.canParse(line)) {
+      lysRows++;
+    } else if (header != null) {
+      final format = timedFormat(line, header);
+      if (format == TimedFormat.krc) krcRows++;
+      if (format == TimedFormat.yrc) yrcRows++;
+      if (format == TimedFormat.qrc) qrcRows++;
+    } else {
+      lrc.add(line);
+      continue;
+    }
+    lrc.endTranslation();
+  }
+
+  // Count source lines, not syllables or repeated timestamps.
+  final best = [lysRows, krcRows, yrcRows, qrcRows, lrc.count].reduce(max);
+  if (best == 0) return FallbackParser();
+  if (best == lysRows) return lys;
+  if (best == krcRows) return KrcParser();
+  if (best == yrcRows) return YrcParser();
+  if (best == qrcRows) {
+    final qrc = QrcParser();
+    if (source.startsWith('<') && !qrc.canParse(source)) {
+      return FallbackParser();
+    }
+    return qrc;
+  }
+  return lrc.inlineParser ?? LrcParser();
 }
 
 class _WithTtmlParser extends LyricParser {
@@ -98,7 +130,7 @@ class _WithTtmlParser extends LyricParser {
   @override
   bool canParse(String mainLyric) =>
       _ttml.canParse(mainLyric) ||
-      LyricParser._detect(skipLyricXmlProlog(mainLyric)) is! FallbackParser;
+      detectLyricParser(skipLyricXmlProlog(mainLyric)) is! FallbackParser;
 
   @override
   LyricDocument parse(String mainLyric, {String? translationLyric}) {

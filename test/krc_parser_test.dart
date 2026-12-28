@@ -96,4 +96,14 @@ void main() {
       expect(line.translation, isNull);
     }
   });
+
+  test('oversized KRC times do not compete with a valid format', () {
+    const large = '9999999999999999999999999';
+    const invalid = '[$large,500]<0,500,0>X\n'
+        '[1000,500]<$large,500,0>Y';
+    expect(KrcParser().canParse(invalid), isFalse);
+    expect(KrcParser().parse(invalid).lines, isEmpty);
+    final doc = LyricDocument.parse('$invalid\n[2000,500]A(2000,500)');
+    expect(doc.lines.single.text, 'A');
+  });
 }

@@ -8,14 +8,10 @@ import 'parser_utils.dart';
 /// Plain-text KuGou KRC. Word offsets are relative to the line start.
 class KrcParser extends LyricParser {
   static final _header = RegExp(r'^\[(\d+),(\d+)\][ \t]*');
-  // QRC and YRC use the same line header. Check the first word marker too.
-  static final _timedLine = RegExp(
-      _header.pattern + krcSyllable.pattern + r'[^\r\n]*',
-      multiLine: true);
 
   @override
-  bool canParse(String mainLyric) =>
-      hasTimedLine(mainLyric, _timedLine, krcSyllable, relativeWords: true);
+  bool canParse(String mainLyric) => splitLyricLines(mainLyric)
+      .any((line) => timedFormat(line) == TimedFormat.krc);
 
   @override
   LyricDocument parse(String mainLyric, {String? translationLyric}) {

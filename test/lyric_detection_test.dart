@@ -286,6 +286,191 @@ void main() {
     }
   });
 
+  group('conflicting format markers', () {
+    test('a late LYL declaration overrides coverage only with a range', () {
+      const type = '[TYPE: Lyricify Lines]';
+      final lrc = List.generate(128, (i) => '[$i:01]A').join('\n');
+      expect(LyricDocument.parse('$lrc\n$type').lines, hasLength(128));
+      final source = '$lrc\n[1000,1500]B(1000,500)\n$type';
+      final line = LyricDocument.parse(source).lines.single;
+      expect(line.text, 'B(1000,500)');
+      expect(line.end!.inMilliseconds, 1500);
+      expect(line.words, isNull);
+    });
+
+    test('aligned QRC words take precedence over literal leading triples', () {
+      const ambiguous = '[1000,500]<1,2,3>A(1000,500)\n'
+          '[2000,500](1,2,3)B(2000,500)';
+      final auto = LyricDocument.parse(ambiguous);
+      expect(auto.lines.map((l) => l.text), ['<1,2,3>A', '(1,2,3)B']);
+      final explicit = LyricDocument.parse(ambiguous, parser: QrcParser());
+      expect(explicit.lines.map((l) => l.text), ['<1,2,3>A', '(1,2,3)B']);
+      final custom = LyricParser.autoDetect(ambiguous,
+          parsers: [QrcParser(), FallbackParser()]);
+      expect(custom.lines.map((l) => l.text), ['<1,2,3>A', '(1,2,3)B']);
+
+      const source = '$ambiguous\n[3000,500]C(3000,500)';
+      final lines = LyricDocument.parse(source).lines;
+      expect(lines.map((l) => l.text), ['<1,2,3>A', '(1,2,3)B', 'C']);
+    });
+
+    test('ties use format priority even after an SPL chorus repeats', () {
+      var source = '[0:1][0:2]LRC';
+      const candidates = {
+        '[1000,500]QRC(1000,500)': 'QRC',
+        '[1000,500](1000,500,0)YRC': 'YRC',
+        '[1000,500]<0,500,0>KRC': 'KRC',
+        '[4]LYS(1000,500)': 'LYS',
+      };
+      for (final entry in candidates.entries) {
+        source = '$source\n${entry.key}';
+        expect(LyricDocument.parse(source).lines.single.text, entry.value,
+            reason: source);
+      }
+    });
+
+    test('QRC XML takes precedence even with only YRC-like text', () {
+      const source = '\uFEFF<?xml version="1.0"?>\n'
+          '<Lyric_1 LyricContent="[ti:Test]\r\n'
+          '[1000,500](1,2,3)A(1000,500)"/>';
+      expect(QrcParser().canParse(source), isTrue);
+      for (final parser in <LyricParser?>[null, LyricParser.withTtml()]) {
+        final doc = LyricDocument.parse(source, parser: parser);
+        expect(doc.title, 'Test');
+        expect(doc.lines.single.text, '(1,2,3)A');
+        expect(doc.lines.single.words!.single.start.inMilliseconds, 1000);
+      }
+      expect(QrcParser().canParse('<x LyricContent="[1000,500]A"/>'), isFalse);
+    });
+
+    test('QRC uses the matching quote and skips incomplete attributes', () {
+      const source = '''<Lyric_1 LyricContent='[100,300]A"B(100,300)'
+          extra="[400,300]ignored(400,300)"/>''';
+      expect(LyricDocument.parse(source).lines.single.text, 'A"B');
+      expect(QrcParser().canParse('<x LyricContent="[100,300]A(100,300)'),
+          isFalse);
+    });
+
+    test('Unicode separators preserve multiline markers and source line counts',
+        () {
+      for (final separator in ['\u2028', '\u2029']) {
+        final source = '[1000,500](1000,500,0)A$separator[2]B(1500,500)\n'
+            '[2]C(2000,500)';
+        expect(LyricDocument.parse(source).lines.single.text, 'C');
+        final lyl = '[1000,2000]A(1000,500)$separator[type:LyricifyLines]';
+        expect(LyricDocument.parse(lyl).lines.single.words, isNull);
+      }
+    });
+
+    test('converted QRC keeps literal leading triples and all word times', () {
+      for (final prefix in ['(1,2,3)', '<1,2,3>']) {
+        final source = LrcToQrcUtil.convert(
+          '[00:01]A\n[00:02]${prefix}B',
+          lastDuration: const Duration(seconds: 1),
+        );
+        for (final parser in <LyricParser?>[null, LyricParser.withTtml()]) {
+          final lines = LyricDocument.parse(
+            source,
+            parser: parser,
+            translation: '[00:02]译文',
+          ).lines;
+          expect(lines.map((l) => l.text), ['A', '${prefix}B']);
+          expect(lines.map((l) => l.words!.single.start.inMilliseconds),
+              [1000, 2000]);
+          expect(lines.last.translation, '译文');
+        }
+      }
+    });
+
+    test('counts matching source lines independently of order and word count',
+        () {
+      const stray = '[2]X(1,1)Y(2,1)Z(3,1)';
+      const cases = [
+        '[1000,500]<0,500,0>A\r[2000,500]<0,500,0>B',
+        '[1000,500](1000,500,0)A\r[2000,500](2000,500,0)B',
+        '[1000,500]A(1000,500)\r[2000,500]B(2000,500)',
+        '[00:01]A\r[00:02]B',
+        '[00:01]A<00:01.5>\r[00:02]B',
+        '[0:1]A\r[0:2]B',
+      ];
+      for (final lyrics in cases) {
+        for (final source in ['$stray\r$lyrics', '$lyrics\r$stray']) {
+          final lines = LyricDocument.parse('\uFEFF$source').lines;
+          expect(lines.map((l) => l.text), ['A', 'B'], reason: source);
+        }
+      }
+    });
+
+    test('QRC-like numbers outside a KRC line do not increase QRC coverage',
+        () {
+      const source = '[1000,500]<0,500,0>A (1,2)\n'
+          '[2000,500]<0,500,0>B (1,2)\n'
+          '[3000,500]X(3000,500)';
+      final lines = LyricDocument.parse(source).lines;
+      expect(lines.map((l) => l.text), ['A (1,2)', 'B (1,2)']);
+    });
+
+    test('a YRC document skips triples embedded inside another format', () {
+      const source = '[1000,500](1000,500,0)A\n'
+          '[2000,500] (2000,500,0)B\n'
+          '[3000,500]X (1,2,3)(3000,500)';
+      expect(LyricDocument.parse(source).lines.map((l) => l.text), ['A', 'B']);
+    });
+
+    test('only the default detector resolves competing formats by coverage',
+        () {
+      const single = '[1000,500]<0,500,0>A';
+      const yrc = '[2000,500](2000,500,0)B\n[3000,500](3000,500,0)C';
+      const source = '$single\n$yrc';
+      expect(LyricDocument.parse(source).lines.map((l) => l.text), ['B', 'C']);
+      expect(LyricDocument.parse(source, parser: KrcParser()).lines.single.text,
+          'A');
+      final custom =
+          LyricParser.autoDetect(source, parsers: [KrcParser(), YrcParser()]);
+      expect(custom.lines.single.text, 'A');
+      const other = '[2000,500](2000,500,0)B';
+      for (final tied in ['$other\n$single', '$single\n$other']) {
+        expect(LyricDocument.parse(tied).lines.single.text, 'A');
+      }
+    });
+  });
+
+  test('LRC dialects share coverage and combine markers across lines', () {
+    const source = '[00:01]A<00:02>\n[2]X(1000,500)\n'
+        '[00:01]甲\n[2]Y(2000,500)\n[00:03]B[00:04]';
+    final lines = LyricDocument.parse(source).lines;
+    expect(lines.map((l) => l.text), ['A', 'B']);
+    expect(lines.first.translation, '甲');
+    expect(lines.map((l) => l.end!.inSeconds), [2, 4]);
+    expect(lines.map((l) => l.words), everyElement(isNull));
+  });
+
+  test('a later shared chorus start changes how a lone note is read', () {
+    const source = '[00:01] [00:03]A\n[awlrc:lrc:QQ==]\n甲';
+    final repeated = LyricDocument.parse('$source\n[00:04]C').lines.take(2);
+    expect(repeated.map((l) => l.translation), ['甲', '甲']);
+    final shared = LyricDocument.parse('$source\n[00:03.000]B').lines;
+    expect(shared.map((l) => l.text), ['A', 'A', 'B']);
+    expect(shared.every((l) => l.translation == null), isTrue);
+  });
+
+  test('a single untimed note does not collapse same-time LRC lines', () {
+    const source = '[00:01]A\n[00:01]B\nEdited by X';
+    final lines = LyricDocument.parse(source).lines;
+    expect(lines.map((l) => l.text), ['A', 'B']);
+    expect(lines.every((l) => l.translation == null), isTrue);
+    final explicit = LyricDocument.parse(source, parser: SplParser());
+    expect(explicit.lines.single.translation, 'B\nEdited by X');
+  });
+
+  test('multiple untimed translations still identify SPL with shared starts',
+      () {
+    const source = '[00:01]A\n[00:01.00]B\n[00:02]C\n丙\nC2\n[00:03]D\n丁';
+    final lines = LyricDocument.parse(source).lines;
+    expect(lines.map((l) => l.text), ['A', 'C', 'D']);
+    expect(lines.map((l) => l.translation), ['B', '丙\nC2', '丁']);
+  });
+
   test('explicit and custom parsers retain first-match precedence', () {
     const xml = '<QrcInfos><Lyric_1 LyricContent="[1000,500]Main(1000,500)"/>'
         '<Lyric_2 LyricContent="\n[2]Other(1000,500)\n"/></QrcInfos>';

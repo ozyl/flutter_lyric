@@ -94,25 +94,85 @@ int? _validStart(Match time, {int base = 0}) {
 bool hasTimedWord(String line, RegExp words, {int base = 0}) =>
     words.allMatches(line).any((word) => _validStart(word, base: base) != null);
 
-// A QRC row can start with literal text resembling a KRC or YRC triple.
-// A lone (1,2) inside a genuine first syllable is weak evidence for QRC.
-final _lineClock = RegExp(r'^\[(\d+),(\d+)\]');
-final _qrcPair = RegExp(r'\((\d+),(\d+)\)');
+// The three word-timed millisecond formats share a header. Classify each
+// row once, using the same checks for auto-detection and canParse.
+final millisecondHeader = RegExp(r'^\[(\d+),(\d+)\]', multiLine: true);
+final qrcPair = RegExp(r'\((\d+),(\d+)\)');
+final yrcSyllable = RegExp(r'\((\d+),(\d+),\d+\)');
 final krcSyllable = RegExp(r'<(\d+),(\d+),\d+>');
 final _leadingKrcSyllable = RegExp(r'[ \t]*' + krcSyllable.pattern);
 
-bool hasAlignedQrcWords(String line) {
-  if (!line.contains('(')) return false;
-  final header = _lineClock.matchAsPrefix(line);
-  if (header == null) return false;
-  final start = parseLyricMilliseconds(header[1]!);
-  if (start == null) return false;
-  final duration = parseLyricMilliseconds(header[2]!, base: start);
-  if (duration == null) return false;
-  final end = start + duration;
+enum TimedFormat { krc, yrc, qrc }
+
+// Skip directly between possible markers rather than retrying the pair
+// pattern on every character in a line of YRC triples.
+Match? _firstPair(String line, int offset) {
+  while (offset >= 0) {
+    final match = qrcPair.matchAsPrefix(line, offset);
+    if (match != null) return match;
+    offset = line.indexOf('(', offset + 1);
+  }
+  return null;
+}
+
+TimedFormat? timedFormat(String line, [Match? header]) {
+  header ??= millisecondHeader.matchAsPrefix(line);
+  if (header == null) return null;
+  final start = _validStart(header);
+  if (start == null) return null;
+  final krc = _leadingKrcSyllable.matchAsPrefix(line, header.end);
+  final first = line.indexOf('(', header.end);
+  if (first < 0 && krc == null) return null;
+  final end = start + int.parse(header[2]!);
+  final pair = _firstPair(line, first);
+  // A valid first QRC pair in the line's time range already wins over
+  // any later singer label. Avoid scanning every word for a YRC triple.
+  if (krc == null && pair != null && pair.start == first) {
+    final time = _validStart(pair);
+    if (time != null && time >= start && time <= end) return TimedFormat.qrc;
+  }
+  final triple = krc == null ? yrcSyllable.firstMatch(line) : null;
+  if (krc == null && triple == null) {
+    return pair != null &&
+            (_validStart(pair) != null || hasTimedWord(line, qrcPair))
+        ? TimedFormat.qrc
+        : null;
+  }
+
+  if (pair != null) {
+    if (triple != null &&
+        line.substring(header.end, triple.start).trim().isNotEmpty) {
+      // A singer label and QRC text can both precede a triple. Prefer
+      // the markers whose absolute times fall within the line.
+      bool inLine(RegExpMatch marker) {
+        final time = _validStart(marker);
+        return time != null && time >= start && time <= end;
+      }
+
+      if (qrcPair.allMatches(line).any(inLine)) return TimedFormat.qrc;
+      if (yrcSyllable.allMatches(line).any(inLine)) return TimedFormat.yrc;
+      return hasTimedWord(line, qrcPair) ? TimedFormat.qrc : null;
+    }
+    if (_hasAlignedQrcWords(line, start, end, krc)) return TimedFormat.qrc;
+  }
+
+  if (krc != null) {
+    return _validStart(krc, base: start) != null ||
+            hasTimedWord(line, krcSyllable, base: start)
+        ? TimedFormat.krc
+        : null;
+  }
+  return _validStart(triple!) != null || hasTimedWord(line, yrcSyllable)
+      ? TimedFormat.yrc
+      : null;
+}
+
+// A QRC row can start with literal text resembling a KRC or YRC triple.
+// A lone (1,2) inside a genuine first syllable is weak evidence for QRC.
+bool _hasAlignedQrcWords(String line, int start, int end, Match? syllable) {
   var found = false;
   int? trailingStart;
-  for (final pair in _qrcPair.allMatches(line, header.end)) {
+  for (final pair in qrcPair.allMatches(line)) {
     final time = parseLyricMilliseconds(pair[1]!);
     if (time == null || time < start || time > end) continue;
     final length = parseLyricMilliseconds(pair[2]!, base: time);
@@ -127,7 +187,6 @@ bool hasAlignedQrcWords(String line) {
 
   // A single delayed QRC word can fit entirely inside the line. Its suffix
   // is stronger evidence if the only leading KRC-like syllable ends earlier.
-  final syllable = _leadingKrcSyllable.matchAsPrefix(line, header.end);
   if (syllable == null || line.indexOf(krcSyllable, syllable.end) != -1) {
     return false;
   }
@@ -136,60 +195,4 @@ bool hasAlignedQrcWords(String line) {
   final syllableStart = start + offset;
   final length = parseLyricMilliseconds(syllable[2]!, base: syllableStart);
   return length == null || syllableStart + length < trailingStart;
-}
-
-// KRC and YRC use the same line header but different word clocks.
-bool hasTimedLine(String source, RegExp rows, RegExp words,
-    {required bool relativeWords}) {
-  for (final row in rows.allMatches(stripLyricBom(source))) {
-    final start = _validStart(row);
-    if (start != null &&
-        !hasAlignedQrcWords(row[0]!) &&
-        hasTimedWord(row[0]!, words, base: relativeWords ? start : 0)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-// QRC selection and YRC detection must agree on rows containing both
-// a singer label and literal parenthesized numbers.
-final _yrcTimedLine = RegExp(
-  r'^\[(\d+),(\d+)\](?![ \t]*<\d+,\d+,\d+>)([^\r\n]*?)'
-  r'\(\d+,\d+,\d+\)[^\r\n]*',
-  multiLine: true,
-);
-final yrcSyllable = RegExp(r'\((\d+),(\d+),\d+\)');
-
-bool hasYrcTimedLine(String mainLyric) {
-  for (final row in _yrcTimedLine.allMatches(stripLyricBom(mainLyric))) {
-    final start = parseLyricMilliseconds(row[1]!);
-    if (start == null) continue;
-    final duration = parseLyricMilliseconds(row[2]!, base: start);
-    if (duration == null) continue;
-    final line = row[0]!;
-    final prefix = row[3]!.trim();
-    if (!_qrcPair.hasMatch(line)) {
-      if (hasTimedWord(line, yrcSyllable)) return true;
-      continue;
-    }
-    if (prefix.isEmpty) {
-      if (!hasAlignedQrcWords(line) && hasTimedWord(line, yrcSyllable)) {
-        return true;
-      }
-      continue;
-    }
-    // A singer label can be free text. Use the line clock to distinguish
-    // literal pairs from QRC timing, regardless of the label's spelling.
-    bool inLine(RegExpMatch marker) {
-      final time = _validStart(marker);
-      return time != null && time >= start && time <= start + duration;
-    }
-
-    if (yrcSyllable.allMatches(line).any(inLine) &&
-        !_qrcPair.allMatches(line).any(inLine)) {
-      return true;
-    }
-  }
-  return false;
 }

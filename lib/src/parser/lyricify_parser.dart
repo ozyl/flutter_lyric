@@ -3,6 +3,15 @@ import 'lrc_parser.dart';
 import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
 
+final lylDeclaration = RegExp(r'^\[type:[ \t]*Lyricify[ \t]*Lines[ \t]*\]',
+    multiLine: true, caseSensitive: false);
+
+bool isLylRange(Match match) {
+  final start = parseLyricMilliseconds(match[1]!);
+  final end = parseLyricMilliseconds(match[2]!);
+  return start != null && end != null && end > start;
+}
+
 /// Lyricify Syllable. The leading property selects a vocal part and side,
 /// which the current lyric model does not expose.
 class LysParser extends LyricParser {
@@ -55,17 +64,11 @@ class LysParser extends LyricParser {
 /// Automatic detection requires the type tag because a QRC line without
 /// word timestamps has the same shape. Pass [LylParser] to parse untagged LYL.
 class LylParser extends LyricParser {
-  static final _type = RegExp(r'^\[type:[ \t]*Lyricify[ \t]*Lines[ \t]*\]',
-      multiLine: true, caseSensitive: false);
-  static final _range = RegExp(r'^\[(\d+),(\d+)\]', multiLine: true);
-
   @override
   bool canParse(String mainLyric) {
     final source = stripLyricBom(mainLyric);
-    return _type.hasMatch(source) &&
-        _range
-            .allMatches(source)
-            .any((row) => _parseLine(row[0]!, const {}) != null);
+    return lylDeclaration.hasMatch(source) &&
+        millisecondHeader.allMatches(source).any(isLylRange);
   }
 
   @override
@@ -73,7 +76,7 @@ class LylParser extends LyricParser {
       _parseLyricify(mainLyric, translationLyric, _parseLine);
 
   LyricLine? _parseLine(String line, Map<int, String> translations) {
-    final match = _range.matchAsPrefix(line);
+    final match = millisecondHeader.matchAsPrefix(line);
     if (match == null) return null;
     final start = parseLyricMilliseconds(match[1]!);
     final end = parseLyricMilliseconds(match[2]!);

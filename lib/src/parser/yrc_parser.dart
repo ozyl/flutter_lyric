@@ -10,7 +10,8 @@ class YrcParser extends LyricParser {
   static final _lineHeader = RegExp(r'^\[(\d+),(\d+)\]');
 
   @override
-  bool canParse(String mainLyric) => hasYrcTimedLine(mainLyric);
+  bool canParse(String mainLyric) => splitLyricLines(mainLyric)
+      .any((line) => timedFormat(line) == TimedFormat.yrc);
 
   @override
   LyricDocument parse(String mainLyric, {String? translationLyric}) {
@@ -101,9 +102,16 @@ class YrcParser extends LyricParser {
     }
     if (words.isEmpty) return null;
     final start = Duration(milliseconds: startMs);
+    final end = start + Duration(milliseconds: durationMs);
+    // A singer label may also be QRC text containing a literal triple.
+    if (markers.first.start > header.end &&
+        words.every((word) => word.start < start || word.start > end) &&
+        timedFormat(line, header) == TimedFormat.qrc) {
+      return null;
+    }
     return LyricLine(
       start: start,
-      end: start + Duration(milliseconds: durationMs),
+      end: end,
       text: text.toString(),
       words: words,
       translation: LrcParser.findTranslation(

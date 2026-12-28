@@ -50,29 +50,11 @@ class QrcParser extends LyricParser {
     'apos': "'",
   };
   static final _lineTime = RegExp(r'\[\d+,\d+\]');
-  static final _header = RegExp(r'^\[\d+,\d+\](?![ \t]*[<(]\d+,\d+,\d+[>)])');
-  static final _wordTime = RegExp(r'\(\d+,\d+\)');
   static final _timeParts = RegExp(r'.(\d+),(\d+).');
 
-  static bool _isQrcRow(String line) =>
-      (_header.hasMatch(line) && !hasYrcTimedLine(line)) ||
-      hasAlignedQrcWords(line);
-
-  static bool _hasTimedWord(String content) {
-    // Validate the same header and word pairs as parse, stopping at the
-    // first usable word. An empty word can still have a valid time.
-    for (final line in splitLyricLines(content)) {
-      if (!_isQrcRow(line)) continue;
-      var offset = 0;
-      for (final word in _wordTime.allMatches(line)) {
-        final header = _lineTime.matchAsPrefix(line, offset);
-        if (header != null && _tryExtractTime(header[0]!) == null) break;
-        if (_tryExtractTime(word[0]!) != null) return true;
-        offset = word.end;
-      }
-    }
-    return false;
-  }
+  static bool _isQrcRow(String line) => timedFormat(line) == TimedFormat.qrc;
+  static bool _hasTimedWord(String content) =>
+      splitLyricLines(content).any(_isQrcRow);
 
   static bool _hasSectionClose(String source, String section) {
     for (final tag in _xmlTag.allMatches(source)) {
@@ -80,7 +62,7 @@ class QrcParser extends LyricParser {
       final rowStart = source.lastIndexOf(_lineBreak, tag.start) + 1;
       if (_lineTime.matchAsPrefix(source, rowStart) == null) return true;
       final rowEnd = source.indexOf(_lineBreak, tag.end);
-      if (!_wordTime.hasMatch(
+      if (!qrcPair.hasMatch(
           source.substring(tag.end, rowEnd < 0 ? source.length : rowEnd))) {
         return true;
       }
@@ -185,26 +167,16 @@ class QrcParser extends LyricParser {
       }
       // In plain text the caller may have chosen QRC to resolve an
       // ambiguous prefix. XML tracks can contain rows from other formats.
-      if (xml != null
-          ? !_isQrcRow(line)
-          : _lineTime.matchAsPrefix(line) == null) {
-        continue;
-      }
-      var startTime = Duration.zero;
-      var endTime = Duration.zero;
+      final header = millisecondHeader.matchAsPrefix(line);
+      if (header == null || (xml != null && !_isQrcRow(line))) continue;
+      final timing = _readTime(header[0]!);
+      if (timing == null) continue;
+      final startTime = timing.first;
+      final endTime = startTime + timing.second;
       final text = StringBuffer();
       final words = <LyricWord>[];
-      // Scan timestamps directly so an untimed suffix is only searched once.
-      var offset = 0;
-      for (final match in _wordTime.allMatches(line)) {
-        final header = _lineTime.matchAsPrefix(line, offset);
-        if (header != null) {
-          final time = _readTime(header[0]!);
-          if (time == null) break;
-          startTime = time.first;
-          endTime = time.first + time.second;
-          offset = header.end;
-        }
+      var offset = header.end;
+      for (final match in qrcPair.allMatches(line, offset)) {
         final wordText = line.substring(offset, match.start);
         offset = match.end;
         final time = _readTime(match[0]!);

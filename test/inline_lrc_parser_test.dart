@@ -169,6 +169,17 @@ void main() {
       expect(timed.last.end!.inSeconds, 13);
     });
 
+    test('spaces between leading timestamps work in plain and inline LRC', () {
+      const repeated = '  [00:01] \t[00:04] A ';
+      expect(EslrcParser().canParse(repeated), isFalse);
+      for (final suffix in ['', '\n[00:05]B[00:06]C']) {
+        final lines = LyricDocument.parse('$repeated$suffix').lines;
+        expect(lines.take(2).map((l) => l.start.inSeconds), [1, 4]);
+        expect(lines.take(2).map((l) => l.text), [' A ', ' A ']);
+        expect(lines.take(2).map((l) => l.words), [null, null]);
+      }
+    });
+
     test('indentation and comments are not SPL translation signals', () {
       const input = '[00:01]A\n [00:02]B\n  //comment\n[00:02]C';
       expect(SplParser().canParse(input), isFalse);
@@ -451,6 +462,31 @@ void main() {
       final lines = LyricDocument.parse(input, parser: SplParser()).lines;
       expect(lines.last.translation, '乙');
       expect(lines.last.end, const Duration(seconds: 5));
+    });
+
+    test('SPL keeps bracketed text in untimed translations', () {
+      const translation = ' [Quietly] Hello \nSecond line';
+      const source = '[00:01]A\n$translation\n[00:04]B';
+      expect(SplParser().canParse(source), isTrue);
+      for (final parser in <LyricParser?>[
+        null,
+        SplParser(),
+        LyricParser.withTtml(),
+      ]) {
+        final lines = LyricDocument.parse(source, parser: parser).lines;
+        expect(lines.map((line) => line.text), ['A', 'B']);
+        expect(lines.map((line) => line.translation), [translation, null]);
+      }
+    });
+
+    test('metadata and overflowing clocks still break translation adjacency',
+        () {
+      for (final separator in ['[ar:Artist]', '[999999999999:00]bad']) {
+        final source = '[00:01]A\n$separator\nTranslation\n[00:04]B';
+        expect(SplParser().canParse(source), isFalse, reason: separator);
+        final lines = LyricDocument.parse(source, parser: SplParser()).lines;
+        expect(lines.map((line) => line.translation), [null, null]);
+      }
     });
 
     test('mixed markers, single-digit seconds and multi-line translations', () {
