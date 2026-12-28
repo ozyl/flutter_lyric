@@ -1,5 +1,117 @@
 # Migrating to 4.x
 
+## Upgrading to 4.2.0
+
+All seven built-in presets remain available. `LyricPreset` and `LyricView`
+keep their 4.1 interfaces, including the `LyricPreset.copyWith` signature.
+Check the [format detection rules](#format-detection) if your files mix
+timestamp styles. See [motion and highlighting](#motion-and-highlighting)
+for changes to Apple Music, Cinema and custom transitions.
+
+### Format detection
+
+`LyricController.load` and `LyricDocument.parse` now detect nine formats by
+default. Existing LRC, QRC and YRC calls need no changes. If your input may
+also include TTML, pass `parser: LyricParser.withTtml()` on each call. For
+TTML alone, use `parser: TtmlParser()`. Both options apply only to that call.
+Without either option, a TTML `tt` root or a standalone `p` with a `begin`
+attribute yields an empty document, even if its text looks like timed LRC.
+
+Pub resolves the new `xml` dependency (`>=5.0.0 <8.0.0`) even if your app
+never enables TTML. If your app uses neither TTML nor XML elsewhere, release
+builds can [discard the unused parser code](ttml_size.md).
+
+The default detector chooses one parser for the whole file. In QRC XML,
+it uses the first valid `LyricContent` track. In plain text, a
+`[type:LyricifyLines]` declaration with a valid time range selects LYL.
+Otherwise the format matching the most source lines wins. Ties favor LYS,
+KRC, YRC, QRC and the LRC family, in that order. A custom
+`LyricParser.autoDetect(parsers: ...)` list still replaces the defaults and
+uses the first match.
+
+- **LRC** timestamps must start the line after optional indentation. This
+  also applies to external translations and `LrcToQrcUtil.convert`, so
+  timestamps inside comments are ignored. Leading timestamps separated by
+  whitespace repeat the line. Inline time markers now produce timed words.
+  Pass `parser: LrcParser()` to keep the previous behavior.
+- **SPL** can pair a lyric with an untimed translation. Plain LRC lines
+  sharing a start time stay separate, even with one untimed note. Pass
+  `parser: SplParser()` if same-time lines are translations or only the
+  last lyric has an untimed translation.
+- **QRC** requires a `[start,duration]` header and timed words. **YRC**
+  accepts singer labels before the first word marker. For ambiguous input,
+  pass the known parser directly. Use `parser: LylParser()` for **LYL**
+  without a declaration.
+- **TTML** supports Apple Music and AMLL lyrics. Word times are absolute
+  unless the first word starts before its paragraph. In that case, the
+  parser treats the paragraph's word times as relative to its start.
+
+Supply external translations as LRC using `translation`. Matching translations
+take priority over embedded ones. See [supported formats](api.md#文档与解析)
+for examples and timing rules.
+
+### Motion and highlighting
+
+**Apple Music** now lifts words by 2 logical pixels and floats characters
+by ±0.5 logical pixels with a 40 ms stagger. To keep the 4.1 motion, set the
+previous values explicitly.
+
+```dart
+final preset = LyricPresets.appleMusic.copyWith(
+  wordEffects: const LyricWordEffects(
+    lift: 2.5,
+    floatAmplitude: 1.4,
+    floatStagger: Duration(milliseconds: 180),
+    simulateTiming: true,
+  ),
+);
+```
+
+For `AppleMusicLyricStyle`, use `wordLift: 2.5`, `characterFloatAmplitude: 1.4`
+and `characterFloatStagger: const Duration(milliseconds: 180)`.
+
+**Cinema** and other presets using `LyricLineTransitions.cinematic` now
+start the incoming line at 96% of its full size, down from 104% in 4.1.
+It grows into focus as the previous line recedes. The vertical shift drops
+from 8 to 2 logical pixels and blur sigma from 4 to 3. Entry takes 440 ms
+and exit takes 400 ms. To restore just the 4.1 durations while keeping the
+new motion and easing, override both durations.
+
+```dart
+final cinema = LyricPresets.cinema.copyWith(
+  lineTransition: LyricLineTransitions.cinematic.copyWith(
+    enterDuration: const Duration(milliseconds: 800),
+    exitDuration: const Duration(milliseconds: 650),
+  ),
+);
+```
+
+**Custom transitions** in `activeLine` mode now track each outgoing line
+independently. During a rapid 0 → 1 → 2 change, line 0's resolver keeps
+`previousActiveIndex == 0` and `activeIndex == 1`. The switch to line 2 preserves
+line 0's `from` state and lets `progress` continue without restarting. Use
+`controller.activeLineIndex` for the current playback index.
+
+**Word highlighting** in `dualStyle` layouts with word effects off now
+uses the next word's start when you omit `LyricWord.end` and that start
+is later. Otherwise the word uses the line end or the next later line's
+start if available. Right-to-left runs follow their reading direction
+even within a left-to-right paragraph.
+When word times overlap or run out of text order, both layouts highlight
+each word independently. A later word can finish while the first word
+is still partly highlighted. When only part of a line has word timings,
+the highlight and its fade skip untimed text before, between and after
+the timed words.
+For an instant highlight, set the word's `end` equal to its `start`.
+For a line without word timings, equal start and end times mark the
+start of silence. Simulated highlighting stops there too.
+To delay the interlude countdown beyond the last word, set a later
+`LyricLine.end`.
+
+**Gradient highlights** in fixed layouts and presets with word effects now
+span the whole lyric paragraph, including wrapped rows. Word timing still
+controls how much of the gradient is visible and where the tail fades.
+
 ## Upgrading from 4.0 to 4.1
 
 4.1.0 adds public APIs while retaining the published 4.0 constructors, methods
@@ -131,8 +243,11 @@ Do not cache builder actions across view/document replacement. Old actions are d
 
 ## SDK compatibility
 
-The library keeps the Dart 2.12 minimum, has no third-party runtime dependency,
-and uses Flutter 2-compatible syntax. Modern native paragraph disposal and
+The library keeps the Dart 2.12 minimum and uses Flutter 2-compatible syntax.
+TTML uses `xml` in the same package. Pub resolves this dependency for all
+applications. Release builds can discard unused XML code when neither TTML
+entry point nor another XML consumer is reachable.
+Modern native paragraph disposal and
 floating-point color alpha are selected through a capability adapter. Flutter
 2's paint-only invalidation behavior is handled separately. The example needs
 Dart 3.8.1 or later for its audio-player dependencies; this does not change the

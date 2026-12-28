@@ -1,3 +1,12 @@
+## [4.2.0]
+
+* Expand automatic lyric detection from three formats to nine, with optional TTML support for Apple Music and AMLL.
+* Improve translation matching, word highlighting and countdown timing. Keep scrolling and selection in sync when seeking, changing songs or resizing the view.
+* Soften Apple Music’s word motion, shorten Cinema’s crossfade and reduce rendering work for long lyrics.
+* Let users switch between English and Simplified Chinese in Lyric Studio. Move playback controls into the preview and replace the bundled songs with *Beyond the Mirror*.
+
+See the [4.2.0 upgrade notes](doc/migration.md#upgrading-to-420) for parser selection and preset changes.
+
 ## [4.1.0]
 
 This release extends the 4.0 API without removing public APIs. See the
