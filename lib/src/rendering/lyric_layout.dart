@@ -18,8 +18,10 @@ class LyricLayout {
 
   /// The visible countdown row before its next lyric. Hidden countdowns do not
   /// contribute to lyric positions or content height.
-  List<int> countdownIndices = const [];
-  double countdownExtent = 0;
+  int? countdownIndex;
+  double get countdownExtent => countdownIndex == null
+      ? 0
+      : style.preset.countdown.height + style.preset.countdown.spacing;
   late final List<double> _starts = _computeStarts();
 
   LyricLayout._(this.metrics, this.style, this._viewSize, this.firstIndex,
@@ -113,23 +115,12 @@ class LyricLayout {
   double _delta(int active) => !fixed && contains(active)
       ? getLineHeight(true, active) - getLineHeight(false, active)
       : 0;
-  int _countdownsBefore(int index) {
-    var low = 0;
-    var high = countdownIndices.length;
-    while (low < high) {
-      final middle = low + ((high - low) >> 1);
-      if (countdownIndices[middle] <= index) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-    return low;
-  }
 
   double lineTop(int index, int active) =>
       _starts[localIndex(index)] +
-      _countdownsBefore(index) * countdownExtent +
+      (countdownIndex != null && index >= countdownIndex!
+          ? countdownExtent
+          : 0) +
       (contains(active) && active < index ? _delta(active) : 0);
 
   double countdownTop(int nextIndex, int active) =>
@@ -231,7 +222,7 @@ class LyricLayout {
       anchor.resolve(viewSize.height);
   double contentHeight(int active) =>
       _starts.last +
-      countdownIndices.length * countdownExtent +
+      countdownExtent +
       _delta(active) -
       (metrics.isEmpty ? 0 : style.preset.lineSpacing);
 

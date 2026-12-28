@@ -809,11 +809,11 @@ void main() {
     final lyricPositions = [for (var i = 0; i < 3; i++) current.lineTop(i, 0)];
     final contentHeight = current.contentHeight(0);
     final extent = current.countdownExtent;
-    expect(current.countdownIndices, [1]);
+    expect(current.countdownIndex, 1);
     controller.setPosition(seconds(22));
     await tester.pumpAndSettle();
     expect(session(tester).hasCountdown, isFalse);
-    expect(current.countdownIndices, isEmpty);
+    expect(current.countdownIndex, isNull);
     expect(current.countdownExtent, 0);
     expect([
       for (var i = 0; i < 3; i++) current.lineTop(i, 1)

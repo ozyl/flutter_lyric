@@ -67,11 +67,7 @@ class LyricViewportLayout {
 
     final current = _current;
     if (current != null) {
-      final rows =
-          activeOnly || countdown == null ? const <int>[] : [countdown];
-      current.countdownIndices = rows;
-      current.countdownExtent =
-          rows.isEmpty ? 0 : preset.countdown.height + preset.countdown.spacing;
+      current.countdownIndex = activeOnly ? null : countdown;
       transitions.applyReflow(current, previous);
     }
     _replace = false;
@@ -89,8 +85,9 @@ class LyricViewportLayout {
   double followOffset(int active, double minScrollExtent) {
     final current = _current;
     if (current == null) return minScrollExtent;
-    if (current.countdownIndices.isNotEmpty) {
-      return _countdownOffset(current, active, current.countdownIndices.first);
+    final countdown = current.countdownIndex;
+    if (countdown != null) {
+      return _countdownOffset(current, active, countdown);
     }
     if (!current.contains(active)) return minScrollExtent;
     return current.lineOffsetY(
@@ -123,9 +120,9 @@ class LyricViewportLayout {
           math.max(current.lineOffsetY(last, active, preset.activeAnchor),
               current.lineOffsetY(last, active, preset.selectionAnchor)));
       max = math.max(min, max);
-      if (current.countdownIndices.isNotEmpty) {
-        min = math.min(min,
-            _countdownOffset(current, active, current.countdownIndices.first));
+      final countdown = current.countdownIndex;
+      if (countdown != null) {
+        min = math.min(min, _countdownOffset(current, active, countdown));
       }
     }
     final pixels = alignToAnchor

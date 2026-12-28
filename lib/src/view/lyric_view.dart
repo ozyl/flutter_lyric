@@ -93,11 +93,12 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
                       const SizedBox.shrink())
                   : const SizedBox.shrink();
             }
-            final details = _session.selectionDetails;
             final builder = foreground
                 ? preset.selectionForegroundBuilder
                 : preset.selectionBackgroundBuilder;
-            return details == null || builder == null
+            if (builder == null) return const SizedBox.shrink();
+            final details = _session.selectionDetails;
+            return details == null
                 ? const SizedBox.shrink()
                 : builder(context, details);
           },
@@ -109,7 +110,7 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
         onPointerSignal: _session.pointerSignal,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: canScroll || preset.interactive
+          onTapUp: preset.interactive
               ? (details) => _session.tapAt(details.localPosition)
               : null,
           child: NotificationListener<ScrollNotification>(

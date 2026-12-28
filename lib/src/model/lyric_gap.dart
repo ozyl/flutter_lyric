@@ -9,11 +9,7 @@ class LyricGap {
   final int nextIndex;
   final bool isIntro;
 
-  /// A provider supplied the first vocal start, allowing intro credit time
-  /// from zero to that start to contribute to the countdown budget.
-  final bool hasVocalStart;
-  const LyricGap(this.start, this.end, this.nextIndex, this.isIntro,
-      {this.hasVocalStart = false});
+  const LyricGap(this.start, this.end, this.nextIndex, this.isIntro);
 
   bool isEnabledBy(LyricCountdown config) =>
       config.enabled &&
@@ -77,8 +73,7 @@ class LyricGapTimeline {
       final line = lines[i];
       if (!_hasText(line)) continue;
       if (line.start > occupiedUntil) {
-        result.add(LyricGap(occupiedUntil, line.start, i, !hadLyrics,
-            hasVocalStart: !hadLyrics && vocalStart != null));
+        result.add(LyricGap(occupiedUntil, line.start, i, !hadLyrics));
       }
       hadLyrics = true;
       final end = _vocalEnd(line, nextStarts[i] ?? line.start);

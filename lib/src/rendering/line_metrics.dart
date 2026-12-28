@@ -54,12 +54,12 @@ class LineMetrics {
   TextPainter? _textMaskPainter;
   TextPainter? _activeMaskPainter;
   double? _height, _width, _activeWidth, _activeHeight;
-  double? _translationWidth, _translationHeight;
+  double? _translationHeight;
   List<ui.LineMetrics>? _activeMetrics, _metrics;
   List<WordMetrics>? _words;
   bool _wordsComputed = true;
   bool _disposed = false;
-  double? _maxWidth;
+  final double _maxWidth;
   LyricWordLine? _normalWordLine, _activeWordLine;
   bool get debugWordLineComputed =>
       _normalWordLine != null || _activeWordLine != null;
@@ -76,13 +76,13 @@ class LineMetrics {
       ResolvedWordStyle style, Duration? nextStart, bool active) {
     if (active) {
       return _activeWordLine ??= LyricWordLine(
-          line, style, _maxWidth!, nextStart,
+          line, style, _maxWidth, nextStart,
           paragraph: activeTextPainter,
           translationParagraph: line.translation?.isNotEmpty == true
               ? activeTranslationTextPainter
               : null);
     }
-    return _normalWordLine ??= LyricWordLine(line, style, _maxWidth!, nextStart,
+    return _normalWordLine ??= LyricWordLine(line, style, _maxWidth, nextStart,
         paragraph: textPainter, translationParagraph: translationTextPainter);
   }
 
@@ -108,14 +108,12 @@ class LineMetrics {
       textDirection: textPainter.textDirection,
       // ignore: deprecated_member_use
       textScaleFactor: textPainter.textScaleFactor, locale: textPainter.locale,
-    )..layout(maxWidth: _maxWidth!));
+    )..layout(maxWidth: _maxWidth));
   }
 
   double get activeTranslationHeight => line.translation?.isNotEmpty == true
       ? activeTranslationTextPainter.height
       : 0;
-  double get translationWidth => _translationWidth ??=
-      translationTextPainter.text == null ? 0 : translationTextPainter.width;
   double get translationHeight => _translationHeight ??=
       translationTextPainter.text == null ? 0 : translationTextPainter.height;
   List<ui.LineMetrics> get metrics =>
@@ -131,19 +129,19 @@ class LineMetrics {
       textDirection: textPainter.textDirection,
       // ignore: deprecated_member_use
       textScaleFactor: textPainter.textScaleFactor, locale: textPainter.locale,
-    )..layout(maxWidth: _maxWidth!));
+    )..layout(maxWidth: _maxWidth));
   }
 
   TextPainter get textMaskPainter {
     assert(!_disposed);
     return _textMaskPainter ??=
-        createHighlightMaskPainter(textPainter, _maxWidth!);
+        createHighlightMaskPainter(textPainter, _maxWidth);
   }
 
   TextPainter get activeMaskPainter {
     assert(!_disposed);
     return _activeMaskPainter ??=
-        createHighlightMaskPainter(activeTextPainter, _maxWidth!);
+        createHighlightMaskPainter(activeTextPainter, _maxWidth);
   }
 
   List<WordMetrics>? get words {
@@ -217,25 +215,8 @@ class LineMetrics {
     // versions that retain it for color-only changes. Validate every initialized
     // painter; layout() reuses valid geometry and leaves deferred painters alone.
     for (final painter in _initializedPainters) {
-      if (painter.text != null) painter.layout(maxWidth: _maxWidth!);
+      if (painter.text != null) painter.layout(maxWidth: _maxWidth);
     }
-  }
-
-  /// Re-measures initialized paragraphs after a system font change. Deferred
-  /// paragraphs will pick up the current fonts when first accessed.
-  void relayout(double maxWidth) {
-    _clearWordLines();
-    _maxWidth = maxWidth;
-    for (final painter in _initializedPainters) {
-      painter.markNeedsLayout();
-      if (painter.text != null) painter.layout(maxWidth: maxWidth);
-    }
-    _height = _width = _activeHeight = _activeWidth = null;
-    _translationHeight = _translationWidth = null;
-    _metrics = _activeMetrics = null;
-    _words = null;
-    _hasRtl = false;
-    _wordsComputed = false;
   }
 
   /// Releases only initialized resources, without creating deferred painters.
@@ -276,19 +257,16 @@ class LineMetrics {
 
   // Spaces both inside and between timed spans can have selection boxes
   // beyond a soft wrap. Only advance by the visible part of each row.
-  Size _selectionSize(TextPainter painter, TextSelection selection,
+  double _selectionWidth(TextPainter painter, TextSelection selection,
       List<ui.LineMetrics>? rows) {
     var width = 0.0;
-    var height = 0.0;
     for (final box in painter.getBoxesForSelection(selection)) {
       // Reuse the engine's resolved run direction during width measurement.
       if (box.direction == TextDirection.rtl) _hasRtl = true;
       final visible = rows == null ? box : visibleLyricBox(rows, box);
       width += visible.right - visible.left;
-      final boxHeight = box.bottom - box.top;
-      if (boxHeight > height) height = boxHeight;
     }
-    return Size(width, height);
+    return width;
   }
 
   List<WordMetrics>? _calcWordMetrics() {
@@ -299,9 +277,7 @@ class LineMetrics {
         return WordMetrics(
           word: word,
           width: 0,
-          height: height,
           highlightWidth: 0,
-          highlightHeight: activeHeight,
         );
       }
       final gap = wordStart > currentOffset
@@ -314,21 +290,19 @@ class LineMetrics {
       // Preserve deferred row measurement for words without whitespace.
       final clip = _whitespace.hasMatch(word.text);
       final normal =
-          _selectionSize(textPainter, selection, clip ? metrics : null);
-      final active = _selectionSize(
+          _selectionWidth(textPainter, selection, clip ? metrics : null);
+      final active = _selectionWidth(
           activeTextPainter, selection, clip ? activeMetrics : null);
       final gapWidth =
-          gap == null ? 0.0 : _selectionSize(textPainter, gap, metrics).width;
+          gap == null ? 0.0 : _selectionWidth(textPainter, gap, metrics);
       return WordMetrics(
         word: word,
         gapWidth: gapWidth,
         highlightGapWidth: gap == null
             ? gapWidth
-            : _selectionSize(activeTextPainter, gap, activeMetrics).width,
-        width: normal.width,
-        height: normal.height,
-        highlightWidth: active.width,
-        highlightHeight: active.height,
+            : _selectionWidth(activeTextPainter, gap, activeMetrics),
+        width: normal,
+        highlightWidth: active,
       );
     }).toList();
   }
@@ -336,7 +310,7 @@ class LineMetrics {
   @override
   String toString() {
     // Diagnostics must not initialize deferred paragraphs or word bounds.
-    return 'LineMetrics(line: $line, height: $_height, width: $_width, highlightWidth: $_activeWidth, highlightHeight: $_activeHeight, translationWidth: $_translationWidth, translationHeight: $_translationHeight, words: $_words)';
+    return 'LineMetrics(line: $line, height: $_height, width: $_width, highlightWidth: $_activeWidth, highlightHeight: $_activeHeight, translationHeight: $_translationHeight, words: $_words)';
   }
 }
 
@@ -344,23 +318,19 @@ class WordMetrics {
   final double gapWidth;
   final double highlightGapWidth;
   final double width;
-  final double height;
   final LyricWord word;
   final double highlightWidth;
-  final double highlightHeight;
 
   WordMetrics({
     required this.word,
     this.gapWidth = 0,
     this.highlightGapWidth = 0,
     required this.width,
-    required this.height,
     required this.highlightWidth,
-    required this.highlightHeight,
   });
 
   @override
   String toString() {
-    return 'WordMetrics(word: $word, width: $width, height: $height, highlightWidth: $highlightWidth, highlightHeight: $highlightHeight)';
+    return 'WordMetrics(word: $word, width: $width, highlightWidth: $highlightWidth)';
   }
 }
