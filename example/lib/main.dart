@@ -10,9 +10,10 @@ import 'demo_songs.dart';
 import 'just_audio_progress_source.dart';
 import 'playback_controls.dart';
 import 'studio.dart';
+import 'studio_localizations.dart';
 import 'studio_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // AVPlayer can block the macOS main thread while querying time after an
   // output device disconnects. Use libmpv for this desktop demo's audio.
@@ -22,11 +23,16 @@ void main() {
     windows: false,
   );
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(const MyApp());
+  runApp(MyApp(initialLanguage: await StudioLanguage.load()));
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.player});
+  const MyApp({
+    super.key,
+    this.player,
+    this.initialLanguage = StudioLanguage.system,
+  });
+  final StudioLanguage initialLanguage;
   final AudioPlayer? player;
   @override
   State<MyApp> createState() => _MyAppState();
@@ -34,12 +40,12 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final _player = widget.player ?? AudioPlayer();
-  late final _controller = LyricController(
-    progressSource: JustAudioProgressSource(_player),
-  );
+  late final _clock = JustAudioProgressSource(_player);
+  late final _controller = LyricController(progressSource: _clock);
   static const _song = beyondTheMirror;
   bool _loading = true;
-  String? _error;
+  StudioText? _error;
+  late StudioLanguage _language = widget.initialLanguage;
   Duration _duration = Duration.zero;
   StreamSubscription<PlayerException>? _audioErrors;
 
@@ -48,15 +54,24 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _audioErrors = _player.errorStream.listen((_) {
       if (mounted && !_loading) {
-        setState(() => _error = '音频播放出错，请检查声音输出后重试');
+        setState(
+          () => _error = const StudioText(
+            'Playback failed. Check your audio output.',
+            '音频播放出错，请检查声音输出后重试',
+          ),
+        );
       }
     });
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    final resume =
-        _player.playing && _player.processingState != ProcessingState.completed;
+  // just_audio can keep playing true after reaching the end.
+  bool get _playing =>
+      _player.playing && _player.processingState != ProcessingState.completed;
+
+  Future<void> _load({Duration initialPosition = Duration.zero}) async {
+    final resume = _playing;
+    final existing = _controller.document;
     setState(() {
       _loading = true;
       _error = null;
@@ -65,11 +80,11 @@ class _MyAppState extends State<MyApp> {
     _controller.clear();
     try {
       await _player.stop();
-      final document = await _song.loadLyrics();
+      final document = existing ?? await _song.loadLyrics();
       if (!mounted) return;
       final duration = await _player.setAsset(
         _song.audioAsset,
-        initialPosition: Duration.zero,
+        initialPosition: initialPosition,
       );
       if (!mounted) return;
       _controller.loadDocument(document);
@@ -82,7 +97,7 @@ class _MyAppState extends State<MyApp> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = '歌曲加载失败，请重试';
+          _error = const StudioText('Could not load the song.', '歌曲加载失败，请重试');
         });
       }
     }
@@ -92,41 +107,67 @@ class _MyAppState extends State<MyApp> {
     try {
       await _player.play();
     } catch (_) {
-      if (mounted) setState(() => _error = '播放未能开始，请重试');
+      if (mounted) {
+        setState(
+          () => _error = const StudioText(
+            'Could not start playback.',
+            '播放未能开始，请重试',
+          ),
+        );
+      }
     }
   }
 
   Future<void> _seek(Duration position, {bool play = false}) async {
     if (_loading || _error != null) return;
     try {
-      await _player.seek(position);
-      if (play && mounted) unawaited(_play());
+      if (_player.processingState == ProcessingState.completed) {
+        // The macOS media_kit backend can stay completed after seeking.
+        // Reopen the same asset so the player clock can advance again.
+        await _load(initialPosition: position);
+      } else {
+        await _player.seek(position);
+      }
+      if (play && mounted && _error == null) unawaited(_play());
     } catch (_) {
-      if (mounted) setState(() => _error = '跳转失败，请重试');
+      if (mounted) {
+        setState(
+          () => _error = const StudioText('Could not seek.', '跳转失败，请重试'),
+        );
+      }
     }
   }
 
   Future<void> _toggle() async {
     if (_loading || _error != null) return;
     try {
-      if (_player.playing &&
-          _player.processingState != ProcessingState.completed) {
+      if (_player.processingState == ProcessingState.completed) {
+        await _seek(Duration.zero, play: true);
+      } else if (_player.playing) {
         await _player.pause();
       } else {
-        if (_player.processingState == ProcessingState.completed) {
-          await _seek(Duration.zero);
-        }
         unawaited(_play());
       }
     } catch (_) {
-      if (mounted) setState(() => _error = '播放控制失败，请重试');
+      if (mounted) {
+        setState(
+          () => _error = const StudioText(
+            'Playback control failed.',
+            '播放控制失败，请重试',
+          ),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Lyric Studio · 歌词工作室',
+    title: 'Lyric Studio',
+    locale: _language.locale,
+    supportedLocales: studioLocales,
+    localeListResolutionCallback: resolveStudioLocale,
+    localizationsDelegates: studioDelegates,
     theme: studioTheme(),
     home: AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -137,23 +178,28 @@ class _MyAppState extends State<MyApp> {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: LyricStudio(
+        language: _language,
+        onLanguageChanged: (language) {
+          setState(() => _language = language);
+          unawaited(language.save());
+        },
         controller: _controller,
         onLineTap: (details) =>
             unawaited(_seek(details.seekPosition, play: true)),
         onTogglePlayback: () => unawaited(_toggle()),
         playback: StreamBuilder<PlayerState>(
           stream: _player.playerStateStream,
-          builder: (context, state) => StreamBuilder<Duration>(
+          builder: (context, _) => StreamBuilder<Duration>(
             stream: _player.positionStream,
             builder: (context, _) => PlaybackControls(
               song: _song,
-              position: _loading ? Duration.zero : _controller.position,
+              // Plain LRC attaches its own view, so the original controller
+              // can be idle while the shared playback clock advances.
+              position: _loading ? Duration.zero : _clock.position,
               duration: _duration,
-              playing:
-                  (state.data?.playing ?? false) &&
-                  state.data?.processingState != ProcessingState.completed,
+              playing: _playing,
               loading: _loading,
-              error: _error,
+              error: _error?.of(context),
               onRetry: () => unawaited(_load()),
               onPlay: () => unawaited(_toggle()),
               onSeek: (value) => unawaited(_seek(value)),

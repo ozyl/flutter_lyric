@@ -8,16 +8,6 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 
 import 'demo_presets.dart';
 
-const _bases = <String, (String, LyricPreset)>{
-  'moss': ('moss', LyricPresets.moss),
-  'aurora': ('aurora', LyricPresets.aurora),
-  'apple-music': ('appleMusic', LyricPresets.appleMusic),
-  'cascade': ('cascade', LyricPresets.cascade),
-  'pulse': ('pulse', LyricPresets.pulse),
-  'cinema': ('cinema', LyricPresets.cinema),
-  'float': ('drift', LyricPresets.drift),
-};
-
 const _transitions = <String, LyricLineTransition>{
   'none': LyricLineTransitions.none,
   'classic': LyricLineTransitions.classic,
@@ -53,8 +43,27 @@ const _curves = <String, Curve>{
 
 /// Exports Studio's editable configuration using only public package APIs.
 /// Gallery-only styles start from Moss and include their visual differences.
-String exportPreset(DemoPreset demo, LyricPreset preset) {
-  final (name, base) = _bases[demo.id] ?? _bases['moss']!;
+String exportPreset(
+  DemoPreset demo,
+  LyricPreset preset, {
+  bool chinese = false,
+}) {
+  try {
+    return _export(demo, preset, chinese);
+  } on _ExportFailure catch (failure) {
+    throw UnsupportedError(chinese ? failure.zh : failure.en);
+  }
+}
+
+class _ExportFailure implements Exception {
+  const _ExportFailure(this.en, this.zh);
+  final String en;
+  final String zh;
+}
+
+String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
+  final name = demo.libraryName ?? 'moss';
+  final base = demo.libraryName == null ? LyricPresets.moss : demo.preset;
   final fields = <String>[];
   void add<T>(String name, T value, T original, String Function(T) encode) {
     if (value != original) fields.add('  $name: ${encode(value)},');
@@ -122,7 +131,10 @@ String exportPreset(DemoPreset demo, LyricPreset preset) {
   );
   add('padding', preset.padding, base.padding, (value) {
     if (value is! EdgeInsets) {
-      throw UnsupportedError('暂不支持导出自定义方向边距。');
+      throw const _ExportFailure(
+        'Directional padding cannot be exported.',
+        '暂不支持导出自定义方向边距。',
+      );
     }
     return 'const EdgeInsets.fromLTRB('
         '${value.left}, ${value.top}, ${value.right}, ${value.bottom})';
@@ -236,7 +248,10 @@ String exportPreset(DemoPreset demo, LyricPreset preset) {
   if (preset.emptyBuilder != base.emptyBuilder ||
       preset.selectionBackgroundBuilder != base.selectionBackgroundBuilder ||
       preset.selectionForegroundBuilder != base.selectionForegroundBuilder) {
-    throw UnsupportedError('自定义 Widget builder 需要在接入项目中手动保留。');
+    throw const _ExportFailure(
+      'Keep custom widget builders in your app.',
+      '自定义 Widget builder 需要在接入项目中手动保留。',
+    );
   }
 
   final expression = fields.isEmpty
@@ -249,11 +264,10 @@ String exportPreset(DemoPreset demo, LyricPreset preset) {
       ? "import 'package:flutter/material.dart';\n"
       : '';
   return "${flutterImport}import 'package:flutter_lyric/flutter_lyric.dart';\n\n"
-      '// ${demo.name} · 当前配置\n'
+      '// ${chinese ? demo.name.zh : demo.name.en}\n'
       'final lyricPreset = $expression;\n\n'
-      '// 在已有播放器页面的 build 方法中使用：\n'
-      '// LyricView(controller: lyricController, preset: lyricPreset)\n'
-      '// lyricController 由你的播放器加载歌词并同步播放进度。\n';
+      '// ${chinese ? '在播放器的 build 方法中使用' : 'Use in the player widget build method'}\n'
+      '// LyricView(controller: lyricController, preset: lyricPreset)\n';
 }
 
 String _duration(Duration value) => value.inMicroseconds % 1000 == 0
@@ -269,11 +283,19 @@ String _color(Color value) {
       'alpha: ${value.a}, red: ${value.r}, green: ${value.g}, blue: ${value.b})';
 }
 
+// Flutter can strip dart:ui diagnostic strings from release builds.
+String _fontWeight(FontWeight weight) {
+  final value = weight.value;
+  return value >= 100 && value <= 900 && value % 100 == 0
+      ? 'FontWeight.w$value'
+      : 'FontWeight($value)';
+}
+
 String _textStyle(TextStyle v) {
   final fields = <String>[
     if (!v.inherit) 'inherit: false',
     if (v.fontSize != null) 'fontSize: ${v.fontSize}',
-    if (v.fontWeight != null) 'fontWeight: ${v.fontWeight}',
+    if (v.fontWeight != null) 'fontWeight: ${_fontWeight(v.fontWeight!)}',
     if (v.fontStyle != null) 'fontStyle: ${v.fontStyle}',
     if (v.fontFamily != null) 'fontFamily: ${_string(v.fontFamily!)}',
     if (v.color != null) 'color: ${_color(v.color!)}',
@@ -294,7 +316,12 @@ String _textStyle(TextStyle v) {
     letterSpacing: v.letterSpacing,
     wordSpacing: v.wordSpacing,
   );
-  if (supported != v) throw UnsupportedError('当前文字样式含有尚未支持导出的属性。');
+  if (supported != v) {
+    throw const _ExportFailure(
+      'This TextStyle contains unsupported properties.',
+      '当前文字样式含有尚未支持导出的属性。',
+    );
+  }
   return 'TextStyle(${fields.join(', ')})';
 }
 
@@ -312,7 +339,10 @@ String _highlight(LyricHighlight value) {
         'tailFadeWidth: ${value.tailFadeWidth})';
   }
   if (gradient.transform != null) {
-    throw UnsupportedError('暂不支持导出自定义渐变变换。');
+    throw const _ExportFailure(
+      'Custom gradient transforms cannot be exported.',
+      '暂不支持导出自定义渐变变换。',
+    );
   }
   return 'LyricHighlight.gradient(\n'
       '    LinearGradient(\n'
@@ -329,19 +359,28 @@ String _highlight(LyricHighlight value) {
 String _alignment(AlignmentGeometry value) => switch (value) {
   Alignment v => 'const Alignment(${v.x}, ${v.y})',
   AlignmentDirectional v => 'const AlignmentDirectional(${v.start}, ${v.y})',
-  _ => throw UnsupportedError('暂不支持导出自定义渐变方向。'),
+  _ => throw const _ExportFailure(
+    'Custom gradient alignments cannot be exported.',
+    '暂不支持导出自定义渐变方向。',
+  ),
 };
 
 String _curve(Curve value) {
   for (final entry in _curves.entries) {
     if (entry.value == value) return 'Curves.${entry.key}';
   }
-  throw UnsupportedError('自定义曲线需要在接入项目中手动实现。');
+  throw const _ExportFailure(
+    'Implement custom curves in your app.',
+    '自定义曲线需要在接入项目中手动实现。',
+  );
 }
 
 String _scroll(LyricScrollAnimation value) {
   if (value.resolver != null) {
-    throw UnsupportedError('自定义滚动计算需要在接入项目中手动实现。');
+    throw const _ExportFailure(
+      'Implement custom scroll calculations in your app.',
+      '自定义滚动计算需要在接入项目中手动实现。',
+    );
   }
   if (value.durations.isEmpty) {
     return 'LyricScrollAnimation.fixed('
@@ -379,5 +418,8 @@ String _transition(LyricLineTransition value) {
     return 'LyricLineTransitions.${entry.key}'
         '${fields.isEmpty ? '' : '.copyWith(${fields.join(', ')})'}';
   }
-  throw UnsupportedError('自定义切句动画需要在接入项目中手动实现。');
+  throw const _ExportFailure(
+    'Implement custom line transitions in your app.',
+    '自定义切句动画需要在接入项目中手动实现。',
+  );
 }

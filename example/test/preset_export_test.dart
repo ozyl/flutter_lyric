@@ -8,7 +8,29 @@ import 'package:flutter_lyric_example/preset_export.dart';
 import 'package:flutter_lyric_example/scroll_tuning.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// Release builds can strip FontWeight.toString and inherit Object.toString.
+class _ReleaseWeight implements FontWeight {
+  const _ReleaseWeight(this.value);
+  @override
+  final int value;
+  @override
+  int get index => value ~/ 100 - 1;
+}
+
 void main() {
+  test('font weight literals do not depend on debug strings', () {
+    final demo = demoPresets.first;
+    for (final weight in [...FontWeight.values, const _ReleaseWeight(650)]) {
+      final preset = demo.preset.copyWith(
+        textStyle: TextStyle(fontWeight: _ReleaseWeight(weight.value)),
+      );
+      final literal = weight.value == 650
+          ? 'FontWeight(650)'
+          : 'FontWeight.w${weight.value}';
+      expect(exportPreset(demo, preset), contains('fontWeight: $literal'));
+    }
+  });
+
   test('float mode is included in exported word effects', () {
     final demo = demoPresets.singleWhere((v) => v.id == 'apple-music');
     final preset = demo.preset.copyWith(

@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#F5F4EF",
     "theme_color": "#F5F4EF",
-    "description": "A configurable lyric playground.",
+    "description": "Preview and export flutter_lyric presets as Dart code.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

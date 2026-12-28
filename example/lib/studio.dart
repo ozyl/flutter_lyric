@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'edit_preset.dart';
+import 'playback_controls.dart';
 import 'preset_gallery.dart';
 import 'show_lyric.dart';
+import 'studio_localizations.dart';
 import 'studio_state.dart';
 import 'studio_theme.dart';
 import 'studio_preview.dart';
@@ -16,12 +18,16 @@ class LyricStudio extends StatefulWidget {
     super.key,
     required this.controller,
     required this.playback,
+    this.language = StudioLanguage.system,
+    this.onLanguageChanged,
     this.onLineTap,
     this.onTogglePlayback,
     this.state,
   });
   final LyricController controller;
   final Widget playback;
+  final StudioLanguage language;
+  final ValueChanged<StudioLanguage>? onLanguageChanged;
   final ValueChanged<LyricLineDetails>? onLineTap;
   final VoidCallback? onTogglePlayback;
   final StudioState? state;
@@ -35,7 +41,12 @@ class _LyricStudioState extends State<LyricStudio> {
   bool _guide = false;
   bool _focus = false;
   bool _sheetOpen = false;
-  double _sheetExtent = .52;
+  final _sheetExtent = ValueNotifier<double>(.52);
+  // Move the live stage between the gallery and the editor without dropping
+  // the lyric session, its paragraphs or its prepared glyphs.
+  final _draftKey = GlobalKey();
+  // In comparison mode the player moves from the stage to a shared row.
+  final _playbackKey = GlobalKey();
   bool _plainLrc = false;
   StudioPreview? _preview;
 
@@ -54,6 +65,7 @@ class _LyricStudioState extends State<LyricStudio> {
 
   @override
   void dispose() {
+    _sheetExtent.dispose();
     _preview?.dispose();
     if (widget.state == null) _state.dispose();
     super.dispose();
@@ -62,7 +74,7 @@ class _LyricStudioState extends State<LyricStudio> {
   Future<void> _openEditor() async {
     setState(() {
       _sheetOpen = true;
-      _sheetExtent = .52;
+      _sheetExtent.value = .52;
       _compare = false;
     });
     await showModalBottomSheet<void>(
@@ -78,9 +90,7 @@ class _LyricStudioState extends State<LyricStudio> {
       builder: (context) =>
           NotificationListener<DraggableScrollableNotification>(
             onNotification: (notification) {
-              if (mounted && _sheetExtent != notification.extent) {
-                setState(() => _sheetExtent = notification.extent);
-              }
+              if (mounted) _sheetExtent.value = notification.extent;
               return false;
             },
             child: DraggableScrollableSheet(
@@ -100,13 +110,17 @@ class _LyricStudioState extends State<LyricStudio> {
                       ),
                       child: Row(
                         children: [
-                          const Text(
-                            '向上拖动，探索更多参数',
-                            style: TextStyle(fontSize: 10, color: studioMuted),
+                          Expanded(
+                            child: Text(
+                              context.tr('Drag up to expand', '向上拖动展开面板'),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: studioMuted,
+                              ),
+                            ),
                           ),
-                          const Spacer(),
                           IconButton(
-                            tooltip: '关闭调节面板',
+                            tooltip: context.tr('Close editor', '关闭调节面板'),
                             onPressed: () => Navigator.pop(context),
                             icon: const Icon(Icons.keyboard_arrow_down_rounded),
                           ),
@@ -161,12 +175,21 @@ class _LyricStudioState extends State<LyricStudio> {
                 if (_sheetOpen) {
                   return Align(
                     alignment: Alignment.topCenter,
-                    child: SizedBox(
-                      height: (constraints.maxHeight * (1 - _sheetExtent))
-                          .clamp(260.0, double.infinity),
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _sheetExtent,
                       child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: _stages(constraints.maxWidth),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: _stage(false),
+                      ),
+                      builder: (_, extent, stage) => SizedBox(
+                        height: (constraints.maxHeight * (1 - extent)).clamp(
+                          260.0,
+                          double.infinity,
+                        ),
+                        child: stage,
                       ),
                     ),
                   );
@@ -177,15 +200,16 @@ class _LyricStudioState extends State<LyricStudio> {
                     constraints.maxHeight >= 620;
                 final rail =
                     constraints.maxWidth >= 860 && constraints.maxHeight >= 580;
-                final compactHeight = constraints.maxHeight < 740;
                 final content = Column(
                   children: [
-                    _header(constraints.maxWidth < 600),
-                    if (!_focus && !compactHeight) _intro(rail),
+                    _header(constraints.maxWidth),
                     if (!_focus && !rail)
                       SizedBox(
-                        height: compactHeight ? 112 : 134,
-                        child: PresetGallery(state: _state, horizontal: true),
+                        height: 124,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: PresetGallery(state: _state, horizontal: true),
+                        ),
                       ),
                     Expanded(
                       child: Padding(
@@ -213,11 +237,7 @@ class _LyricStudioState extends State<LyricStudio> {
                                     constraints.maxWidth,
                                   ),
                                   const SizedBox(height: 10),
-                                  Expanded(
-                                    child: _stages(constraints.maxWidth),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  widget.playback,
+                                  Expanded(child: _stages()),
                                 ],
                               ),
                             ),
@@ -240,11 +260,12 @@ class _LyricStudioState extends State<LyricStudio> {
                     ),
                   ],
                 );
-                // Short windows remain usable by scrolling, without shrinking the
-                // lyric viewport or clipping transport/editor controls.
-                return constraints.maxHeight < 660
+                // Keep the transport on screen on small phones. Only very short
+                // windows, such as landscape phones, need an outer scroll view.
+                const minHeight = 568.0;
+                return constraints.maxHeight < minHeight
                     ? SingleChildScrollView(
-                        child: SizedBox(height: 700, child: content),
+                        child: SizedBox(height: minHeight, child: content),
                       )
                     : content;
               },
@@ -255,166 +276,150 @@ class _LyricStudioState extends State<LyricStudio> {
     ),
   );
 
-  Widget _header(bool mobile) => Container(
+  Widget _header(double width) => Container(
     padding: EdgeInsets.symmetric(
-      horizontal: mobile ? 20 : 32,
-      vertical: mobile ? 14 : 19,
+      horizontal: width < 600 ? 16 : 28,
+      vertical: 6,
     ),
     decoration: const BoxDecoration(
       border: Border(bottom: BorderSide(color: studioLine)),
     ),
     child: Row(
       children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: studioInk,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: const Icon(
-            Icons.graphic_eq_rounded,
-            size: 20,
-            color: Color(0xFFD5EDAD),
-          ),
-        ),
-        const SizedBox(width: 10),
-        const Text(
-          'lyric',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1,
-          ),
-        ),
+        const Icon(Icons.graphic_eq_rounded, size: 24, color: studioAccent),
         const SizedBox(width: 8),
-        const StudioLabel('STUDIO'),
-        const Spacer(),
-        if (!mobile) ...[
-          const StudioLabel('FLUTTER LYRIC / PLAYGROUND'),
-          const SizedBox(width: 28),
-        ],
-        if (!mobile) ...[
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: studioAccent,
-              shape: BoxShape.circle,
+        const Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Lyric Studio',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
             ),
           ),
-          const SizedBox(width: 6),
-          const Text(
-            '配置即体验',
-            style: TextStyle(fontSize: 10, color: studioMuted),
-          ),
-        ],
-      ],
-    ),
-  );
-
-  Widget _intro(bool wide) => Padding(
-    padding: EdgeInsets.fromLTRB(
-      wide ? 32 : 20,
-      wide ? 22 : 16,
-      wide ? 32 : 20,
-      wide ? 22 : 14,
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '听见文字的形状。',
-                style: TextStyle(
-                  fontSize: wide ? 30 : 23,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                wide ? '选一种气质，调一点细节。让歌词成为音乐的一部分。' : '选一种气质，让歌词成为音乐的一部分。',
-                style: const TextStyle(fontSize: 11, color: studioMuted),
-              ),
-            ],
-          ),
         ),
-        if (wide)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              StudioLabel(
-                '${_state.catalog.length.toString().padLeft(2, '0')} PRESETS',
-              ),
-              const SizedBox(height: 7),
-              const Text(
-                '空格 播放 / 暂停   ·   ⌘ / Ctrl Z 撤销',
-                style: TextStyle(fontSize: 10, color: studioMuted),
-              ),
-            ],
-          ),
-      ],
-    ),
-  );
-
-  Widget _stageToolbar(bool hasEditor, double width) => SizedBox(
-    height: 34,
-    child: Row(
-      children: [
-        if (width >= 600)
+        const SizedBox(width: 12),
+        if (width >= 960)
           Expanded(
+            flex: 4,
             child: Text(
-              _state.selected.caption,
+              context.tr(
+                'Space  Play / pause    ·    ⌘ / Ctrl + Z  Undo    ·    Shift + ⌘ / Ctrl + Z  Redo',
+                '空格  播放 / 暂停    ·    ⌘ / Ctrl + Z  撤销    ·    Shift + ⌘ / Ctrl + Z  重做',
+              ),
+              textAlign: TextAlign.end,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, color: studioMuted),
             ),
-          )
-        else
-          const Spacer(),
-        PopupMenuButton<bool>(
-          key: const ValueKey('timing-mode'),
-          tooltip: '歌词时间模式',
-          initialValue: _plainLrc,
-          onSelected: (value) => setState(() => _plainLrc = value),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: false, child: Text('原始逐字时间')),
-            PopupMenuItem(value: true, child: Text('普通 LRC')),
-          ],
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  width < 600
-                      ? (_plainLrc ? 'LRC' : '逐字')
-                      : (_plainLrc ? '普通 LRC' : '原始时间'),
-                  style: const TextStyle(fontSize: 11, color: studioMuted),
+          ),
+        if (widget.onLanguageChanged != null) ...[
+          if (width >= 960) const SizedBox(width: 20),
+          _languageMenu(width),
+        ],
+      ],
+    ),
+  );
+
+  Widget _languageMenu(double width) => PopupMenuButton<StudioLanguage>(
+    key: const ValueKey('studio-language'),
+    tooltip: context.tr('Language', '界面语言'),
+    initialValue: widget.language,
+    position: PopupMenuPosition.under,
+    onSelected: widget.onLanguageChanged,
+    itemBuilder: (context) => [
+      for (final language in StudioLanguage.values)
+        CheckedPopupMenuItem(
+          key: ValueKey('language-${language.name}'),
+          value: language,
+          checked: language == widget.language,
+          child: Text(switch (language) {
+            StudioLanguage.system => context.tr('Follow system', '跟随系统'),
+            StudioLanguage.chinese => '简体中文',
+            StudioLanguage.english => 'English',
+          }),
+        ),
+    ],
+    child: SizedBox(
+      height: 44,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.translate_rounded, size: 18),
+          const SizedBox(width: 6),
+          Text(
+            width < 420
+                ? context.tr('EN', '中文')
+                : context.tr('English', '简体中文'),
+            style: const TextStyle(fontSize: 12),
+          ),
+          const Icon(Icons.arrow_drop_down_rounded, size: 18),
+        ],
+      ),
+    ),
+  );
+
+  Widget _stageToolbar(bool hasEditor, double width) => SizedBox(
+    height: 36,
+    child: Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: PopupMenuButton<bool>(
+              key: const ValueKey('timing-mode'),
+              tooltip: context.tr('Lyric timing', '歌词时间模式'),
+              initialValue: _plainLrc,
+              onSelected: (value) => setState(() => _plainLrc = value),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: false,
+                  child: Text(context.tr('Original word timing', '原始逐字时间')),
                 ),
-                const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                PopupMenuItem(
+                  value: true,
+                  child: Text(context.tr('Plain LRC', '普通 LRC')),
+                ),
               ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      width < 420
+                          ? (_plainLrc ? 'LRC' : context.tr('Words', '逐字'))
+                          : (_plainLrc
+                                ? context.tr('Plain LRC', '普通 LRC')
+                                : context.tr('Word timing', '逐字时间')),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: studioInk),
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                ],
+              ),
             ),
           ),
         ),
         _tool(
-          '原版对照',
+          context.tr('Compare with original', '原版对照'),
           Icons.vertical_split_outlined,
           _compare,
           () => setState(() => _compare = !_compare),
         ),
         _tool(
-          '锚点辅助线',
+          context.tr('Anchor guide', '锚点辅助线'),
           Icons.horizontal_rule_rounded,
           _guide,
           () => setState(() => _guide = !_guide),
         ),
         _tool(
-          _focus ? '退出专注' : '专注模式',
+          _focus
+              ? context.tr('Exit focus mode', '退出专注')
+              : context.tr('Focus mode', '专注模式'),
           _focus ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
           _focus,
           () => setState(() => _focus = !_focus),
@@ -424,10 +429,17 @@ class _LyricStudioState extends State<LyricStudio> {
           FilledButton.tonalIcon(
             onPressed: _openEditor,
             icon: const Icon(Icons.tune_rounded, size: 16),
-            label: const Text('调节', style: TextStyle(fontSize: 12)),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                context.tr('Edit', '调节'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               minimumSize: const Size(0, 34),
+              maximumSize: const Size(106, 36),
             ),
           ),
         ],
@@ -452,39 +464,63 @@ class _LyricStudioState extends State<LyricStudio> {
     icon: Icon(icon, size: 18),
   );
 
-  Widget _stages(double width) => LayoutBuilder(
+  Widget _stage(
+    bool original, {
+    bool showHeader = true,
+    Widget? playback,
+    VoidCallback? onExitComparison,
+  }) => ShowLyric(
+    showHeader: showHeader,
+    playback: playback,
+    onExitComparison: onExitComparison,
+    key: original ? const ValueKey('original') : _draftKey,
+    controller: _controller,
+    demo: _state.selected,
+    preset: original ? _state.selected.preset : _state.preset,
+    onLineTap: widget.onLineTap,
+    original: original,
+    showGuide: _guide,
+  );
+
+  Widget _stages() => LayoutBuilder(
     builder: (context, constraints) {
-      Widget stage(bool original) => ShowLyric(
-        key: ValueKey(original ? 'original' : 'draft'),
-        controller: _controller,
-        demo: _state.selected,
-        preset: original ? _state.selected.preset : _state.preset,
-        onLineTap: widget.onLineTap,
-        original: original,
-        showGuide: _guide,
-      );
-      if (!_compare) return stage(false);
-      // A/B uses the full mobile stage; desktop can show both simultaneously.
-      if (constraints.maxWidth < 720) {
-        return Stack(
-          children: [
-            Positioned.fill(child: stage(true)),
-            Positioned(
-              top: 18,
-              right: 48,
-              child: ActionChip(
-                label: const Text('返回我的版本', style: TextStyle(fontSize: 10)),
-                onPressed: () => setState(() => _compare = false),
-              ),
-            ),
-          ],
+      final playback = KeyedSubtree(key: _playbackKey, child: widget.playback);
+      if (!_compare) {
+        return _stage(
+          false,
+          showHeader: constraints.maxHeight >= 400,
+          playback: playback,
         );
       }
-      return Row(
+      // A/B uses the full mobile stage; desktop can show both simultaneously.
+      if (constraints.maxWidth < 720) {
+        return _stage(
+          true,
+          playback: playback,
+          onExitComparison: () => setState(() => _compare = false),
+        );
+      }
+      // Keep equal lyric viewports and one set of controls for both sides.
+      final demo = _state.selected;
+      return Column(
         children: [
-          Expanded(child: stage(false)),
-          const SizedBox(width: 12),
-          Expanded(child: stage(true)),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: _stage(false)),
+                const SizedBox(width: 12),
+                Expanded(child: _stage(true)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: LinearGradient(colors: demo.background),
+            ),
+            child: PlayerPanel(demo: demo, compact: true, child: playback),
+          ),
         ],
       );
     },

@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 
+import 'studio_localizations.dart';
+
 class DemoSong {
   const DemoSong({
     required this.title,
@@ -13,7 +15,7 @@ class DemoSong {
   });
 
   final String title;
-  final String artist;
+  final StudioText artist;
   final String assetPrefix;
 
   String get audioAsset => '$assetPrefix.mp3';
@@ -23,7 +25,7 @@ class DemoSong {
 
 const beyondTheMirror = DemoSong(
   title: 'Beyond the Mirror',
-  artist: '使用 Gemini 生成',
+  artist: StudioText('Generated with Gemini', '使用 Gemini 生成'),
   assetPrefix: 'assets/beyond_the_mirror',
 );
 

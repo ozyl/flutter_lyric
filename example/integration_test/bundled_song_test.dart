@@ -14,7 +14,7 @@ void main() {
   testWidgets('the bundled recording decodes and seeks to its timed lyrics', (
     tester,
   ) async {
-    app.main();
+    await app.main();
     await tester.pump();
     PlaybackControls controls() =>
         tester.widget<PlaybackControls>(find.byType(PlaybackControls));

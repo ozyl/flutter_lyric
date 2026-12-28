@@ -2,11 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
-import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/studio_preview.dart';
+import 'package:flutter_lyric_example/studio_localizations.dart';
 import 'package:flutter_lyric_example/studio_state.dart';
 import 'package:flutter_lyric_example/studio_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +102,9 @@ void main() {
       addTearDown(state.dispose);
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('zh'),
+          supportedLocales: studioLocales,
+          localizationsDelegates: studioDelegates,
           theme: studioTheme(),
           home: LyricStudio(
             controller: parent,
@@ -118,23 +121,24 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      for (final id in ['apple-music', 'cascade', 'pulse']) {
-        final card = find.byKey(ValueKey('preset-$id'));
+      for (final item in state.catalog) {
+        final card = find.byKey(ValueKey('preset-${item.id}'));
         await tester.scrollUntilVisible(card, 140, scrollable: gallery);
         await pumpMotion(tester);
         await tester.ensureVisible(card);
         await pumpMotion(tester);
         await tester.tap(card);
         await pumpMotion(tester);
-        expect(state.selected.id, id);
-        expect(
-          tester.widget<LyricView>(find.byType(LyricView)).preset!.wordEffects,
-          state.preset.wordEffects,
-        );
+        expect(state.selected, same(item));
+        final view = tester.widget<LyricView>(find.byType(LyricView));
+        expect(view.controller, same(parent));
+        final preset = view.preset!;
+        expect(preset.wordEffects, item.preset.wordEffects);
+        expect(preset.displayMode, item.preset.displayMode);
         expect(find.byType(LyricStudio), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
-      state.select(demoPresets.singleWhere((item) => item.id == 'apple-music'));
+      state.select(state.catalog.first);
       await pumpMotion(tester);
       await tester.tap(find.byKey(const ValueKey('timing-mode')));
       await pumpMotion(tester);
@@ -171,7 +175,7 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      final clear = find.byKey(const ValueKey('toggle-滑动选择时保持清晰'));
+      final clear = find.byKey(const ValueKey('toggle-clearWhenBrowsing'));
       await tester.scrollUntilVisible(
         clear,
         200,
@@ -189,7 +193,7 @@ void main() {
       await tester.tap(clear);
       await tester.pump();
       expect(state.preset.distanceBlur.whenBrowsing, false);
-      final float = find.byKey(const ValueKey('slider-悬浮周期'));
+      final float = find.byKey(const ValueKey('slider-floatPeriod'));
       await tester.scrollUntilVisible(
         float,
         160,

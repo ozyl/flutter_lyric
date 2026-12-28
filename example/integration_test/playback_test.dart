@@ -14,7 +14,7 @@ void main() {
   testWidgets('native playback advances lyrics and supports pause and seek', (
     tester,
   ) async {
-    app.main();
+    await app.main();
     await tester.pump();
     PlaybackControls controls() =>
         tester.widget<PlaybackControls>(find.byType(PlaybackControls));
