@@ -21,23 +21,30 @@ class LyricCameraShot {
       this._exit, this._opening,
       [this._trailingBlank]);
 
-  static Duration lastLineEnd(List<LyricLine> lines, int index) {
+  static Duration lastLineEnd(List<LyricLine> lines, int index,
+      {bool showTranslation = true}) {
     final (:end, :fallbackStart) = lyricEnding(lines[index]);
     if (end != null) return end;
     final fallback = fallbackStart + const Duration(seconds: 4);
-    // An LRC silence marker can end the last line early, but cannot
-    // extend an untimed lyric indefinitely through an instrumental outro.
-    return index + 1 < lines.length && lines[index + 1].start < fallback
-        ? lines[index + 1].start
-        : fallback;
+    if (index + 1 == lines.length) return fallback;
+    final next = lines[index + 1].start;
+    if (next <= fallback) return next;
+    // A lyric superseded by a blank at the same time still bounds the
+    // previous LRC interval. Only a pure silence marker gets the 4s cap.
+    for (var i = index + 1; !isLastAtTimestamp(lines, i); i++) {
+      if (hasLyricText(lines[i], showTranslation: showTranslation)) return next;
+    }
+    return fallback;
   }
 
   factory LyricCameraShot(LyricDocument document, int index,
       LyricGapTimeline? gaps, LyricCountdown countdown,
-      {int? lastLyricIndex}) {
+      {int? lastLyricIndex, bool showTranslation = true}) {
     final lines = document.lines;
     final lastIndex = lastLyricIndex ?? lines.length - 1;
-    late final lastEnd = lastLineEnd(lines, lastIndex).inMicroseconds;
+    late final lastEnd =
+        lastLineEnd(lines, lastIndex, showTranslation: showTranslation)
+            .inMicroseconds;
     int endOf(int i) =>
         i < lastIndex ? lines[i + 1].start.inMicroseconds : lastEnd;
 

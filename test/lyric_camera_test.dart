@@ -289,6 +289,58 @@ void main() {
     expect(tapped, 0);
   });
 
+  for (final reduced in [false, true]) {
+    testWidgets(
+        'hidden outro translations preserve the final word (reduced $reduced)',
+        (tester) async {
+      final controller = LyricController()
+        ..load('[00:00]Solo<00:10>\n[00:04]', translation: '[00:04]Caption')
+        ..setPosition(const Duration(seconds: 6));
+      addTearDown(controller.dispose);
+      final semantics = tester.ensureSemantics();
+      final taps = <int>[];
+      Future<void> show(bool translate) => tester.pumpWidget(MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: host(controller,
+              preset: spatial.copyWith(
+                  text: spatial.text.copyWith(showTranslation: translate),
+                  interaction: spatial.interaction.copyWith(interactive: true)),
+              onLineTap: (line) => taps.add(line.index))));
+      String label() =>
+          tester.semantics.find(find.byType(LyricViewport)).label.trim();
+
+      await show(true);
+      final s = session(tester);
+      expect(label(), 'Caption');
+      await show(false);
+      expect(controller.activeLineIndex, 1);
+      expect(label(), 'Solo');
+      final point = s.cameraTextBounds(0).center;
+      s.tapAt(point);
+      expect(taps, [0]);
+
+      // At nine seconds the untimed caption has left but the word is still sung.
+      controller.setPosition(const Duration(seconds: 9));
+      await tester.pump();
+      expect(label(), 'Solo');
+      await show(true);
+      expect(label(), isEmpty);
+      await show(false);
+      expect(s.paintRows.single.index, 0);
+      controller.setPosition(const Duration(seconds: 10));
+      await tester.pump();
+      expect(label(), reduced ? '' : 'Solo');
+      if (!reduced) {
+        controller.setPosition(const Duration(milliseconds: 10750));
+        await tester.pump();
+        expect(label(), isEmpty);
+      }
+      s.tapAt(point);
+      expect(taps, [0]);
+      semantics.dispose();
+    });
+  }
+
   testWidgets('spatial semantics follow the preview, final word and departure',
       (tester) async {
     final controller = LyricController()..load('[6000,1000]Here(6000,3000)');

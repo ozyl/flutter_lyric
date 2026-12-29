@@ -72,7 +72,8 @@ class LyricLayout {
             style.simulateUntilCameraExit &&
             line.words?.isNotEmpty != true;
         nextStarts[onlyIndex] = limit
-            ? LyricCameraShot.lastLineEnd(document.lines, onlyIndex)
+            ? LyricCameraShot.lastLineEnd(document.lines, onlyIndex,
+                showTranslation: style.preset.text.showTranslation)
             : document.lines[low].start;
       }
     } else {

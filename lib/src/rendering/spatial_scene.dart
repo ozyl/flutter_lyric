@@ -59,7 +59,8 @@ class SpatialScene extends ChangeNotifier {
       Duration position) {
     final shot = _shot ??= LyricCameraShot(
         document, active, gaps, style.preset.countdown,
-        lastLyricIndex: lastLyricIndex);
+        lastLyricIndex: lastLyricIndex,
+        showTranslation: style.preset.text.showTranslation);
     final next = shot.sample(position,
         hold: style.preset.holdLastLine && active == lastLyricIndex);
     _frame = next;

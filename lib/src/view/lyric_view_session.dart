@@ -164,23 +164,21 @@ class LyricViewSession extends ChangeNotifier
 
   int _findLastLyric() {
     final lines = controller.document!.lines;
-    // A camera exit follows the source timestamps. A hold instead looks
-    // back for the last entry that this particular view could display.
-    final includeTranslation =
-        !preset.holdLastLine || preset.text.showTranslation;
     for (var i = lines.length - 1; i >= 0; i--) {
-      final line = lines[i];
-      if (!hasLyricText(line, showTranslation: includeTranslation)) continue;
-      if (i + 1 == lines.length || line.start != lines[i + 1].start) return i;
-      if (!preset.holdLastLine) break;
+      if (isLastAtTimestamp(lines, i) &&
+          hasLyricText(lines[i],
+              showTranslation: preset.text.showTranslation)) {
+        return i;
+      }
     }
     return lines.length - 1;
   }
 
   bool get _holdLastLine => _style != null && activeOnly && preset.holdLastLine;
   bool get _staticCamera => _scene != null && !_motionEnabled;
-  Duration get _cameraExit => _cameraEnd ??=
-      LyricCameraShot.lastLineEnd(controller.document!.lines, _lastLyricIndex);
+  Duration get _cameraExit => _cameraEnd ??= LyricCameraShot.lastLineEnd(
+      controller.document!.lines, _lastLyricIndex,
+      showTranslation: preset.text.showTranslation);
 
   int get _playbackIndex {
     if (hasCountdown) return -1;
@@ -374,9 +372,12 @@ class LyricViewSession extends ChangeNotifier
     }
     final translationChanged =
         value.text.showTranslation != old?.preset.text.showTranslation;
-    if (translationChanged) _gaps = null;
-    if (translationChanged || value.holdLastLine != old?.preset.holdLastLine) {
+    if (translationChanged || value.displayMode != old?.preset.displayMode) {
+      _gaps = null;
+    }
+    if (translationChanged) {
       _lastLyric = null;
+      _cameraEnd = null;
     }
     _style = style;
     _transitions.clearFrame();

@@ -104,6 +104,10 @@ bool hasLyricText(LyricLine line, {required bool showTranslation}) =>
     line.text.trim().isNotEmpty ||
     (showTranslation && line.translation?.trim().isNotEmpty == true);
 
+// The controller's upper-bound lookup selects only this entry for playback.
+bool isLastAtTimestamp(List<LyricLine> lines, int index) =>
+    index + 1 == lines.length || lines[index].start != lines[index + 1].start;
+
 /// A timed word or syllable. Both times are relative to the complete document.
 class LyricWord {
   final String text;
