@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
-import '../preset/mist_transition.dart';
 
 /// Ambient values are resolved once per dependency change, never per frame.
 class ResolvedPreset {
@@ -22,35 +21,36 @@ class ResolvedPreset {
       this.textScaleFactor = 1,
       this.devicePixelRatio = 1,
       this.locale})
-      : textStyle = ambient.merge(preset.textStyle),
-        activeTextStyle =
-            ambient.merge(preset.textStyle).merge(preset.activeTextStyle),
+      : textStyle = ambient.merge(preset.text.textStyle),
+        activeTextStyle = ambient
+            .merge(preset.text.textStyle)
+            .merge(preset.text.activeTextStyle),
         translationTextStyle = ambient
-            .merge(preset.translationInheritsTextStyle
-                ? preset.textStyle
+            .merge(preset.text.translationInheritsTextStyle
+                ? preset.text.textStyle
                 : const TextStyle())
-            .merge(preset.translationTextStyle),
+            .merge(preset.text.translationTextStyle),
         activeTranslationTextStyle = ambient
-            .merge(preset.translationInheritsTextStyle
-                ? preset.textStyle
+            .merge(preset.text.translationInheritsTextStyle
+                ? preset.text.textStyle
                 : const TextStyle())
-            .merge(preset.translationTextStyle)
-            .merge(preset.activeTranslationTextStyle),
-        padding = preset.padding.resolve(direction);
+            .merge(preset.text.translationTextStyle)
+            .merge(preset.text.activeTranslationTextStyle),
+        padding = preset.layout.padding.resolve(direction);
 
   Color get selectedTextColor =>
-      preset.selectedTextColor ??
+      preset.text.selectedTextColor ??
       activeTextStyle.color ??
       activeTextStyle.foreground?.color ??
       const Color(0xFF000000);
   Color get selectedTranslationTextColor =>
-      preset.selectedTranslationTextColor ??
+      preset.text.selectedTranslationTextColor ??
       activeTranslationTextStyle.color ??
       activeTranslationTextStyle.foreground?.color ??
       const Color(0xFF000000);
 
   double contentOffsetX(double width, double containerWidth) {
-    switch (preset.contentAlignment) {
+    switch (preset.layout.contentAlignment) {
       case LyricContentAlignment.center:
         return (containerWidth - width) / 2;
       case LyricContentAlignment.start:
@@ -64,31 +64,31 @@ class ResolvedPreset {
   void validate() {
     final value = preset;
     if ([
-      value.selectionSnapDelay,
-      value.lineTransition.enterDuration,
-      value.lineTransition.exitDuration,
-      value.lineMotion.delay,
-      value.lineMotion.maxDelay,
-      value.lineMotion.waveDuration,
-      value.wordEffects.liftDuration,
-      value.wordEffects.floatPeriod,
-      value.wordEffects.floatStagger,
+      value.interaction.selectionSnapDelay,
+      value.motion.lineTransition.enterDuration,
+      value.motion.lineTransition.exitDuration,
+      value.motion.lineMotion.delay,
+      value.motion.lineMotion.maxDelay,
+      value.motion.lineMotion.waveDuration,
+      value.motion.wordEffects.liftDuration,
+      value.motion.wordEffects.floatPeriod,
+      value.motion.wordEffects.floatStagger,
       value.countdown.breathDuration,
-      if (value.resumeDelay != null) value.resumeDelay!
+      if (value.interaction.resumeDelay != null) value.interaction.resumeDelay!
     ].any((d) => d.isNegative)) {
       throw ArgumentError('Lyric delays and durations must be non-negative.');
     }
     if (value.countdown.dotDuration <= Duration.zero) {
       throw ArgumentError('Countdown dotDuration must be positive.');
     }
-    final edge = value.edgeTransform;
+    final edge = value.effects.edgeTransform;
     _checkRange(edge.cylinderCurvature, 'cylinderCurvature', 0, 2);
     _checkRange(edge.rotateX, 'rotateX', -75, 75);
     _checkRange(edge.rotateY, 'rotateY', -60, 60);
     _checkRange(edge.rotateZ, 'rotateZ', -30, 30);
     _checkRange(edge.offsetX, 'offsetX', -double.maxFinite, double.maxFinite);
     _checkRange(edge.scale, 'scale', .5, 1);
-    final camera = value.camera;
+    final camera = value.effects.camera;
     if (!camera.lineWidthFactor.isFinite || camera.lineWidthFactor <= 0) {
       throw ArgumentError(
           'camera.lineWidthFactor must be finite and positive.');
@@ -98,7 +98,7 @@ class ResolvedPreset {
         camera.lineOpacity > 1) {
       throw ArgumentError('camera.lineOpacity must be between 0 and 1.');
     }
-    final inactive = value.lineTransition.state(false);
+    final inactive = value.motion.lineTransition.state(false);
     if (!inactive.offset.dx.isFinite ||
         !inactive.offset.dy.isFinite ||
         !inactive.scale.isFinite ||
@@ -107,7 +107,7 @@ class ResolvedPreset {
       throw ArgumentError(
           'Composed line effects must have finite bounds and positive scale.');
     }
-    final jump = value.jumpScrollThreshold;
+    final jump = value.motion.jumpScrollThreshold;
     if (jump != null && (!jump.isFinite || jump < 0)) {
       throw ArgumentError(
           'jumpScrollThreshold must be finite and non-negative.');
@@ -122,7 +122,7 @@ class ResolvedPreset {
   }
 
   MistTransition? get mist {
-    final transition = preset.lineTransition;
+    final transition = preset.motion.lineTransition;
     return preset.displayMode == LyricDisplayMode.activeLine &&
             !preset.hasCamera &&
             transition is MistTransition
@@ -132,21 +132,22 @@ class ResolvedPreset {
 
   // No outgoing paragraph changes style in these playback-driven views.
   bool get singleStyle =>
-      mist != null || (preset.hasCamera && preset.distanceBlur.maxSigma == 0);
+      mist != null ||
+      (preset.hasCamera && preset.effects.distanceBlur.maxSigma == 0);
 
   bool needsTextLayout(ResolvedPreset old) {
     if (singleStyle != old.singleStyle ||
-        preset.showTranslation != old.preset.showTranslation ||
-        preset.layoutMode != old.preset.layoutMode ||
-        preset.wordEffects.lift != old.preset.wordEffects.lift ||
-        preset.wordEffects.floatAmplitude !=
-            old.preset.wordEffects.floatAmplitude ||
-        preset.wordEffects.simulateTiming !=
-            old.preset.wordEffects.simulateTiming ||
+        preset.text.showTranslation != old.preset.text.showTranslation ||
+        preset.layout.layoutMode != old.preset.layout.layoutMode ||
+        preset.motion.wordEffects.lift != old.preset.motion.wordEffects.lift ||
+        preset.motion.wordEffects.floatAmplitude !=
+            old.preset.motion.wordEffects.floatAmplitude ||
+        preset.motion.wordEffects.simulateTiming !=
+            old.preset.motion.wordEffects.simulateTiming ||
         direction != old.direction ||
         textScaleFactor != old.textScaleFactor ||
         locale != old.locale ||
-        preset.textAlign != old.preset.textAlign) {
+        preset.layout.textAlign != old.preset.layout.textAlign) {
       return true;
     }
     bool changed(TextStyle a, TextStyle b) =>

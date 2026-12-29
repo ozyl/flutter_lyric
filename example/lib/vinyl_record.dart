@@ -31,23 +31,24 @@ class VinylStage extends StatelessWidget {
       final idealHeight = (18 * math.sqrt(diameter)).roundToDouble();
       final height = math.min(bounds.maxHeight, idealHeight);
       final factor = idealHeight == 0 ? 0.0 : height / idealHeight;
-      final edge = preset.edgeTransform;
+      final edge = preset.effects.edgeTransform;
       // Inset the paragraph, keeping the full viewport for curved rows,
       // tap targets and selection overlays.
       final lyrics = LyricView(
         controller: controller,
         onLineTap: onLineTap,
-        preset: preset
-            .copyWith(
-              padding: preset.padding.add(
-                EdgeInsets.only(left: diameter * 2 / 3),
-              ),
-            )
-            .withOptions(
-              edgeTransform: edge.copyWith(
-                offsetX: edge.offsetX * factor * factor,
-              ),
+        preset: preset.copyWith(
+          layout: preset.layout.copyWith(
+            padding: preset.layout.padding.add(
+              EdgeInsets.only(left: diameter * 2 / 3),
             ),
+          ),
+          effects: preset.effects.copyWith(
+            edgeTransform: edge.copyWith(
+              offsetX: edge.offsetX * factor * factor,
+            ),
+          ),
+        ),
       );
       return ClipRect(
         child: Stack(

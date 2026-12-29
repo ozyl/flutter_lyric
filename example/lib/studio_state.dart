@@ -16,7 +16,7 @@ enum PresetFilter {
   bool matches(DemoPreset item) => switch (this) {
     all => true,
     immersive => item.supportsImmersive(item.preset),
-    threeD => !item.preset.edgeTransform.isIdentity,
+    threeD => !item.preset.effects.edgeTransform.isIdentity,
     singleLine => item.preset.displayMode == LyricDisplayMode.activeLine,
     scrolling => item.preset.displayMode == LyricDisplayMode.scrollable,
   };
@@ -113,16 +113,10 @@ class StudioState extends ChangeNotifier {
   }
 
   DemoLineTransition? get selectedTransition {
-    final current = preset.lineTransition;
+    final current = preset.motion.lineTransition;
     return demoLineTransitions.where((item) {
       final candidate = item.forMode(preset.displayMode);
-      return candidate.enabled == current.enabled &&
-          candidate.legacyScale == current.legacyScale &&
-          candidate.resolver == current.resolver &&
-          candidate.maxDisplacement == current.maxDisplacement &&
-          candidate.maxBlurSigma == current.maxBlurSigma &&
-          candidate.maxScale == current.maxScale &&
-          listEquals(candidate.effects, current.effects);
+      return matchesTransition(candidate, current);
     }).firstOrNull;
   }
 
@@ -134,22 +128,25 @@ class StudioState extends ChangeNotifier {
       return;
     }
 
-    final current = preset.lineTransition;
+    final current = preset.motion.lineTransition;
     final from = item.forMode(preset.displayMode);
     final to = item.forMode(mode);
     final next = _draft.otherMode ?? _applyTimingEdits(to, from, current);
     // Keep a snapshot only when the reverse mapping would lose an edit.
     final restored = _applyTimingEdits(from, to, next);
     _save((
-      preset: preset.copyWith(displayMode: mode, lineTransition: next),
+      preset: preset.copyWith(
+        displayMode: mode,
+        motion: preset.motion.copyWith(lineTransition: next),
+      ),
       otherMode: restored == current ? null : current,
     ));
   }
 
   void update(LyricPreset value) {
     if (value == preset) return;
-    final before = preset.lineTransition;
-    final after = value.lineTransition;
+    final before = preset.motion.lineTransition;
+    final after = value.motion.lineTransition;
     var other = _draft.otherMode;
     if (value.displayMode != preset.displayMode ||
         before.resolver != after.resolver) {

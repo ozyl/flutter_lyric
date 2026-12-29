@@ -194,11 +194,13 @@ void main() {
           initialPosition: seconds(6));
       addTearDown(controller.dispose);
       final preset = quietPreset.copyWith(
-        layoutMode: layoutMode,
+        layout: quietPreset.layout.copyWith(layoutMode: layoutMode),
         countdown: config.copyWith(breathDuration: Duration.zero),
-        lineTransition: LyricLineTransitions.rise,
-        scrollAnimation: const LyricScrollAnimation.fixed(
-            duration: Duration(seconds: 1), curve: Curves.linear),
+        motion: quietPreset.motion.copyWith(
+          lineTransition: LyricLineTransitions.rise,
+          scrollAnimation: const LyricScrollAnimation.fixed(
+              duration: Duration(seconds: 1), curve: Curves.linear),
+        ),
       );
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
@@ -249,9 +251,11 @@ void main() {
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: quietPreset.copyWith(
-            layoutMode: layoutMode,
-            activeTextStyle: const TextStyle(fontSize: 30),
-            scrollAnimation: const LyricScrollAnimation.fixed(),
+            layout: quietPreset.layout.copyWith(layoutMode: layoutMode),
+            text: quietPreset.text
+                .copyWith(activeTextStyle: const TextStyle(fontSize: 30)),
+            motion: quietPreset.motion
+                .copyWith(scrollAnimation: const LyricScrollAnimation.fixed()),
             countdown: config,
           )));
       await tester.pumpAndSettle();
@@ -285,16 +289,19 @@ void main() {
       final controller = LyricController(document: document);
       addTearDown(controller.dispose);
       final preset = quietPreset.copyWith(
-        layoutMode: layoutMode,
-        activeTextStyle: const TextStyle(fontSize: 30),
-        lineTransition: LyricLineTransitions.rise,
-        scrollAnimation: const LyricScrollAnimation.fixed(),
-        lineMotion: const LyricLineMotion(
-          delay: Duration(milliseconds: 35),
-          maxDelay: Duration(milliseconds: 140),
-          waveDuration: Duration(milliseconds: 600),
-          waveAmplitude: 12,
-          maxLag: 64,
+        layout: quietPreset.layout.copyWith(layoutMode: layoutMode),
+        text: quietPreset.text
+            .copyWith(activeTextStyle: const TextStyle(fontSize: 30)),
+        motion: quietPreset.motion.copyWith(
+          lineTransition: LyricLineTransitions.rise,
+          scrollAnimation: const LyricScrollAnimation.fixed(),
+          lineMotion: const LyricLineMotion(
+            delay: Duration(milliseconds: 35),
+            maxDelay: Duration(milliseconds: 140),
+            waveDuration: Duration(milliseconds: 600),
+            waveAmplitude: 12,
+            maxLag: 64,
+          ),
         ),
         countdown: config,
       );
@@ -333,7 +340,7 @@ void main() {
         final preset = quietPreset.copyWith(
           countdown: config.copyWith(breathDuration: Duration.zero),
           displayMode: mode,
-          layoutMode: layoutMode,
+          layout: quietPreset.layout.copyWith(layoutMode: layoutMode),
         );
         await tester.pumpWidget(host(controller, preset: preset));
         await tester.pumpAndSettle();

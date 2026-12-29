@@ -22,40 +22,73 @@ if (LrcParser.extractLine('[00:01]Hello') case (:final durations, :final text)) 
 }
 ```
 
-## Spatial presets after 4.2.0 (unreleased)
+### Preset fields in 5.0
 
-Existing 4.2 applications can keep their code. This includes classes that
-implement `LyricPreset` or `LyricView` and subclasses overriding
-`LyricPreset.copyWith`. The seven original presets keep their defaults.
-The new `LyricPresets.mist` hides translations and holds the last lyric.
+Views that use `preset: LyricPresets.aurora` or another built-in preset
+need no changes. For a custom preset, keep `displayMode`, `countdown`,
+`emptyBuilder`, `selectionBackgroundBuilder` and `selectionForegroundBuilder`
+at the top level. The new `holdLastLine` option also belongs there.
+Move each remaining field and its `clear...` flag to the corresponding group.
 
-Use `withOptions` for `camera`, `edgeTransform`, `showTranslation` and
-`holdLastLine`. Use `copyWith` for the existing fields. Either order keeps
-the other settings. For a constant, pass the base preset as the first
-argument to `LyricPreset.configured`.
+| Field | Group on `LyricPreset` | Type |
+| --- | --- | --- |
+| `textStyle`, `activeTextStyle`, `translationTextStyle`, `translationInheritsTextStyle`, `activeTranslationTextStyle`, `selectedTextColor`, `selectedTranslationTextColor`, `showTranslation` | `text` | `LyricTextConfig` |
+| `textAlign`, `contentAlignment`, `padding`, `lineSpacing`, `translationSpacing`, `activeAnchor`, `selectionAnchor`, `layoutMode` | `layout` | `LyricLayoutConfig` |
+| `scrollAnimation`, `lineTransition`, `lineMotion`, `wordEffects`, `jumpScrollThreshold` | `motion` | `LyricMotionConfig` |
+| `highlight`, `edgeFade`, `distanceBlur`, `camera`, `edgeTransform` | `effects` | `LyricEffectsConfig` |
+| `interactive`, `selectionSnapMode`, `selectionSnapDelay`, `resumeDelay`, `resumeOnTap` | `interaction` | `LyricInteractionConfig` |
+
+For example, replace `base.copyWith(lineSpacing: 12)` with
+`base.copyWith(layout: base.layout.copyWith(lineSpacing: 12))`.
+The inner copy preserves the other settings in that group. Passing a new
+`LyricLayoutConfig` replaces the whole group, including any custom anchors.
 
 ```dart
-const spatial = LyricPreset.configured(
-  LyricPresets.cinema,
-  camera: LyricCamera.spatial(),
+const compact = LyricPreset(
+  layout: LyricLayoutConfig(lineSpacing: 12),
+  text: LyricTextConfig(showTranslation: false),
 );
-final edited = spatial.copyWith(lineSpacing: 12).withOptions(
-  showTranslation: false,
+
+const base = LyricPresets.cinema;
+final spatial = base.copyWith(
   holdLastLine: true,
+  effects: base.effects.copyWith(camera: const LyricCamera.spatial()),
+  interaction: base.interaction.copyWith(clearResumeDelay: true),
 );
 ```
 
-If you tested the development branch, move those four arguments out of
-`LyricPreset(...)` or `copyWith(...)` into the calls above. Keep passing
-`sceneBuilder` to the `LyricView` constructor. Apps that need to access the
-callback later should keep their own reference.
+If you tried the development branch, replace `LyricPreset.configured`
+and `withOptions` with the same constructors and `copyWith` calls above.
+Regenerate old Studio snippets or move their fields using the table.
 
-The standard import exports the `LyricPresetOptions` extension. Include
-that name if you use an import with `show`. Dart resolves extensions using
-the static type, so use a `LyricPreset` variable instead of `dynamic`.
-For custom implementations, apply any custom copying logic before adding
-options. The configured value copies the library's public preset fields.
-It does not copy additional application state.
+### Custom presets and views
+
+`LyricPreset`, the five groups and their preset value types (including
+`LyricCountdown` and `LyricLineTransition`) are now `final`. Store a preset
+in your own class instead of extending or implementing it. This lets new
+optional fields ship without requiring third-party implementations to add
+getters or match a new `copyWith` signature. Use `LyricLineTransition.custom`
+for a transition resolver and retain application data in your own object.
+
+```dart
+class PlayerTheme {
+  final Color accent;
+  final LyricPreset preset;
+
+  const PlayerTheme(this.accent, {this.preset = LyricPresets.moss});
+
+  LyricPreset get highlighted => preset.copyWith(
+    effects: preset.effects.copyWith(highlight: LyricHighlight.solid(accent)),
+  );
+}
+```
+
+`LyricView` now exposes `sceneBuilder` and is a `base class`. Replace
+`implements LyricView` with a widget that builds a `LyricView`. If you
+extend the widget, mark your subclass `base`, `final` or `sealed`.
+
+The sections below document previous releases. Their code samples use
+the API of the release described in each section.
 
 ## Upgrading to 4.2.0
 

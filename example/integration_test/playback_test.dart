@@ -60,20 +60,26 @@ void main() {
     controls().onPlay();
     for (final preset in [
       original.copyWith(
-        lineTransition: const LyricLineTransition.effects([
-          LyricLineEffect.fade(.5),
-        ]),
+        motion: original.motion.copyWith(
+          lineTransition: const LyricLineTransition.effects([
+            LyricLineEffect.fade(.5),
+          ]),
+        ),
       ),
       original.copyWith(
-        lineTransition: const LyricLineTransition.effects([
-          LyricLineEffect.slide(Offset(24, 8)),
-          LyricLineEffect.fade(.5),
-        ]),
+        motion: original.motion.copyWith(
+          lineTransition: const LyricLineTransition.effects([
+            LyricLineEffect.slide(Offset(24, 8)),
+            LyricLineEffect.fade(.5),
+          ]),
+        ),
       ),
       original.copyWith(
-        lineTransition: const LyricLineTransition.effects([
-          LyricLineEffect.blur(3),
-        ]),
+        motion: original.motion.copyWith(
+          lineTransition: const LyricLineTransition.effects([
+            LyricLineEffect.blur(3),
+          ]),
+        ),
       ),
       LyricPresets.appleMusic,
     ]) {

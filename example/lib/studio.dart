@@ -73,14 +73,16 @@ class _LyricStudioState extends State<LyricStudio> {
 
   void _toggleMist() {
     final preset = _state.preset;
-    final current = preset.activeTextStyle;
+    final current = preset.text.activeTextStyle;
     final color = _state.selected.usesJade(preset)
         ? _state.selected.accent
         : mistJade;
     _state.update(
       preset.copyWith(
-        activeTextStyle: current.copyWith(
-          color: color.withValues(alpha: current.color?.a ?? 1),
+        text: preset.text.copyWith(
+          activeTextStyle: current.copyWith(
+            color: color.withValues(alpha: current.color?.a ?? 1),
+          ),
         ),
       ),
     );
@@ -215,10 +217,12 @@ class _LyricStudioState extends State<LyricStudio> {
                 onExit: () => setState(() => _focus = false),
                 onToggleMist: _toggleMist,
                 onToggleLines: () {
-                  final camera = _state.preset.camera;
+                  final camera = _state.preset.effects.camera;
                   _state.update(
-                    _state.preset.withOptions(
-                      camera: camera.copyWith(showLines: !camera.showLines),
+                    _state.preset.copyWith(
+                      effects: _state.preset.effects.copyWith(
+                        camera: camera.copyWith(showLines: !camera.showLines),
+                      ),
                     ),
                   );
                 },

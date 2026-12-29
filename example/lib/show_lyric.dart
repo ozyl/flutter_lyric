@@ -57,15 +57,17 @@ class ShowLyric extends StatelessWidget {
   final bool showGuide;
 
   String _interactionHint(BuildContext context) {
-    if (demo.isMist && !original && !preset.interactive) {
+    if (demo.isMist && !original && !preset.interaction.interactive) {
       return demo.usesJade(preset)
           ? context.tr('Jade · Beam in immersive mode', '青绿 · 沉浸播放时显示光束')
           : context.tr('Violet mist', '紫雾');
     }
-    if (preset.hasCamera && !original && !preset.interactive) {
+    if (preset.hasCamera && !original && !preset.interaction.interactive) {
       return context.tr('Style spatial lines in Motion', '在「动效」中调整空间线条');
     }
-    if (!preset.interactive) return context.tr('Gestures off', '已禁用手势');
+    if (!preset.interaction.interactive) {
+      return context.tr('Gestures off', '已禁用手势');
+    }
     return [
       if (preset.displayMode == LyricDisplayMode.scrollable)
         context.tr('Scroll to browse', '滑动浏览'),
@@ -203,15 +205,16 @@ class ShowLyric extends StatelessWidget {
             ),
       );
     }
-    final fitted = fitLyricText(preset, size, mist: demo.isMist)
-        .withOptions(
-          camera: playbackCamera(preset, completed),
-          edgeTransform: mirrored ? preset.edgeTransform.mirrored() : null,
-        )
-        .copyWith(
-          selectionBackgroundBuilder: selectionBackground,
-          selectionForegroundBuilder: selectionForeground,
-        );
+    final fitted = fitLyricText(preset, size, mist: demo.isMist).copyWith(
+      effects: preset.effects.copyWith(
+        camera: playbackCamera(preset, completed),
+        edgeTransform: mirrored
+            ? preset.effects.edgeTransform.mirrored()
+            : null,
+      ),
+      selectionBackgroundBuilder: selectionBackground,
+      selectionForegroundBuilder: selectionForeground,
+    );
     Widget wrapLyrics(Widget view) {
       final hold =
           preset.displayMode == LyricDisplayMode.activeLine &&
@@ -402,7 +405,7 @@ class ShowLyric extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              top: preset.activeAnchor
+              top: preset.layout.activeAnchor
                   .resolve(constraints.maxHeight)
                   .clamp(0, constraints.maxHeight - 1),
               child: IgnorePointer(
@@ -415,8 +418,10 @@ class ShowLyric extends StatelessWidget {
           if (showGuide && constraints.maxHeight >= 20)
             Positioned(
               right: 10,
-              top: (preset.activeAnchor.resolve(constraints.maxHeight) - 20)
-                  .clamp(0, constraints.maxHeight - 20),
+              top:
+                  (preset.layout.activeAnchor.resolve(constraints.maxHeight) -
+                          20)
+                      .clamp(0, constraints.maxHeight - 20),
               child: IgnorePointer(
                 child: Text(
                   context.tr('Anchor', '锚点'),

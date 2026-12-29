@@ -40,14 +40,22 @@ void main() {
     expect(value.copyWith().effects, value.effects);
     expect(const AppleMusicLyricStyle().toPreset(), LyricPresets.appleMusic);
     final original = quietPreset.copyWith(
+      motion: quietPreset.motion.copyWith(
         lineTransition: value,
-        layoutMode: LyricLayoutMode.fixed,
         lineMotion: const LyricLineMotion(maxLag: 12),
         wordEffects: const LyricWordEffects(lift: 2),
-        jumpScrollThreshold: 1);
+        jumpScrollThreshold: 1,
+      ),
+      layout: quietPreset.layout.copyWith(layoutMode: LyricLayoutMode.fixed),
+    );
     expect(original.copyWith(), original);
     expect(
-        original.copyWith(clearJumpScrollThreshold: true).jumpScrollThreshold,
+        original
+            .copyWith(
+                motion:
+                    original.motion.copyWith(clearJumpScrollThreshold: true))
+            .motion
+            .jumpScrollThreshold,
         isNull);
   });
 
@@ -77,7 +85,9 @@ void main() {
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: quietPreset.copyWith(
-              layoutMode: mode, lineTransition: transition)));
+            layout: quietPreset.layout.copyWith(layoutMode: mode),
+            motion: quietPreset.motion.copyWith(lineTransition: transition),
+          )));
       final s = session(tester);
       s.beginBrowsing();
       await tester.pump();
@@ -118,8 +128,10 @@ void main() {
       final controller = LyricController(document: lines());
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
-          preset:
-              quietPreset.copyWith(layoutMode: mode, lineTransition: _linear)));
+          preset: quietPreset.copyWith(
+            layout: quietPreset.layout.copyWith(layoutMode: mode),
+            motion: quietPreset.motion.copyWith(lineTransition: _linear),
+          )));
       final s = session(tester);
       // Browsing deliberately holds the list offset; only line transforms move.
       s.beginBrowsing();
@@ -158,9 +170,12 @@ void main() {
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: quietPreset.copyWith(
-              lineTransition:
-                  const LyricLineTransition.effects([LyricLineEffect.blur(3)]),
-              distanceBlur: LyricDistanceBlur(maxSigma: distanceSigma))));
+            motion: quietPreset.motion.copyWith(
+                lineTransition: const LyricLineTransition.effects(
+                    [LyricLineEffect.blur(3)])),
+            effects: quietPreset.effects.copyWith(
+                distanceBlur: LyricDistanceBlur(maxSigma: distanceSigma)),
+          )));
       final s = session(tester);
       expect(s.blurFor(0), 0);
       expect(s.blurFor(3), greaterThanOrEqualTo(3));
@@ -212,11 +227,14 @@ void main() {
         exitCurve: Curves.linear);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
+          layout: quietPreset.layout.copyWith(
             layoutMode: LyricLayoutMode.fixed,
             // The translated row must not overlap the stationary next row.
             lineSpacing: 80,
-            lineTransition: custom,
-            resumeOnTap: false),
+          ),
+          motion: quietPreset.motion.copyWith(lineTransition: custom),
+          interaction: quietPreset.interaction.copyWith(resumeOnTap: false),
+        ),
         onLineTap: (line) => taps.add(line.index)));
     final s = session(tester);
     await controller.scrollToLine(1, animate: false);
@@ -244,14 +262,16 @@ void main() {
     final controller = LyricController(document: lines());
     addTearDown(controller.dispose);
     final preset = quietPreset.copyWith(
-        displayMode: LyricDisplayMode.activeLine,
-        layoutMode: LyricLayoutMode.fixed,
-        lineTransition: const LyricLineTransition.effects(
-            [LyricLineEffect.fade(0)],
-            enterDuration: Duration(seconds: 1),
-            exitDuration: Duration(seconds: 1),
-            enterCurve: Curves.linear,
-            exitCurve: Curves.linear));
+      displayMode: LyricDisplayMode.activeLine,
+      layout: quietPreset.layout.copyWith(layoutMode: LyricLayoutMode.fixed),
+      motion: quietPreset.motion.copyWith(
+          lineTransition: const LyricLineTransition.effects(
+              [LyricLineEffect.fade(0)],
+              enterDuration: Duration(seconds: 1),
+              exitDuration: Duration(seconds: 1),
+              enterCurve: Curves.linear,
+              exitCurve: Curves.linear)),
+    );
     await tester.pumpWidget(host(controller, preset: preset));
     final s = session(tester);
     final first = s.layout;
@@ -284,13 +304,15 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            displayMode: LyricDisplayMode.activeLine,
-            lineTransition: const LyricLineTransition.effects(
-                [LyricLineEffect.fade(0)],
-                enterDuration: Duration(seconds: 1),
-                exitDuration: Duration(milliseconds: 200),
-                enterCurve: Curves.linear,
-                exitCurve: Curves.linear))));
+          displayMode: LyricDisplayMode.activeLine,
+          motion: quietPreset.motion.copyWith(
+              lineTransition: const LyricLineTransition.effects(
+                  [LyricLineEffect.fade(0)],
+                  enterDuration: Duration(seconds: 1),
+                  exitDuration: Duration(milliseconds: 200),
+                  enterCurve: Curves.linear,
+                  exitCurve: Curves.linear)),
+        )));
     final s = session(tester);
     controller.setPosition(const Duration(seconds: 1));
     await tester.pump();
@@ -338,7 +360,7 @@ void main() {
     await tester.pumpWidget(host(controller, preset: LyricPresets.cinema));
     final s = session(tester);
     const step = Duration(milliseconds: 50);
-    final lifetime = s.preset.lineTransition.exitDuration;
+    final lifetime = s.preset.motion.lineTransition.exitDuration;
     for (var i = 1; i <= 40; i++) {
       controller.setPosition(Duration(seconds: i));
       await tester.pump();
@@ -412,12 +434,13 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: LyricPresets.cinema.copyWith(
-            lineTransition: const LyricLineTransition.effects(
-                [LyricLineEffect.fade(0)],
-                enterDuration: Duration(seconds: 1),
-                exitDuration: Duration(seconds: 1),
-                enterCurve: Curves.linear,
-                exitCurve: Curves.linear))));
+            motion: LyricPresets.cinema.motion.copyWith(
+                lineTransition: const LyricLineTransition.effects(
+                    [LyricLineEffect.fade(0)],
+                    enterDuration: Duration(seconds: 1),
+                    exitDuration: Duration(seconds: 1),
+                    enterCurve: Curves.linear,
+                    exitCurve: Curves.linear)))));
     final s = session(tester);
     final first = s.layout;
     for (var i = 1; i <= 3; i++) {
@@ -449,8 +472,10 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            lineTransition: _linear,
-            highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)))));
+          motion: quietPreset.motion.copyWith(lineTransition: _linear),
+          effects: quietPreset.effects.copyWith(
+              highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+        )));
     final s = session(tester);
     final width = s.layout!.metric(0).words!.single.width;
     controller.setPosition(const Duration(seconds: 2));
@@ -467,11 +492,14 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            layoutMode: LyricLayoutMode.fixed, lineTransition: _linear)));
+          layout:
+              quietPreset.layout.copyWith(layoutMode: LyricLayoutMode.fixed),
+          motion: quietPreset.motion.copyWith(lineTransition: _linear),
+        )));
     final s = session(tester);
-    expect(s.layout!.style.textStyle.color, quietPreset.textStyle.color);
+    expect(s.layout!.style.textStyle.color, quietPreset.text.textStyle.color);
     expect(s.layout!.style.activeTextStyle.color,
-        quietPreset.activeTextStyle.color);
+        quietPreset.text.activeTextStyle.color);
     expect(s.layout!.metric(1).height, s.layout!.metric(1).activeHeight);
     expect(s.layout!.metric(1).textPainter.text!.style!.fontSize, 18);
     final metrics = s.layout!.metrics;
@@ -488,10 +516,13 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            displayMode: LyricDisplayMode.activeLine,
-            layoutMode: LyricLayoutMode.fixed,
-            lineTransition:
-                const LyricLineTransition.effects([LyricLineEffect.fade(0)]))));
+          displayMode: LyricDisplayMode.activeLine,
+          layout:
+              quietPreset.layout.copyWith(layoutMode: LyricLayoutMode.fixed),
+          motion: quietPreset.motion.copyWith(
+              lineTransition:
+                  const LyricLineTransition.effects([LyricLineEffect.fade(0)])),
+        )));
     final s = session(tester);
     final first = s.layout;
     controller.setPosition(const Duration(seconds: 1));
@@ -521,7 +552,10 @@ void main() {
         maxScale: 1.2);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            layoutMode: LyricLayoutMode.fixed, lineTransition: transition)));
+          layout:
+              quietPreset.layout.copyWith(layoutMode: LyricLayoutMode.fixed),
+          motion: quietPreset.motion.copyWith(lineTransition: transition),
+        )));
     final s = session(tester);
     final shifted = s.visibleIndices
         .where((i) =>
@@ -548,8 +582,12 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            wordEffects: const LyricWordEffects(lift: 2.5, floatAmplitude: 1.4),
-            highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)))));
+          motion: quietPreset.motion.copyWith(
+              wordEffects:
+                  const LyricWordEffects(lift: 2.5, floatAmplitude: 1.4)),
+          effects: quietPreset.effects.copyWith(
+              highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+        )));
     final s = session(tester);
     final metrics = s.layout!.metrics;
     expect(metrics.first.debugCharactersComputed, true);
@@ -571,7 +609,9 @@ void main() {
         child: TickerMode(
             enabled: enabled,
             child: host(controller,
-                preset: quietPreset.copyWith(lineTransition: _linear))));
+                preset: quietPreset.copyWith(
+                    motion: quietPreset.motion
+                        .copyWith(lineTransition: _linear)))));
     await tester.pumpWidget(view());
     controller.setPosition(const Duration(seconds: 1));
     await tester.pump();

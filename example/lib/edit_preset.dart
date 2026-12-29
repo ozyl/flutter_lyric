@@ -38,12 +38,26 @@ class _EditPresetState extends State<EditPreset> {
   LyricScrollAnimation? _scrollStart;
   LyricPreset? _copiedPreset;
   LyricPreset get p => widget.state.preset;
-  TextStyle get _activeText => p.textStyle.merge(p.activeTextStyle);
+  TextStyle get _activeText => p.text.textStyle.merge(p.text.activeTextStyle);
   TextStyle get _activeTranslation =>
-      (p.translationInheritsTextStyle ? p.textStyle : const TextStyle())
-          .merge(p.translationTextStyle)
-          .merge(p.activeTranslationTextStyle);
+      (p.text.translationInheritsTextStyle
+              ? p.text.textStyle
+              : const TextStyle())
+          .merge(p.text.translationTextStyle)
+          .merge(p.text.activeTranslationTextStyle);
   void update(LyricPreset value) => widget.state.update(value);
+
+  void _updateText(LyricTextConfig value) => update(p.copyWith(text: value));
+  void _updateLayout(LyricLayoutConfig value) =>
+      update(p.copyWith(layout: value));
+  void _updateMotion(LyricMotionConfig value) =>
+      update(p.copyWith(motion: value));
+  void _updateEffects(LyricEffectsConfig value) =>
+      update(p.copyWith(effects: value));
+  void _updateInteraction(LyricInteractionConfig value) =>
+      update(p.copyWith(interaction: value));
+  void _updateCountdown(LyricCountdown value) =>
+      update(p.copyWith(countdown: value));
 
   Future<bool> _copyCode(
     BuildContext context,
@@ -351,7 +365,7 @@ class _EditPresetState extends State<EditPreset> {
         '点按代码图标查看对应的 LyricPreset 字段。',
       ),
     ),
-    if (p.layoutMode == LyricLayoutMode.fixed)
+    if (p.layout.layoutMode == LyricLayoutMode.fixed)
       _note(
         context.tr(
           'Fixed wrapping uses the active style for all lines. Select reflow under Layout to use both font sizes.',
@@ -360,10 +374,12 @@ class _EditPresetState extends State<EditPreset> {
       ),
     _slider(
       PresetControl.fontSize,
-      p.textStyle.fontSize ?? 14,
+      p.text.textStyle.fontSize ?? 14,
       10,
       48,
-      (v) => update(p.copyWith(textStyle: p.textStyle.copyWith(fontSize: v))),
+      (v) => _updateText(
+        p.text.copyWith(textStyle: p.text.textStyle.copyWith(fontSize: v)),
+      ),
       unit: 'px',
     ),
     _slider(
@@ -371,8 +387,10 @@ class _EditPresetState extends State<EditPreset> {
       _activeText.fontSize ?? 18,
       10,
       60,
-      (v) => update(
-        p.copyWith(activeTextStyle: p.activeTextStyle.copyWith(fontSize: v)),
+      (v) => _updateText(
+        p.text.copyWith(
+          activeTextStyle: p.text.activeTextStyle.copyWith(fontSize: v),
+        ),
       ),
       unit: 'px',
     ),
@@ -386,19 +404,23 @@ class _EditPresetState extends State<EditPreset> {
         FontWeight.w700: context.tr('Bold 700', '加粗 700'),
         FontWeight.w800: context.tr('Extra bold 800', '特粗 800'),
       },
-      (v) => update(
-        p.copyWith(activeTextStyle: p.activeTextStyle.copyWith(fontWeight: v)),
+      (v) => _updateText(
+        p.text.copyWith(
+          activeTextStyle: p.text.activeTextStyle.copyWith(fontWeight: v),
+        ),
       ),
     ),
     _slider(
       PresetControl.opacity,
-      (p.textStyle.color ?? Colors.white).a,
+      (p.text.textStyle.color ?? Colors.white).a,
       0,
       1,
-      (v) => update(
-        p.copyWith(
-          textStyle: p.textStyle.copyWith(
-            color: (p.textStyle.color ?? Colors.white).withValues(alpha: v),
+      (v) => _updateText(
+        p.text.copyWith(
+          textStyle: p.text.textStyle.copyWith(
+            color: (p.text.textStyle.color ?? Colors.white).withValues(
+              alpha: v,
+            ),
           ),
         ),
       ),
@@ -409,9 +431,9 @@ class _EditPresetState extends State<EditPreset> {
       (_activeText.color ?? Colors.white).a,
       0,
       1,
-      (v) => update(
-        p.copyWith(
-          activeTextStyle: p.activeTextStyle.copyWith(
+      (v) => _updateText(
+        p.text.copyWith(
+          activeTextStyle: p.text.activeTextStyle.copyWith(
             color: (_activeText.color ?? Colors.white).withValues(alpha: v),
           ),
         ),
@@ -421,9 +443,9 @@ class _EditPresetState extends State<EditPreset> {
     _palette(
       PresetControl.activeColor,
       _activeText.color ?? Colors.white,
-      (v) => update(
-        p.copyWith(
-          activeTextStyle: p.activeTextStyle.copyWith(
+      (v) => _updateText(
+        p.text.copyWith(
+          activeTextStyle: p.text.activeTextStyle.copyWith(
             color: v.withValues(alpha: (_activeText.color ?? Colors.white).a),
           ),
         ),
@@ -432,18 +454,20 @@ class _EditPresetState extends State<EditPreset> {
     _section(context.tr('Translation', '歌词译文')),
     _toggle(
       PresetControl.showTranslation,
-      p.showTranslation,
-      (v) => update(p.withOptions(showTranslation: v)),
+      p.text.showTranslation,
+      (v) => _updateText(p.text.copyWith(showTranslation: v)),
     ),
-    if (p.showTranslation) ...[
+    if (p.text.showTranslation) ...[
       _slider(
         PresetControl.translationFontSize,
-        p.translationTextStyle.fontSize ?? 12,
+        p.text.translationTextStyle.fontSize ?? 12,
         8,
         32,
-        (v) => update(
-          p.copyWith(
-            translationTextStyle: p.translationTextStyle.copyWith(fontSize: v),
+        (v) => _updateText(
+          p.text.copyWith(
+            translationTextStyle: p.text.translationTextStyle.copyWith(
+              fontSize: v,
+            ),
           ),
         ),
         unit: 'px',
@@ -453,21 +477,20 @@ class _EditPresetState extends State<EditPreset> {
         _activeTranslation.fontSize ?? 12,
         8,
         36,
-        (v) => update(
-          p.copyWith(
-            activeTranslationTextStyle: p.activeTranslationTextStyle.copyWith(
-              fontSize: v,
-            ),
+        (v) => _updateText(
+          p.text.copyWith(
+            activeTranslationTextStyle: p.text.activeTranslationTextStyle
+                .copyWith(fontSize: v),
           ),
         ),
         unit: 'px',
       ),
       _slider(
         PresetControl.translationSpacing,
-        p.translationSpacing,
+        p.layout.translationSpacing,
         0,
         32,
-        (v) => update(p.copyWith(translationSpacing: v)),
+        (v) => _updateLayout(p.layout.copyWith(translationSpacing: v)),
         unit: 'px',
       ),
     ],
@@ -483,19 +506,19 @@ class _EditPresetState extends State<EditPreset> {
       _toggle(
         PresetControl.holdLastLine,
         p.holdLastLine,
-        (v) => update(p.withOptions(holdLastLine: v)),
+        (v) => update(p.copyWith(holdLastLine: v)),
       ),
     _choice(
       PresetControl.layoutMode,
-      p.layoutMode,
+      p.layout.layoutMode,
       {
         LyricLayoutMode.dualStyle: context.tr('Reflow on resize', '随字号重新换行'),
         LyricLayoutMode.fixed: context.tr('Fixed wrapping', '保持换行位置'),
       },
-      (value) => update(p.copyWith(layoutMode: value)),
+      (value) => _updateLayout(p.layout.copyWith(layoutMode: value)),
     ),
     _note(
-      p.layoutMode == LyricLayoutMode.dualStyle
+      p.layout.layoutMode == LyricLayoutMode.dualStyle
           ? context.tr(
               'Each style wraps separately. At 30 px, a line that fits on two rows at 23 px may need three.',
               '普通句和当前句分别排版。字号从 23 变为 30 时，同一句可能从两行变成三行。',
@@ -506,39 +529,44 @@ class _EditPresetState extends State<EditPreset> {
             ),
     ),
     _section(context.tr('Alignment and spacing', '对齐与间距')),
-    _choice(PresetControl.textAlign, p.textAlign, {
-      TextAlign.start: context.tr('Left', '靠左'),
-      TextAlign.center: context.tr('Center', '居中'),
-      TextAlign.end: context.tr('Right', '靠右'),
-    }, (v) => update(p.copyWith(textAlign: v))),
+    _choice(
+      PresetControl.textAlign,
+      p.layout.textAlign,
+      {
+        TextAlign.start: context.tr('Left', '靠左'),
+        TextAlign.center: context.tr('Center', '居中'),
+        TextAlign.end: context.tr('Right', '靠右'),
+      },
+      (v) => _updateLayout(p.layout.copyWith(textAlign: v)),
+    ),
     _choice(
       PresetControl.contentAlignment,
-      p.contentAlignment,
+      p.layout.contentAlignment,
       {
         LyricContentAlignment.start: context.tr('Left', '靠左'),
         LyricContentAlignment.center: context.tr('Center', '居中'),
         LyricContentAlignment.end: context.tr('Right', '靠右'),
       },
-      (v) => update(p.copyWith(contentAlignment: v)),
+      (v) => _updateLayout(p.layout.copyWith(contentAlignment: v)),
     ),
     _slider(
       PresetControl.lineSpacing,
-      p.lineSpacing,
+      p.layout.lineSpacing,
       0,
       80,
-      (v) => update(p.copyWith(lineSpacing: v)),
+      (v) => _updateLayout(p.layout.copyWith(lineSpacing: v)),
       unit: 'px',
     ),
     _slider(
       PresetControl.horizontalPadding,
-      p.padding.resolve(TextDirection.ltr).left,
+      p.layout.padding.resolve(TextDirection.ltr).left,
       0,
       80,
-      (v) => update(
-        p.copyWith(
+      (v) => _updateLayout(
+        p.layout.copyWith(
           padding: EdgeInsets.symmetric(
             horizontal: v,
-            vertical: p.padding.resolve(TextDirection.ltr).top,
+            vertical: p.layout.padding.resolve(TextDirection.ltr).top,
           ),
         ),
       ),
@@ -552,13 +580,13 @@ class _EditPresetState extends State<EditPreset> {
       ),
     ),
     ..._anchor(
-      p.activeAnchor,
-      (v) => update(p.copyWith(activeAnchor: v)),
+      p.layout.activeAnchor,
+      (v) => _updateLayout(p.layout.copyWith(activeAnchor: v)),
       active: true,
     ),
     ..._anchor(
-      p.selectionAnchor,
-      (v) => update(p.copyWith(selectionAnchor: v)),
+      p.layout.selectionAnchor,
+      (v) => _updateLayout(p.layout.copyWith(selectionAnchor: v)),
       active: false,
     ),
   ];
@@ -628,9 +656,9 @@ class _EditPresetState extends State<EditPreset> {
     LyricFloatMode? floatMode,
     bool? simulateTiming,
   }) {
-    final current = p.wordEffects;
-    update(
-      p.copyWith(
+    final current = p.motion.wordEffects;
+    _updateMotion(
+      p.motion.copyWith(
         wordEffects: LyricWordEffects(
           lift: lift ?? current.lift,
           liftDuration: liftDuration ?? current.liftDuration,
@@ -651,9 +679,9 @@ class _EditPresetState extends State<EditPreset> {
     double? waveAmplitude,
     double? maxLag,
   }) {
-    final current = p.lineMotion;
-    update(
-      p.copyWith(
+    final current = p.motion.lineMotion;
+    _updateMotion(
+      p.motion.copyWith(
         lineMotion: LyricLineMotion(
           delay: delay ?? current.delay,
           maxDelay: maxDelay ?? current.maxDelay,
@@ -666,9 +694,9 @@ class _EditPresetState extends State<EditPreset> {
   }
 
   List<Widget> _edgeTransform() {
-    final transform = p.edgeTransform;
+    final transform = p.effects.edgeTransform;
     void apply(LyricEdgeTransform value) =>
-        update(p.withOptions(edgeTransform: value));
+        _updateEffects(p.effects.copyWith(edgeTransform: value));
 
     final roll = [
       if (MediaQuery.disableAnimationsOf(context))
@@ -684,7 +712,9 @@ class _EditPresetState extends State<EditPreset> {
         0,
         2,
         (v) => apply(
-          p.edgeTransform.copyWith(cylinderCurvature: (v * 100).round() / 100),
+          p.effects.edgeTransform.copyWith(
+            cylinderCurvature: (v * 100).round() / 100,
+          ),
         ),
         divisions: 200,
         resetValue: 0,
@@ -734,7 +764,9 @@ class _EditPresetState extends State<EditPreset> {
         transform.rotateX,
         -75,
         75,
-        (v) => apply(p.edgeTransform.copyWith(rotateX: v.round().toDouble())),
+        (v) => apply(
+          p.effects.edgeTransform.copyWith(rotateX: v.round().toDouble()),
+        ),
         divisions: 150,
         resetValue: 0,
         unit: '°',
@@ -744,7 +776,9 @@ class _EditPresetState extends State<EditPreset> {
         transform.rotateY,
         -60,
         60,
-        (v) => apply(p.edgeTransform.copyWith(rotateY: v.round().toDouble())),
+        (v) => apply(
+          p.effects.edgeTransform.copyWith(rotateY: v.round().toDouble()),
+        ),
         divisions: 120,
         resetValue: 0,
         unit: '°',
@@ -754,7 +788,9 @@ class _EditPresetState extends State<EditPreset> {
         transform.rotateZ,
         -30,
         30,
-        (v) => apply(p.edgeTransform.copyWith(rotateZ: v.round().toDouble())),
+        (v) => apply(
+          p.effects.edgeTransform.copyWith(rotateZ: v.round().toDouble()),
+        ),
         divisions: 60,
         resetValue: 0,
         unit: '°',
@@ -764,7 +800,9 @@ class _EditPresetState extends State<EditPreset> {
         transform.offsetX,
         -80,
         80,
-        (v) => apply(p.edgeTransform.copyWith(offsetX: v.round().toDouble())),
+        (v) => apply(
+          p.effects.edgeTransform.copyWith(offsetX: v.round().toDouble()),
+        ),
         divisions: 160,
         resetValue: 0,
         unit: 'px',
@@ -774,7 +812,9 @@ class _EditPresetState extends State<EditPreset> {
         transform.scale,
         .5,
         1,
-        (v) => apply(p.edgeTransform.copyWith(scale: (v * 100).round() / 100)),
+        (v) => apply(
+          p.effects.edgeTransform.copyWith(scale: (v * 100).round() / 100),
+        ),
         divisions: 50,
         resetValue: 1,
         percent: true,
@@ -793,10 +833,12 @@ class _EditPresetState extends State<EditPreset> {
       ),
       _toggle(
         PresetControl.spatialLines,
-        p.camera.showLines,
-        (v) => update(p.withOptions(camera: p.camera.copyWith(showLines: v))),
+        p.effects.camera.showLines,
+        (v) => _updateEffects(
+          p.effects.copyWith(camera: p.effects.camera.copyWith(showLines: v)),
+        ),
       ),
-      if (p.camera.showLines) ..._spatialLineStyle(),
+      if (p.effects.camera.showLines) ..._spatialLineStyle(),
       if (MediaQuery.disableAnimationsOf(context))
         _note(
           context.tr(
@@ -814,40 +856,44 @@ class _EditPresetState extends State<EditPreset> {
   ];
 
   List<Widget> _spatialLineStyle() {
-    void apply(LyricCamera camera) => update(p.withOptions(camera: camera));
+    void apply(LyricCamera camera) =>
+        _updateEffects(p.effects.copyWith(camera: camera));
 
     return [
       _palette(
         PresetControl.lineColor,
-        p.camera.lineColor,
-        (v) => apply(p.camera.copyWith(lineColor: v)),
-        onInherit: () => apply(p.camera.copyWith(clearLineColor: true)),
+        p.effects.camera.lineColor,
+        (v) => apply(p.effects.camera.copyWith(lineColor: v)),
+        onInherit: () => apply(p.effects.camera.copyWith(clearLineColor: true)),
       ),
       _slider(
         PresetControl.lineWidthFactor,
-        p.camera.lineWidthFactor,
+        p.effects.camera.lineWidthFactor,
         .5,
         2,
-        (v) =>
-            apply(p.camera.copyWith(lineWidthFactor: (v * 100).round() / 100)),
+        (v) => apply(
+          p.effects.camera.copyWith(lineWidthFactor: (v * 100).round() / 100),
+        ),
         divisions: 30,
         resetValue: 1,
         percent: true,
       ),
       _slider(
         PresetControl.lineOpacity,
-        p.camera.lineOpacity,
+        p.effects.camera.lineOpacity,
         0,
         1,
-        (v) => apply(p.camera.copyWith(lineOpacity: (v * 100).round() / 100)),
+        (v) => apply(
+          p.effects.camera.copyWith(lineOpacity: (v * 100).round() / 100),
+        ),
         divisions: 100,
         resetValue: 1,
         percent: true,
       ),
       _toggle(
         PresetControl.showLineLights,
-        p.camera.showLineLights,
-        (v) => apply(p.camera.copyWith(showLineLights: v)),
+        p.effects.camera.showLineLights,
+        (v) => apply(p.effects.camera.copyWith(showLineLights: v)),
       ),
     ];
   }
@@ -857,8 +903,9 @@ class _EditPresetState extends State<EditPreset> {
     final transition = widget.state.selectedTransition;
     // Keep the slider in place even when its value reaches zero.
     final transformFirst = scrollable
-        ? !widget.state.selected.preset.edgeTransform.isIdentity
-        : p.lineTransition.enabled && transition != DemoLineTransition.mist;
+        ? !widget.state.selected.preset.effects.edgeTransform.isIdentity
+        : p.motion.lineTransition.enabled &&
+              transition != DemoLineTransition.mist;
     return [
       if (transformFirst) ..._edgeTransform(),
       _choice<DemoLineTransition?>(
@@ -870,7 +917,9 @@ class _EditPresetState extends State<EditPreset> {
         },
         (item) {
           if (item != null) {
-            update(p.copyWith(lineTransition: item.forMode(p.displayMode)));
+            _updateMotion(
+              p.motion.copyWith(lineTransition: item.forMode(p.displayMode)),
+            );
           }
         },
       ),
@@ -892,15 +941,15 @@ class _EditPresetState extends State<EditPreset> {
     // Keep a slider mounted until onChangeEnd records the edit, even when
     // dragging to zero disables the motion that normally shows it.
     final showWave =
-        p.lineMotion.waveAmplitude > 0 ||
+        p.motion.lineMotion.waveAmplitude > 0 ||
         _dragging == PresetControl.waveAmplitude;
     return [
       _section(context.tr('Line and word motion', '行间与逐字运动')),
       _choice(
         PresetControl.lineMotion,
-        p.lineMotion.waveAmplitude > 0
+        p.motion.lineMotion.waveAmplitude > 0
             ? 2
-            : p.lineMotion.maxLag > 0
+            : p.motion.lineMotion.maxLag > 0
             ? 1
             : 0,
         {
@@ -908,8 +957,8 @@ class _EditPresetState extends State<EditPreset> {
           1: context.tr('Staggered', '错位移动'),
           2: context.tr('Wave', '波浪移动'),
         },
-        (value) => update(
-          p.copyWith(
+        (value) => _updateMotion(
+          p.motion.copyWith(
             lineMotion: value == 0
                 ? const LyricLineMotion()
                 : LyricLineMotion(
@@ -922,12 +971,12 @@ class _EditPresetState extends State<EditPreset> {
           ),
         ),
       ),
-      if (p.lineMotion.maxLag > 0 ||
+      if (p.motion.lineMotion.maxLag > 0 ||
           showWave ||
           _dragging == PresetControl.maxLag) ...[
         _slider(
           PresetControl.lineDelay,
-          p.lineMotion.delay.inMilliseconds.toDouble(),
+          p.motion.lineMotion.delay.inMilliseconds.toDouble(),
           0,
           100,
           (v) => _lineMotion(delay: Duration(milliseconds: v.round())),
@@ -935,7 +984,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
         _slider(
           PresetControl.maxDelay,
-          p.lineMotion.maxDelay.inMilliseconds.toDouble(),
+          p.motion.lineMotion.maxDelay.inMilliseconds.toDouble(),
           0,
           500,
           (v) => _lineMotion(maxDelay: Duration(milliseconds: v.round())),
@@ -943,7 +992,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
         _slider(
           PresetControl.maxLag,
-          p.lineMotion.maxLag,
+          p.motion.lineMotion.maxLag,
           0,
           120,
           (v) => _lineMotion(maxLag: v),
@@ -953,7 +1002,7 @@ class _EditPresetState extends State<EditPreset> {
       if (showWave) ...[
         _slider(
           PresetControl.waveAmplitude,
-          p.lineMotion.waveAmplitude,
+          p.motion.lineMotion.waveAmplitude,
           0,
           24,
           (v) => _lineMotion(waveAmplitude: v),
@@ -961,7 +1010,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
         _slider(
           PresetControl.waveDuration,
-          p.lineMotion.waveDuration.inMilliseconds.toDouble(),
+          p.motion.lineMotion.waveDuration.inMilliseconds.toDouble(),
           0,
           1500,
           (v) => _lineMotion(waveDuration: Duration(milliseconds: v.round())),
@@ -970,9 +1019,9 @@ class _EditPresetState extends State<EditPreset> {
       ],
       _toggle(
         PresetControl.jumpScrollThreshold,
-        p.jumpScrollThreshold != null,
-        (value) => update(
-          p.copyWith(
+        p.motion.jumpScrollThreshold != null,
+        (value) => _updateMotion(
+          p.motion.copyWith(
             jumpScrollThreshold: value ? 1 : null,
             clearJumpScrollThreshold: !value,
           ),
@@ -985,30 +1034,30 @@ class _EditPresetState extends State<EditPreset> {
     return [
       _slider(
         PresetControl.distanceBlur,
-        p.distanceBlur.maxSigma,
+        p.effects.distanceBlur.maxSigma,
         0,
         8,
-        (value) => update(
-          p.copyWith(
+        (value) => _updateEffects(
+          p.effects.copyWith(
             distanceBlur: LyricDistanceBlur(
               maxSigma: value,
-              sigmaPerLine: p.distanceBlur.sigmaPerLine,
-              whenBrowsing: p.distanceBlur.whenBrowsing,
+              sigmaPerLine: p.effects.distanceBlur.sigmaPerLine,
+              whenBrowsing: p.effects.distanceBlur.whenBrowsing,
             ),
           ),
         ),
         unit: 'σ',
       ),
       if (p.displayMode == LyricDisplayMode.scrollable &&
-          p.distanceBlur.maxSigma > 0)
+          p.effects.distanceBlur.maxSigma > 0)
         _toggle(
           PresetControl.clearWhenBrowsing,
-          !p.distanceBlur.whenBrowsing,
-          (value) => update(
-            p.copyWith(
+          !p.effects.distanceBlur.whenBrowsing,
+          (value) => _updateEffects(
+            p.effects.copyWith(
               distanceBlur: LyricDistanceBlur(
-                maxSigma: p.distanceBlur.maxSigma,
-                sigmaPerLine: p.distanceBlur.sigmaPerLine,
+                maxSigma: p.effects.distanceBlur.maxSigma,
+                sigmaPerLine: p.effects.distanceBlur.sigmaPerLine,
                 whenBrowsing: !value,
               ),
             ),
@@ -1021,16 +1070,16 @@ class _EditPresetState extends State<EditPreset> {
     return [
       _slider(
         PresetControl.lift,
-        p.wordEffects.lift,
+        p.motion.wordEffects.lift,
         0,
         12,
         (value) => _wordEffects(lift: value),
         unit: 'px',
       ),
-      if (p.wordEffects.lift > 0)
+      if (p.motion.wordEffects.lift > 0)
         _slider(
           PresetControl.liftDuration,
-          p.wordEffects.liftDuration.inMilliseconds.toDouble(),
+          p.motion.wordEffects.liftDuration.inMilliseconds.toDouble(),
           0,
           1500,
           (v) => _wordEffects(liftDuration: Duration(milliseconds: v.round())),
@@ -1038,16 +1087,16 @@ class _EditPresetState extends State<EditPreset> {
         ),
       _slider(
         PresetControl.floatAmplitude,
-        p.wordEffects.floatAmplitude,
+        p.motion.wordEffects.floatAmplitude,
         0,
         6,
         (value) => _wordEffects(floatAmplitude: value),
         unit: 'px',
       ),
-      if (p.wordEffects.floatAmplitude > 0) ...[
+      if (p.motion.wordEffects.floatAmplitude > 0) ...[
         _choice(
           PresetControl.floatMode,
-          p.wordEffects.floatMode,
+          p.motion.wordEffects.floatMode,
           {
             LyricFloatMode.highlighted: context.tr('Highlighted text', '仅高亮文字'),
             LyricFloatMode.all: context.tr('Entire active line', '当前句全部文字'),
@@ -1056,7 +1105,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
         _slider(
           PresetControl.floatPeriod,
-          p.wordEffects.floatPeriod.inMilliseconds.toDouble(),
+          p.motion.wordEffects.floatPeriod.inMilliseconds.toDouble(),
           1000,
           10000,
           (v) => _wordEffects(floatPeriod: Duration(milliseconds: v.round())),
@@ -1064,7 +1113,7 @@ class _EditPresetState extends State<EditPreset> {
         ),
         _slider(
           PresetControl.floatStagger,
-          p.wordEffects.floatStagger.inMilliseconds.toDouble(),
+          p.motion.wordEffects.floatStagger.inMilliseconds.toDouble(),
           0,
           500,
           (v) => _wordEffects(floatStagger: Duration(milliseconds: v.round())),
@@ -1073,7 +1122,7 @@ class _EditPresetState extends State<EditPreset> {
       ],
       _toggle(
         PresetControl.simulateTiming,
-        p.wordEffects.simulateTiming,
+        p.motion.wordEffects.simulateTiming,
         (value) => _wordEffects(simulateTiming: value),
       ),
       _section(
@@ -1085,9 +1134,9 @@ class _EditPresetState extends State<EditPreset> {
       ),
       _choice(
         PresetControl.highlight,
-        !p.highlight.enabled
+        !p.effects.highlight.enabled
             ? 0
-            : p.highlight.gradient == null
+            : p.effects.highlight.gradient == null
             ? 1
             : 2,
         {
@@ -1095,8 +1144,8 @@ class _EditPresetState extends State<EditPreset> {
           1: context.tr('Solid', '纯色'),
           2: context.tr('Gradient', '渐变'),
         },
-        (v) => update(
-          p.copyWith(
+        (v) => _updateEffects(
+          p.effects.copyWith(
             highlight: switch (v) {
               0 => const LyricHighlight.none(),
               1 => LyricHighlight.solid(
@@ -1116,33 +1165,37 @@ class _EditPresetState extends State<EditPreset> {
           ),
         ),
       ),
-      if (p.highlight.enabled) ...[
+      if (p.effects.highlight.enabled) ...[
         _palette(
-          p.highlight.gradient == null
+          p.effects.highlight.gradient == null
               ? PresetControl.highlightColor
               : PresetControl.gradientStart,
-          p.highlight.color ?? p.highlight.gradient!.colors.first,
+          p.effects.highlight.color ??
+              p.effects.highlight.gradient!.colors.first,
           (v) => _highlightColor(v, false),
         ),
-        if (p.highlight.gradient != null)
+        if (p.effects.highlight.gradient != null)
           _palette(
             PresetControl.gradientEnd,
-            p.highlight.gradient!.colors.last,
+            p.effects.highlight.gradient!.colors.last,
             (v) => _highlightColor(v, true),
           ),
         _slider(
           PresetControl.tailFadeWidth,
-          p.highlight.tailFadeWidth,
+          p.effects.highlight.tailFadeWidth,
           0,
           100,
-          (v) => update(
-            p.copyWith(
-              highlight: p.highlight.gradient != null
+          (v) => _updateEffects(
+            p.effects.copyWith(
+              highlight: p.effects.highlight.gradient != null
                   ? LyricHighlight.gradient(
-                      p.highlight.gradient!,
+                      p.effects.highlight.gradient!,
                       tailFadeWidth: v,
                     )
-                  : LyricHighlight.solid(p.highlight.color!, tailFadeWidth: v),
+                  : LyricHighlight.solid(
+                      p.effects.highlight.color!,
+                      tailFadeWidth: v,
+                    ),
             ),
           ),
           unit: 'px',
@@ -1152,11 +1205,11 @@ class _EditPresetState extends State<EditPreset> {
   }
 
   List<Widget> _scrollTiming() {
-    final scroll = p.scrollAnimation.resolve(100);
+    final scroll = p.motion.scrollAnimation.resolve(100);
     return [
       _section(
         context.tr('Scroll and transition timing', '滚动与切句时间'),
-        p.scrollAnimation.resolver != null
+        p.motion.scrollAnimation.resolver != null
             ? context.tr(
                 'Duration scales with scroll distance. Adjusting it preserves the preset’s timing function.',
                 '保留预设的距离时长计算，调整时按比例缩放。',
@@ -1168,10 +1221,10 @@ class _EditPresetState extends State<EditPreset> {
         scroll.duration.inMilliseconds.toDouble(),
         0,
         3000,
-        (v) => update(
-          p.copyWith(
+        (v) => _updateMotion(
+          p.motion.copyWith(
             scrollAnimation: tuneScroll(
-              _scrollStart ?? p.scrollAnimation,
+              _scrollStart ?? p.motion.scrollAnimation,
               milliseconds: v.round(),
             ),
           ),
@@ -1189,9 +1242,12 @@ class _EditPresetState extends State<EditPreset> {
         },
         (curve) {
           if (_curves.containsKey(curve)) {
-            update(
-              p.copyWith(
-                scrollAnimation: tuneScroll(p.scrollAnimation, curve: curve),
+            _updateMotion(
+              p.motion.copyWith(
+                scrollAnimation: tuneScroll(
+                  p.motion.scrollAnimation,
+                  curve: curve,
+                ),
               ),
             );
           }
@@ -1203,19 +1259,19 @@ class _EditPresetState extends State<EditPreset> {
 
   List<Widget> _transitionTiming() {
     return [
-      if (p.lineTransition.enabled) ...[
+      if (p.motion.lineTransition.enabled) ...[
         _slider(
           PresetControl.enterDuration,
-          p.lineTransition.enterDuration.inMilliseconds.toDouble(),
+          p.motion.lineTransition.enterDuration.inMilliseconds.toDouble(),
           0,
           1500,
-          (v) => update(
-            p.copyWith(
-              lineTransition: p.lineTransition.copyWith(
+          (v) => _updateMotion(
+            p.motion.copyWith(
+              lineTransition: p.motion.lineTransition.copyWith(
                 enterDuration: Duration(milliseconds: v.round()),
-                exitDuration: p.lineTransition.exitDuration,
-                enterCurve: p.lineTransition.enterCurve,
-                exitCurve: p.lineTransition.exitCurve,
+                exitDuration: p.motion.lineTransition.exitDuration,
+                enterCurve: p.motion.lineTransition.enterCurve,
+                exitCurve: p.motion.lineTransition.exitCurve,
               ),
             ),
           ),
@@ -1223,16 +1279,16 @@ class _EditPresetState extends State<EditPreset> {
         ),
         _slider(
           PresetControl.exitDuration,
-          p.lineTransition.exitDuration.inMilliseconds.toDouble(),
+          p.motion.lineTransition.exitDuration.inMilliseconds.toDouble(),
           0,
           1500,
-          (v) => update(
-            p.copyWith(
-              lineTransition: p.lineTransition.copyWith(
-                enterDuration: p.lineTransition.enterDuration,
+          (v) => _updateMotion(
+            p.motion.copyWith(
+              lineTransition: p.motion.lineTransition.copyWith(
+                enterDuration: p.motion.lineTransition.enterDuration,
                 exitDuration: Duration(milliseconds: v.round()),
-                enterCurve: p.lineTransition.enterCurve,
-                exitCurve: p.lineTransition.exitCurve,
+                enterCurve: p.motion.lineTransition.enterCurve,
+                exitCurve: p.motion.lineTransition.exitCurve,
               ),
             ),
           ),
@@ -1247,25 +1303,25 @@ class _EditPresetState extends State<EditPreset> {
       _section(context.tr('Edge fading', '顶部与底部渐隐')),
       _toggle(
         PresetControl.edgeFade,
-        p.edgeFade.enabled,
-        (v) => update(
-          p.copyWith(
+        p.effects.edgeFade.enabled,
+        (v) => _updateEffects(
+          p.effects.copyWith(
             edgeFade: v
                 ? const LyricEdgeFade.fraction(top: .12, bottom: .2)
                 : const LyricEdgeFade.none(),
           ),
         ),
       ),
-      if (p.edgeFade.enabled) ...[
+      if (p.effects.edgeFade.enabled) ...[
         _choice(
           PresetControl.edgeFadeUnit,
-          p.edgeFade.isFraction,
+          p.effects.edgeFade.isFraction,
           {
             true: context.tr('Fraction', '比例'),
             false: context.tr('Pixels', '像素'),
           },
-          (v) => update(
-            p.copyWith(
+          (v) => _updateEffects(
+            p.effects.copyWith(
               edgeFade: v
                   ? const LyricEdgeFade.fraction(top: .12, bottom: .2)
                   : const LyricEdgeFade.pixels(top: 32, bottom: 48),
@@ -1274,33 +1330,45 @@ class _EditPresetState extends State<EditPreset> {
         ),
         _slider(
           PresetControl.edgeFadeTop,
-          p.edgeFade.top,
+          p.effects.edgeFade.top,
           0,
-          p.edgeFade.isFraction ? .5 : 160,
-          (v) => update(
-            p.copyWith(
-              edgeFade: p.edgeFade.isFraction
-                  ? LyricEdgeFade.fraction(top: v, bottom: p.edgeFade.bottom)
-                  : LyricEdgeFade.pixels(top: v, bottom: p.edgeFade.bottom),
+          p.effects.edgeFade.isFraction ? .5 : 160,
+          (v) => _updateEffects(
+            p.effects.copyWith(
+              edgeFade: p.effects.edgeFade.isFraction
+                  ? LyricEdgeFade.fraction(
+                      top: v,
+                      bottom: p.effects.edgeFade.bottom,
+                    )
+                  : LyricEdgeFade.pixels(
+                      top: v,
+                      bottom: p.effects.edgeFade.bottom,
+                    ),
             ),
           ),
-          percent: p.edgeFade.isFraction,
-          unit: p.edgeFade.isFraction ? '' : 'px',
+          percent: p.effects.edgeFade.isFraction,
+          unit: p.effects.edgeFade.isFraction ? '' : 'px',
         ),
         _slider(
           PresetControl.edgeFadeBottom,
-          p.edgeFade.bottom,
+          p.effects.edgeFade.bottom,
           0,
-          p.edgeFade.isFraction ? .5 : 160,
-          (v) => update(
-            p.copyWith(
-              edgeFade: p.edgeFade.isFraction
-                  ? LyricEdgeFade.fraction(top: p.edgeFade.top, bottom: v)
-                  : LyricEdgeFade.pixels(top: p.edgeFade.top, bottom: v),
+          p.effects.edgeFade.isFraction ? .5 : 160,
+          (v) => _updateEffects(
+            p.effects.copyWith(
+              edgeFade: p.effects.edgeFade.isFraction
+                  ? LyricEdgeFade.fraction(
+                      top: p.effects.edgeFade.top,
+                      bottom: v,
+                    )
+                  : LyricEdgeFade.pixels(
+                      top: p.effects.edgeFade.top,
+                      bottom: v,
+                    ),
             ),
           ),
-          percent: p.edgeFade.isFraction,
-          unit: p.edgeFade.isFraction ? '' : 'px',
+          percent: p.effects.edgeFade.isFraction,
+          unit: p.effects.edgeFade.isFraction ? '' : 'px',
         ),
       ],
     ];
@@ -1311,7 +1379,7 @@ class _EditPresetState extends State<EditPreset> {
     _toggle(
       PresetControl.countdownEnabled,
       p.countdown.enabled,
-      (v) => update(p.copyWith(countdown: p.countdown.copyWith(enabled: v))),
+      (v) => _updateCountdown(p.countdown.copyWith(enabled: v)),
     ),
     if (p.countdown.enabled) ...[
       _slider(
@@ -1319,20 +1387,16 @@ class _EditPresetState extends State<EditPreset> {
         p.countdown.dotCount.toDouble(),
         1,
         8,
-        (v) => update(
-          p.copyWith(countdown: p.countdown.copyWith(dotCount: v.round())),
-        ),
+        (v) => _updateCountdown(p.countdown.copyWith(dotCount: v.round())),
       ),
       _slider(
         PresetControl.dotDuration,
         p.countdown.dotDuration.inMilliseconds / 1000,
         .5,
         15,
-        (v) => update(
-          p.copyWith(
-            countdown: p.countdown.copyWith(
-              dotDuration: Duration(milliseconds: (v * 1000).round()),
-            ),
+        (v) => _updateCountdown(
+          p.countdown.copyWith(
+            dotDuration: Duration(milliseconds: (v * 1000).round()),
           ),
         ),
         unit: 's',
@@ -1342,11 +1406,9 @@ class _EditPresetState extends State<EditPreset> {
         p.countdown.breathDuration.inMilliseconds / 1000,
         0,
         30,
-        (v) => update(
-          p.copyWith(
-            countdown: p.countdown.copyWith(
-              breathDuration: Duration(milliseconds: (v * 1000).round()),
-            ),
+        (v) => _updateCountdown(
+          p.countdown.copyWith(
+            breathDuration: Duration(milliseconds: (v * 1000).round()),
           ),
         ),
         unit: 's',
@@ -1358,8 +1420,8 @@ class _EditPresetState extends State<EditPreset> {
     _section(context.tr('Line selection', '浏览与选句')),
     _toggle(
       PresetControl.interactive,
-      p.interactive,
-      (v) => update(p.copyWith(interactive: v)),
+      p.interaction.interactive,
+      (v) => _updateInteraction(p.interaction.copyWith(interactive: v)),
     ),
     if (p.displayMode == LyricDisplayMode.activeLine)
       _note(
@@ -1370,7 +1432,7 @@ class _EditPresetState extends State<EditPreset> {
       ),
     _choice(
       PresetControl.selectionSnapMode,
-      p.selectionSnapMode,
+      p.interaction.selectionSnapMode,
       {
         LyricSelectionSnapMode.none: context.tr('Off', '关闭'),
         LyricSelectionSnapMode.afterScroll: context.tr(
@@ -1379,16 +1441,18 @@ class _EditPresetState extends State<EditPreset> {
         ),
         LyricSelectionSnapMode.onDragPause: context.tr('On drag pause', '拖动停顿'),
       },
-      (v) => update(p.copyWith(selectionSnapMode: v)),
+      (v) => _updateInteraction(p.interaction.copyWith(selectionSnapMode: v)),
     ),
-    if (p.selectionSnapMode != LyricSelectionSnapMode.none)
+    if (p.interaction.selectionSnapMode != LyricSelectionSnapMode.none)
       _slider(
         PresetControl.selectionSnapDelay,
-        p.selectionSnapDelay.inMilliseconds.toDouble(),
+        p.interaction.selectionSnapDelay.inMilliseconds.toDouble(),
         0,
         2000,
-        (v) => update(
-          p.copyWith(selectionSnapDelay: Duration(milliseconds: v.round())),
+        (v) => _updateInteraction(
+          p.interaction.copyWith(
+            selectionSnapDelay: Duration(milliseconds: v.round()),
+          ),
         ),
         unit: 'ms',
       ),
@@ -1401,27 +1465,31 @@ class _EditPresetState extends State<EditPreset> {
     ),
     _toggle(
       PresetControl.autoResume,
-      p.resumeDelay != null,
-      (v) => update(
-        v
-            ? p.copyWith(resumeDelay: const Duration(seconds: 3))
-            : p.copyWith(clearResumeDelay: true),
+      p.interaction.resumeDelay != null,
+      (v) => _updateInteraction(
+        p.interaction.copyWith(
+          resumeDelay: v ? const Duration(seconds: 3) : null,
+          clearResumeDelay: !v,
+        ),
       ),
     ),
-    if (p.resumeDelay != null)
+    if (p.interaction.resumeDelay != null)
       _slider(
         PresetControl.resumeDelay,
-        p.resumeDelay!.inMilliseconds.toDouble(),
+        p.interaction.resumeDelay!.inMilliseconds.toDouble(),
         0,
         10000,
-        (v) =>
-            update(p.copyWith(resumeDelay: Duration(milliseconds: v.round()))),
+        (v) => _updateInteraction(
+          p.interaction.copyWith(
+            resumeDelay: Duration(milliseconds: v.round()),
+          ),
+        ),
         unit: 'ms',
       ),
     _toggle(
       PresetControl.resumeOnTap,
-      p.resumeOnTap,
-      (v) => update(p.copyWith(resumeOnTap: v)),
+      p.interaction.resumeOnTap,
+      (v) => _updateInteraction(p.interaction.copyWith(resumeOnTap: v)),
     ),
     _note(
       context.tr(
@@ -1432,13 +1500,13 @@ class _EditPresetState extends State<EditPreset> {
   ];
 
   void _highlightColor(Color color, bool end) {
-    final gradient = p.highlight.gradient;
-    update(
-      p.copyWith(
+    final gradient = p.effects.highlight.gradient;
+    _updateEffects(
+      p.effects.copyWith(
         highlight: gradient == null
             ? LyricHighlight.solid(
                 color,
-                tailFadeWidth: p.highlight.tailFadeWidth,
+                tailFadeWidth: p.effects.highlight.tailFadeWidth,
               )
             : LyricHighlight.gradient(
                 LinearGradient(
@@ -1447,7 +1515,7 @@ class _EditPresetState extends State<EditPreset> {
                     end ? color : gradient.colors.last,
                   ],
                 ),
-                tailFadeWidth: p.highlight.tailFadeWidth,
+                tailFadeWidth: p.effects.highlight.tailFadeWidth,
               ),
       ),
     );
@@ -1521,7 +1589,7 @@ class _EditPresetState extends State<EditPreset> {
               semanticFormatterCallback: (v) => _sliderValue(v, unit, percent),
               onChangeStart: (_) {
                 _dragging = control;
-                _scrollStart = p.scrollAnimation;
+                _scrollStart = p.motion.scrollAnimation;
                 widget.state.beginGesture();
               },
               onChanged: change,

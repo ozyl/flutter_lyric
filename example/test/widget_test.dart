@@ -131,26 +131,38 @@ void main() {
       final first = state.selected;
       final original = state.preset;
       state.beginGesture();
-      state.update(state.preset.copyWith(lineSpacing: 40));
-      state.update(state.preset.copyWith(lineSpacing: 50));
+      state.update(
+        state.preset.copyWith(
+          layout: state.preset.layout.copyWith(lineSpacing: 40),
+        ),
+      );
+      state.update(
+        state.preset.copyWith(
+          layout: state.preset.layout.copyWith(lineSpacing: 50),
+        ),
+      );
       state.endGesture();
       state.select(demoPresets[1]);
       expect(state.preset, demoPresets[1].preset);
       expect(state.canUndo, false);
-      state.update(state.preset.copyWith(lineSpacing: 60));
+      state.update(
+        state.preset.copyWith(
+          layout: state.preset.layout.copyWith(lineSpacing: 60),
+        ),
+      );
       state.select(first);
-      expect(state.preset.lineSpacing, 50);
+      expect(state.preset.layout.lineSpacing, 50);
       state.undo();
       expect(state.preset, original);
       expect(state.canUndo, false);
       state.redo();
-      expect(state.preset.lineSpacing, 50);
+      expect(state.preset.layout.lineSpacing, 50);
       state.reset();
       expect(state.preset, original);
       state.undo();
-      expect(state.preset.lineSpacing, 50);
+      expect(state.preset.layout.lineSpacing, 50);
       state.select(demoPresets[1]);
-      expect(state.preset.lineSpacing, 60);
+      expect(state.preset.layout.lineSpacing, 60);
     },
   );
 
@@ -316,12 +328,15 @@ void main() {
         matching: find.byType(MistBackdrop),
       );
       expect(tester.widget<MistBackdrop>(stage).jade, isFalse);
-      expect(tester.widget<LyricView>(view).preset!.showTranslation, isFalse);
+      expect(
+        tester.widget<LyricView>(view).preset!.text.showTranslation,
+        isFalse,
+      );
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(tester.widget<MistBackdrop>(stage).jade, isTrue);
-      expect(state.preset.activeTextStyle.color, mistJade);
+      expect(state.preset.text.activeTextStyle.color, mistJade);
       final open = find.byKey(const ValueKey('open-spatial-player'));
       await tester.ensureVisible(open);
       await tester.tap(open);
@@ -378,9 +393,10 @@ void main() {
         double fontSize() => tester
             .widget<LyricView>(find.byType(LyricView))
             .preset!
+            .text
             .activeTextStyle
             .fontSize!;
-        final baseSize = demo.preset.activeTextStyle.fontSize!;
+        final baseSize = demo.preset.text.activeTextStyle.fontSize!;
         final previewSize = fontSize();
         final backdrop = demo.backdrop;
         if (backdrop != null) {
@@ -436,10 +452,10 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('player-spatial-lines')));
         await tester.pumpAndSettle();
         final view = tester.widget<LyricView>(find.byType(LyricView));
-        final toggled = demo.preset.camera.copyWith(
-          showLines: !demo.preset.camera.showLines,
+        final toggled = demo.preset.effects.camera.copyWith(
+          showLines: !demo.preset.effects.camera.showLines,
         );
-        expect(view.preset!.camera, toggled);
+        expect(view.preset!.effects.camera, toggled);
         expect(view.preset!.hasCamera, isTrue);
         expect(view.controller, same(controller));
         if (size.width > 1000) {
@@ -452,7 +468,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(PresetGallery), findsOneWidget);
         expect(fontSize(), previewSize);
-        expect(state.preset.camera, toggled);
+        expect(state.preset.effects.camera, toggled);
         expect(controller.position, const Duration(seconds: 10));
         expect(tester.takeException(), isNull);
       });
@@ -484,14 +500,14 @@ void main() {
       await pumpStudio(tester);
       expectVisibleRows(tester);
       expect(state.preset.displayMode, LyricDisplayMode.scrollable);
-      expect(state.preset.lineTransition, LyricLineTransitions.focus);
+      expect(state.preset.motion.lineTransition, LyricLineTransitions.focus);
       final code = exportPreset(state.selected, state.preset);
       expect(code, contains('displayMode: LyricDisplayMode.scrollable'));
       expect(code, contains('lineTransition: LyricLineTransitions.focus,'));
       state.undo();
       expect(state.preset, LyricPresets.cinema);
       state.redo();
-      expect(state.preset.lineTransition, LyricLineTransitions.focus);
+      expect(state.preset.motion.lineTransition, LyricLineTransitions.focus);
       await tester.pump();
       await tester.tap(
         find.byKey(const ValueKey('choice-displayMode-activeLine')),
@@ -514,13 +530,17 @@ void main() {
         enterDuration: focus.enterDuration,
         exitDuration: focus.exitDuration,
       );
-      state.update(state.preset.copyWith(lineTransition: edited));
+      state.update(
+        state.preset.copyWith(
+          motion: state.preset.motion.copyWith(lineTransition: edited),
+        ),
+      );
       state.setDisplayMode(LyricDisplayMode.scrollable);
-      expect(state.preset.lineTransition, focus);
+      expect(state.preset.motion.lineTransition, focus);
       state.undo();
       state.redo();
       state.setDisplayMode(LyricDisplayMode.activeLine);
-      expect(state.preset.lineTransition, edited);
+      expect(state.preset.motion.lineTransition, edited);
       final code = exportPreset(state.selected, state.preset);
       expect(code, contains('enterDuration: Duration(milliseconds: 800)'));
       expect(code, contains('exitDuration: Duration(milliseconds: 650)'));
@@ -529,18 +549,20 @@ void main() {
       state.setDisplayMode(LyricDisplayMode.scrollable);
       state.update(
         state.preset.copyWith(
-          lineTransition: focus.copyWith(enterDuration: cinema.enterDuration),
+          motion: state.preset.motion.copyWith(
+            lineTransition: focus.copyWith(enterDuration: cinema.enterDuration),
+          ),
         ),
       );
       state.setDisplayMode(LyricDisplayMode.activeLine);
-      expect(state.preset.lineTransition, cinema);
+      expect(state.preset.motion.lineTransition, cinema);
       expect(state.isModified(state.selected), isTrue);
       state.reset();
       expect(state.isModified(state.selected), isFalse);
       state.undo();
       state.setDisplayMode(LyricDisplayMode.scrollable);
       expect(
-        state.preset.lineTransition,
+        state.preset.motion.lineTransition,
         focus.copyWith(enterDuration: cinema.enterDuration),
       );
     },
@@ -562,7 +584,9 @@ void main() {
         LyricLineTransitions.none,
         const LyricLineTransition.effects([LyricLineEffect.fade(.27)]),
       ]) {
-        final before = state.preset.copyWith(lineTransition: transition);
+        final before = state.preset.copyWith(
+          motion: state.preset.motion.copyWith(lineTransition: transition),
+        );
         state.update(before);
         await tester.pump();
         await tester.tap(
@@ -572,7 +596,7 @@ void main() {
         expect(state.preset.displayMode, LyricDisplayMode.activeLine);
         if (transition == timed) {
           expect(
-            state.preset.lineTransition,
+            state.preset.motion.lineTransition,
             LyricLineTransitions.cinematic.copyWith(
               enterDuration: timed.enterDuration,
               exitCurve: timed.exitCurve,
@@ -583,7 +607,7 @@ void main() {
           expect(code, contains('enterDuration: Duration(milliseconds: 321)'));
           expect(code, contains('exitCurve: Curves.bounceOut'));
         } else {
-          expect(state.preset.lineTransition, same(transition));
+          expect(state.preset.motion.lineTransition, same(transition));
         }
         await tester.tap(
           find.byKey(const ValueKey('choice-displayMode-scrollable')),
@@ -690,12 +714,18 @@ void main() {
       await tester.pump();
       await tester.tap(combination);
       await tester.pump();
-      expect(state.preset.lineTransition.effects, const [
+      expect(state.preset.motion.lineTransition.effects, const [
         LyricLineEffect.slide(Offset(24, 8)),
         LyricLineEffect.fade(.5),
       ]);
-      expect(state.preset.lineMotion, LyricPresets.appleMusic.lineMotion);
-      expect(state.preset.wordEffects, LyricPresets.appleMusic.wordEffects);
+      expect(
+        state.preset.motion.lineMotion,
+        LyricPresets.appleMusic.motion.lineMotion,
+      );
+      expect(
+        state.preset.motion.wordEffects,
+        LyricPresets.appleMusic.motion.wordEffects,
+      );
       final slider = find.byKey(const ValueKey('slider-enterDuration'));
       await tester.scrollUntilVisible(
         slider,
@@ -706,9 +736,9 @@ void main() {
       await tester.pump();
       await tester.drag(slider, const Offset(25, 0));
       await tester.pump();
-      expect(state.preset.lineTransition.effects.length, 2);
+      expect(state.preset.motion.lineTransition.effects.length, 2);
       expect(
-        state.preset.lineTransition.enterDuration,
+        state.preset.motion.lineTransition.enterDuration,
         isNot(const Duration(milliseconds: 250)),
       );
       controller.setPosition(const Duration(seconds: 3));
@@ -718,7 +748,7 @@ void main() {
       state.undo();
       await tester.pump();
       expect(
-        state.preset.lineTransition.enterDuration,
+        state.preset.motion.lineTransition.enterDuration,
         const Duration(milliseconds: 250),
       );
       await tester.pumpWidget(const SizedBox.shrink());
@@ -738,7 +768,11 @@ void main() {
       await tester.pump();
       if (control == 'maxLag') {
         state.update(
-          state.preset.copyWith(lineMotion: const LyricLineMotion(maxLag: 64)),
+          state.preset.copyWith(
+            motion: state.preset.motion.copyWith(
+              lineMotion: const LyricLineMotion(maxLag: 64),
+            ),
+          ),
         );
         await tester.pump();
       }
@@ -764,13 +798,19 @@ void main() {
       final changed = state.preset;
       expect(
         control == 'maxLag'
-            ? changed.lineMotion.maxLag
-            : changed.lineMotion.waveAmplitude,
+            ? changed.motion.lineMotion.maxLag
+            : changed.motion.lineMotion.waveAmplitude,
         0,
       );
       expect(slider, findsNothing);
       expect(state.canUndo, isTrue);
-      state.update(changed.copyWith(lineSpacing: changed.lineSpacing + 1));
+      state.update(
+        changed.copyWith(
+          layout: changed.layout.copyWith(
+            lineSpacing: changed.layout.lineSpacing + 1,
+          ),
+        ),
+      );
       await tester.pump();
       await tester.tap(find.byTooltip('Undo'));
       await tester.pump();
@@ -812,10 +852,13 @@ void main() {
     await pumpStudio(tester);
     expect(find.byType(LyricView), findsNWidgets(2));
     final views = tester.widgetList<LyricView>(find.byType(LyricView)).toList();
-    expect(views[0].preset!.activeTextStyle, modified.activeTextStyle);
     expect(
-      views[1].preset!.activeTextStyle,
-      state.selected.preset.activeTextStyle,
+      views[0].preset!.text.activeTextStyle,
+      modified.text.activeTextStyle,
+    );
+    expect(
+      views[1].preset!.text.activeTextStyle,
+      state.selected.preset.text.activeTextStyle,
     );
     expect(views.every((v) => identical(v.controller, controller)), true);
     await tester.tap(find.byTooltip('撤销修改'));
@@ -902,10 +945,14 @@ void main() {
     }
     await drag.up();
 
-    final spacing = state.preset.lineSpacing + 4;
-    state.update(state.preset.copyWith(lineSpacing: spacing));
+    final spacing = state.preset.layout.lineSpacing + 4;
+    state.update(
+      state.preset.copyWith(
+        layout: state.preset.layout.copyWith(lineSpacing: spacing),
+      ),
+    );
     await tester.pump();
-    expect(session.preset.lineSpacing, spacing);
+    expect(session.preset.layout.lineSpacing, spacing);
     final edited = session.layout!;
     expect(edited, isNot(same(layout)));
     await tester.tap(find.byTooltip('关闭调节面板'));

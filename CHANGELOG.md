@@ -1,9 +1,8 @@
 ## [5.0.0]
 
 * **Breaking** Require Flutter 3.10 and Dart 3.0. QRC timing and LRC line helpers return named records. See [parser migration](doc/migration.md#parser-records).
-
+* **Breaking** Group `LyricPreset` fields under `text`, `layout`, `motion`, `effects` and `interaction`. Compose final preset values and edit groups with `copyWith`. `LyricView` is a base class and exposes `sceneBuilder`. See the [5.0 migration guide](doc/migration.md#preset-fields-in-50).
 * Add Mist, playback-driven spatial lyrics, curved scrolling lists and single-line rolls. Each view can hide translations or keep the final lyric through the outro.
-* Configure these effects with `LyricPreset.configured` or `withOptions`. Existing `implements` classes and `copyWith` overrides keep the 4.2 interface. See the [migration guide](doc/migration.md#spatial-presets-after-420-unreleased).
 * Add nine styles to Lyric Studio, including immersive previews, adjustable 3D layouts and Dart export.
 
 ## [4.2.0]

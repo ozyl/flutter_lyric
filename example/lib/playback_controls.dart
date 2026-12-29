@@ -203,10 +203,12 @@ class _PlaybackControlsState extends State<PlaybackControls> {
         ? TextAlign.center
         : wide || art != PlayerArt.none
         ? TextAlign.start
-        : demo.preset.textAlign;
+        : demo.preset.layout.textAlign;
     final centered = align == TextAlign.center;
     final end = align == TextAlign.end;
-    final type = demo.preset.textStyle.merge(demo.preset.activeTextStyle);
+    final type = demo.preset.text.textStyle.merge(
+      demo.preset.text.activeTextStyle,
+    );
     final size = compact ? 36.0 : 48.0;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -320,7 +322,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
             color: plain || outline ? null : (_ready ? accent : Colors.white12),
             gradient: plain || outline || !_ready
                 ? null
-                : demo.preset.highlight.gradient,
+                : demo.preset.effects.highlight.gradient,
             border: outline
                 ? Border.all(
                     color: _ready ? accent : Colors.white30,
@@ -384,13 +386,13 @@ class _PlaybackControlsState extends State<PlaybackControls> {
     final beamController = panel?.jade == true
         ? panel?.immersiveController
         : null;
-    final gradient = demo.preset.highlight.gradient;
+    final gradient = demo.preset.effects.highlight.gradient;
     const trackInset = 6.0;
     final height = compact || wide ? 32.0 : 40.0;
     final timeStyle = TextStyle(
       fontSize: compact ? 10 : 11,
       color: Colors.white70,
-      fontFamily: demo.preset.textStyle.fontFamily == 'monospace'
+      fontFamily: demo.preset.text.textStyle.fontFamily == 'monospace'
           ? 'monospace'
           : null,
       fontFeatures: const [FontFeature.tabularFigures()],

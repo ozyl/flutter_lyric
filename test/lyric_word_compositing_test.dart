@@ -250,11 +250,12 @@ void main() {
     await tester.pumpWidget(support.host(controller,
         size: const Size(200, 240),
         preset: const LyricPreset(
-            displayMode: LyricDisplayMode.activeLine,
-            activeTextStyle: style,
-            textAlign: TextAlign.start,
-            highlight: LyricHighlight.solid(white),
-            wordEffects: LyricWordEffects(lift: 3))));
+          displayMode: LyricDisplayMode.activeLine,
+          text: LyricTextConfig(activeTextStyle: style),
+          layout: LyricLayoutConfig(textAlign: TextAlign.start),
+          effects: LyricEffectsConfig(highlight: LyricHighlight.solid(white)),
+          motion: LyricMotionConfig(wordEffects: LyricWordEffects(lift: 3)),
+        )));
     final s = support.session(tester);
     final line = s.layout!.wordLine(0, true);
     final rows = line.text.computeLineMetrics();
@@ -447,10 +448,11 @@ void main() {
     controller.setPosition(const Duration(milliseconds: 750));
     await tester.pumpWidget(support.host(controller,
         preset: LyricPresets.pulse.copyWith(
-            wordEffects: const LyricWordEffects(
-                lift: 5,
-                simulateTiming: true,
-                liftDuration: Duration(milliseconds: 400)))));
+            motion: LyricPresets.pulse.motion.copyWith(
+                wordEffects: const LyricWordEffects(
+                    lift: 5,
+                    simulateTiming: true,
+                    liftDuration: Duration(milliseconds: 400))))));
     final canvas = LayerCountingCanvas();
     LyricWordPainter(s).paint(canvas, s.layout!.wordLine(0, true), 0, 1);
     expect(canvas.layers, 3);
@@ -461,8 +463,9 @@ void main() {
       (tester) async {
     const base = Color(0x70408020);
     final preset = LyricPresets.pulse.copyWith(
-        textStyle:
-            const TextStyle(fontFamily: 'Ahem', fontSize: 27.5, color: base));
+        text: LyricPresets.pulse.text.copyWith(
+            textStyle: const TextStyle(
+                fontFamily: 'Ahem', fontSize: 27.5, color: base)));
     final controller = LyricController()
       ..load('[00:00]AAAA AAAA AAAA\n[00:02]Next');
     addTearDown(controller.dispose);
@@ -481,7 +484,7 @@ void main() {
             scale);
         final expected = await render(
             tester,
-            (c) => reference(c, line, preset.highlight, base, 0, .65,
+            (c) => reference(c, line, preset.effects.highlight, base, 0, .65,
                 (i) => s.wordPopLift(0, line.segments[i]),
                 floating: false, position: time),
             scale);

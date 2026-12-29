@@ -6,6 +6,7 @@ import 'package:flutter_lyric_example/demo_line_transitions.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/preset_export.dart';
 import 'package:flutter_lyric_example/scroll_tuning.dart';
+import 'package:flutter_lyric_example/studio_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Release builds can strip FontWeight.toString and inherit Object.toString.
@@ -22,7 +23,9 @@ void main() {
     final demo = demoPresets.first;
     for (final weight in [...FontWeight.values, const _ReleaseWeight(650)]) {
       final preset = demo.preset.copyWith(
-        textStyle: TextStyle(fontWeight: _ReleaseWeight(weight.value)),
+        text: demo.preset.text.copyWith(
+          textStyle: TextStyle(fontWeight: _ReleaseWeight(weight.value)),
+        ),
       );
       final literal = weight.value == 650
           ? 'FontWeight(650)'
@@ -34,10 +37,12 @@ void main() {
   test('float mode is included in exported word effects', () {
     final demo = demoPresets.singleWhere((v) => v.id == 'apple-music');
     final preset = demo.preset.copyWith(
-      wordEffects: const LyricWordEffects(
-        floatAmplitude: 1.4,
-        floatMode: LyricFloatMode.all,
-        simulateTiming: true,
+      motion: demo.preset.motion.copyWith(
+        wordEffects: const LyricWordEffects(
+          floatAmplitude: 1.4,
+          floatMode: LyricFloatMode.all,
+          simulateTiming: true,
+        ),
       ),
     );
     expect(
@@ -112,7 +117,9 @@ void main() {
     expect(
       exportPreset(
         demoPresets.singleWhere((v) => v.id == 'moss'),
-        LyricPresets.moss.copyWith(lineSpacing: 40),
+        LyricPresets.moss.copyWith(
+          layout: LyricPresets.moss.layout.copyWith(lineSpacing: 40),
+        ),
       ),
       isNot(contains("import 'package:flutter/material.dart';")),
     );
@@ -132,12 +139,17 @@ void main() {
       final demo = demoPresets.singleWhere((item) => item.id == id);
       expect(demo.libraryName, isNull);
       final preset = demo.preset;
-      expect(preset.countdown.spacing, preset.lineSpacing);
+      expect(preset.countdown.spacing, preset.layout.lineSpacing);
       final code = exportPreset(demo, preset);
       expect(code, contains('final lyricPreset = LyricPresets.moss.copyWith('));
-      expect(code, contains(').withOptions('));
-      final options = code.split(').withOptions(').last;
-      expect(options, contains(id == 'spatial' ? 'camera:' : 'edgeTransform:'));
+      final effects = code.split(
+        'effects: LyricPresets.moss.effects.copyWith(',
+      );
+      expect(effects, hasLength(2));
+      expect(
+        effects.last,
+        contains(id == 'spatial' ? 'camera:' : 'edgeTransform:'),
+      );
       expect(code, contains('clearSelectedTextColor: true'));
       expect(code, contains('clearSelectedTranslationTextColor: true'));
       if (id == 'spatial') {
@@ -181,19 +193,38 @@ void main() {
     expect(prism, contains('showLineLights: false'));
   });
 
-  test('export uses withOptions alone for option-only edits', () {
+  test('Mist edits preserve its text styles and omit unchanged groups', () {
     final mist = demoPresets.singleWhere((demo) => demo.isMist);
     final code = exportPreset(
       mist,
-      mist.preset.withOptions(showTranslation: true, holdLastLine: false),
+      mist.preset.copyWith(
+        holdLastLine: false,
+        text: mist.preset.text.copyWith(showTranslation: true),
+      ),
     );
     expect(
       code,
-      contains('final lyricPreset = LyricPresets.mist.withOptions('),
+      contains('''final lyricPreset = LyricPresets.mist.copyWith(
+  holdLastLine: false,
+  text: LyricPresets.mist.text.copyWith(
+    showTranslation: true,
+  ),
+);'''),
     );
-    expect(code, contains('showTranslation: true'));
-    expect(code, contains('holdLastLine: false'));
-    expect(code, isNot(contains('.copyWith(')));
+  });
+
+  test('clearing a jump threshold keeps the base motion settings', () {
+    final demo = demoPresets.singleWhere((item) => item.id == 'apple-music');
+    final base = demo.preset;
+    final edited = base.copyWith(
+      motion: base.motion.copyWith(clearJumpScrollThreshold: true),
+    );
+    expect(
+      exportPreset(demo, edited),
+      contains('''motion: LyricPresets.appleMusic.motion.copyWith(
+    clearJumpScrollThreshold: true,
+  ),'''),
+    );
   });
 
   test(
@@ -202,30 +233,41 @@ void main() {
       final demo = demoPresets.singleWhere((v) => v.id == 'moss');
       final color = const Color(0xFFF49AFF).withValues(alpha: .4137);
       final preset = demo.preset.copyWith(
-        activeTextStyle: demo.preset.activeTextStyle.copyWith(
-          color: color,
-          fontSize: 37.125,
-        ),
-        clearResumeDelay: true,
-        clearSelectedTextColor: true,
-        activeAnchor: const LyricAnchor.pixels(
-          123.5,
-          target: LyricAnchorTarget.translationText,
-        ),
-        scrollAnimation: tuneScroll(
-          LyricScrollAnimation.byDistance(
-            durations: {
-              50: const Duration(milliseconds: 200),
-              200: const Duration(milliseconds: 800),
-            },
+        text: demo.preset.text.copyWith(
+          activeTextStyle: demo.preset.text.activeTextStyle.copyWith(
+            color: color,
+            fontSize: 37.125,
           ),
-          milliseconds: 300,
-          curve: Curves.easeOutBack,
+          clearSelectedTextColor: true,
+        ),
+        interaction: demo.preset.interaction.copyWith(clearResumeDelay: true),
+        layout: demo.preset.layout.copyWith(
+          activeAnchor: const LyricAnchor.pixels(
+            123.5,
+            target: LyricAnchorTarget.translationText,
+          ),
+        ),
+        motion: demo.preset.motion.copyWith(
+          scrollAnimation: tuneScroll(
+            LyricScrollAnimation.byDistance(
+              durations: {
+                50: const Duration(milliseconds: 200),
+                200: const Duration(milliseconds: 800),
+              },
+            ),
+            milliseconds: 300,
+            curve: Curves.easeOutBack,
+          ),
         ),
       );
       final code = exportPreset(demo, preset);
+      for (final group in ['text', 'layout', 'motion', 'interaction']) {
+        expect(code, contains('$group: LyricPresets.moss.$group.copyWith('));
+      }
+      expect(code, isNot(contains('effects:')));
       expect(code, contains('fontSize: 37.125'));
-      expect(code, contains('alpha: 0.4137'));
+      expect(code, contains('const Color.fromRGBO(244, 154, 255, 0.4137)'));
+      expect(code, isNot(contains('.withValues(')));
       expect(code, contains('clearResumeDelay: true'));
       expect(code, contains('clearSelectedTextColor: true'));
       expect(
@@ -243,18 +285,21 @@ void main() {
   test('every transition exports after retiming in both display modes', () {
     for (final mode in LyricDisplayMode.values) {
       for (final item in demoLineTransitions) {
-        final preset = demoPresets.first.preset.copyWith(
+        final base = demoPresets.first.preset;
+        final preset = base.copyWith(
           displayMode: mode,
-          lineTransition: item
-              .forMode(mode)
-              .copyWith(
-                enterDuration: const Duration(milliseconds: 321),
-                exitDuration: const Duration(milliseconds: 456),
-              ),
+          motion: base.motion.copyWith(
+            lineTransition: item
+                .forMode(mode)
+                .copyWith(
+                  enterDuration: const Duration(milliseconds: 321),
+                  exitDuration: const Duration(milliseconds: 456),
+                ),
+          ),
         );
         final code = exportPreset(demoPresets.first, preset);
         expect(code, contains('LyricLineTransitions.'), reason: item.name);
-        if (preset.lineTransition.enabled) {
+        if (preset.motion.lineTransition.enabled) {
           expect(code, contains('enterDuration: Duration(milliseconds: 321)'));
           expect(code, contains('exitDuration: Duration(milliseconds: 456)'));
         }
@@ -264,6 +309,21 @@ void main() {
 
   test('unsupported application code is never silently dropped', () {
     final demo = demoPresets.first;
+    const mist = LyricLineTransitions.mist;
+    final custom = LyricLineTransition.custom(
+      null,
+      effects: mist.effects,
+      maxDisplacement: mist.maxDisplacement,
+      maxBlurSigma: mist.maxBlurSigma,
+      maxScale: mist.maxScale,
+    );
+    final draft = demo.preset.copyWith(
+      motion: demo.preset.motion.copyWith(lineTransition: custom),
+    );
+    final state = StudioState()..update(draft);
+    addTearDown(state.dispose);
+    expect(state.selectedTransition, isNull);
+    expect(() => exportPreset(demo, draft), throwsUnsupportedError);
     expect(
       () => exportPreset(
         demo,
@@ -275,8 +335,10 @@ void main() {
       () => exportPreset(
         demo,
         demo.preset.copyWith(
-          scrollAnimation: LyricScrollAnimation.custom(
-            (_) => const LyricAnimation(duration: Duration.zero),
+          motion: demo.preset.motion.copyWith(
+            scrollAnimation: LyricScrollAnimation.custom(
+              (_) => const LyricAnimation(duration: Duration.zero),
+            ),
           ),
         ),
       ),
@@ -286,8 +348,10 @@ void main() {
       () => exportPreset(
         demo,
         demo.preset.copyWith(
-          textStyle: demo.preset.textStyle.copyWith(
-            decoration: TextDecoration.underline,
+          text: demo.preset.text.copyWith(
+            textStyle: demo.preset.text.textStyle.copyWith(
+              decoration: TextDecoration.underline,
+            ),
           ),
         ),
       ),

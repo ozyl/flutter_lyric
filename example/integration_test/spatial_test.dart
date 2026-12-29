@@ -42,7 +42,7 @@ void main() {
     await tester.tap(card);
     await tester.pumpAndSettle();
     expect(preset().hasCamera, isTrue);
-    expect(preset().camera.showLines, isTrue);
+    expect(preset().effects.camera.showLines, isTrue);
     final controller = view().controller;
     final source = controller.progressSource! as JustAudioProgressSource;
     await source.player.setVolume(0);
@@ -113,7 +113,7 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(preset().hasCamera, isTrue);
-    expect(preset().camera.showLines, isFalse);
+    expect(preset().effects.camera.showLines, isFalse);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -4,9 +4,9 @@
 
 ## 扩展预设
 
-保留 4.2 的 `LyricPreset`、`LyricView` 实例接口和 `copyWith` 签名。即使是有默认值的 getter 或可选命名参数，也会影响外部的 `implements` 或方法重写。
+`LyricPreset` 与五个配置组都是 `final class`。应用用组合保存自定义数据，动效通过 resolver 或 builder 注入。库外无法实现或继承这些值对象，给现有分组增加可选字段时，顶层预设的构造函数与 `copyWith` 签名保持不变。
 
-新选项放在 `LyricPresetOptions` 扩展和 `LyricPreset.configured` 常量构造入口。私有的 `_ConfiguredPreset` 转发原有字段，普通预设及外部实现从扩展取得默认值。运行时编辑会合并选项，避免不断嵌套。新增选项时同时检查默认值、复制和重置、相等性、布局失效、Studio 导出，并保持[旧接口编译用例](../test/lyric_preset_compatibility_test.dart)中的实现不变。
+新增属性时，在[对应分组](../lib/src/preset/lyric_preset_config.dart)定义字段、构造默认值、`copyWith` 和 `values`。默认值应保留原行为。可空字段需要同时考虑保留和清除。检查 `ResolvedPreset` 的布局失效条件，并更新 [Studio 导出](../example/lib/preset_export.dart)、字段提示与[分组回归测试](../test/lyric_preset_config_test.dart)。
 
 ## 从播放器到画布
 

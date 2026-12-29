@@ -60,12 +60,15 @@ class _BenchmarkState extends State<_Benchmark>
 
   void _configure() {
     style = LyricPresets.moss.copyWith(
-      lineTransition: const LyricLineTransition.none(),
-      highlight: _case ~/ 2 == 1
-          ? LyricPresets.aurora.highlight
-          : const LyricHighlight.none(),
-      edgeFade: LyricEdgeFade.pixels(
-          top: _case.isOdd ? 80 : 0, bottom: _case.isOdd ? 80 : 0),
+      motion: LyricPresets.moss.motion
+          .copyWith(lineTransition: const LyricLineTransition.none()),
+      effects: LyricPresets.moss.effects.copyWith(
+        highlight: _case ~/ 2 == 1
+            ? LyricPresets.aurora.effects.highlight
+            : const LyricHighlight.none(),
+        edgeFade: LyricEdgeFade.pixels(
+            top: _case.isOdd ? 80 : 0, bottom: _case.isOdd ? 80 : 0),
+      ),
     );
     _layout = LyricLayout.compute(
         LyricDocument(
@@ -153,7 +156,7 @@ class _BenchmarkState extends State<_Benchmark>
           size: _size,
           child: RepaintBoundary(
               child: LyricEdgeMask(
-                  fade: style.edgeFade,
+                  fade: style.effects.edgeFade,
                   cache: _fadeCache,
                   child: CustomPaint(
                     size: _size,

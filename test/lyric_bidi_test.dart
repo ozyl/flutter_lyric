@@ -133,16 +133,22 @@ void main() {
           const style = TextStyle(
               fontFamily: 'Ahem', fontSize: 20, color: Color(0xFF000000));
           final preset = quietPreset.copyWith(
+            layout: quietPreset.layout.copyWith(
               layoutMode: mode,
-              textStyle: style,
-              activeTextStyle: style,
               textAlign: wrapped ? TextAlign.center : TextAlign.left,
               contentAlignment: direction == TextDirection.rtl
                   ? LyricContentAlignment.end
                   : LyricContentAlignment.start,
               activeAnchor: const LyricAnchor.pixels(50),
               padding: EdgeInsets.zero,
-              highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)));
+            ),
+            text: quietPreset.text.copyWith(
+              textStyle: style,
+              activeTextStyle: style,
+            ),
+            effects: quietPreset.effects.copyWith(
+                highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+          );
           final controller = LyricController()
             ..load(wrapped
                 ? '[0,7000]X(0,1000)$word(1000,6000)'

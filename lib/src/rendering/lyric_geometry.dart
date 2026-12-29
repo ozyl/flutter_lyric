@@ -17,7 +17,7 @@ class LyricGeometry {
   final bool reduceMotion;
   LyricPreset get preset => style.preset;
   late final RowFade? rowFade = EdgeFade.perRow(preset, reduceMotion)
-      ? RowFade(preset.edgeFade, size.height)
+      ? RowFade(preset.effects.edgeFade, size.height)
       : null;
   late final double contentWidth =
       math.max(0, size.width - style.padding.horizontal);
@@ -40,7 +40,7 @@ class LyricGeometry {
     final viewport = Offset.zero & size;
     _flatViewport = viewport;
     if (!preset.hasPerspective || reduceMotion || size.isEmpty) return;
-    final edge = preset.edgeTransform;
+    final edge = preset.effects.edgeTransform;
     if (edge.rotateY != 0) {
       // A single camera and vertical axis for the entire scrolling surface.
       // Restrict the rotation to z = 0 so we can invert it for taps. The
@@ -63,8 +63,8 @@ class LyricGeometry {
       final radius = size.height / (2 * edge.cylinderCurvature);
       if (radius.isFinite) {
         _followCylinder = LyricCylinder(activeAnchorY, radius);
-        _browseCylinder =
-            LyricCylinder(preset.selectionAnchor.resolve(size.height), radius);
+        _browseCylinder = LyricCylinder(
+            preset.layout.selectionAnchor.resolve(size.height), radius);
       }
     }
     _hasLineTransform = edge.rotateX != 0 ||
@@ -94,7 +94,7 @@ class LyricGeometry {
   double get activeAnchorY {
     final insets = _readingInsets;
     return insets.top +
-        preset.activeAnchor.resolve(size.height - insets.vertical);
+        preset.layout.activeAnchor.resolve(size.height - insets.vertical);
   }
 
   Rect get readingBounds => _readingInsets.deflateRect(Offset.zero & size);
@@ -111,7 +111,7 @@ class LyricGeometry {
       int index, LyricLayout layout, Rect rect, LyricLineVisualState state,
       {required bool content}) {
     if (preset.hasCamera) return _paragraph(index, layout, rect);
-    if (!content && preset.layoutMode == LyricLayoutMode.dualStyle) {
+    if (!content && preset.layout.layoutMode == LyricLayoutMode.dualStyle) {
       rect = Rect.fromLTWH(0, rect.top, size.width, rect.height);
     }
     return Rect.fromLTWH(
@@ -160,7 +160,7 @@ class LyricGeometry {
   /// targets and entrance/exit durations don't put text on top of text.
   Matrix4 lineRoll(
       Rect rect, double activity, bool below, Rect peer, double peerActivity) {
-    final curvature = preset.edgeTransform.cylinderCurvature;
+    final curvature = preset.effects.edgeTransform.cylinderCurvature;
     double heightFactor(double value) {
       final cosine = math.sin(value * math.pi / 2);
       // At 100% this is a quarter turn. Keep the same endpoints for
@@ -172,8 +172,8 @@ class LyricGeometry {
     final extent =
         peer.isEmpty ? 0.0 : (below ? peer.bottom - axis : axis - peer.top);
     final sine = math.cos(activity * math.pi / 2);
-    final travel =
-        extent * heightFactor(peerActivity) + preset.lineSpacing / 2 * sine;
+    final travel = extent * heightFactor(peerActivity) +
+        preset.layout.lineSpacing / 2 * sine;
     final scale = math.max(.0001, heightFactor(activity));
     // The inner edge stays on the hinge. Only the far edge recedes, so
     // the projected bounds and inverse used for taps remain well defined.
@@ -213,13 +213,14 @@ class LyricGeometry {
     final wrap = roll?.projection(strip);
     if (roll != null && wrap == null) return null;
     if (!_hasLineTransform) return wrap;
-    final anchor = following ? preset.activeAnchor : preset.selectionAnchor;
+    final anchor =
+        following ? preset.layout.activeAnchor : preset.layout.selectionAnchor;
     final targetY = rect.top +
         layout.anchorOffsetY(index, active, anchor.target) * state.scale;
     final distance = targetY - anchor.resolve(size.height);
     if (distance.abs() < .001) return wrap;
     if (wrap != null) rect = MatrixUtils.transformRect(wrap, strip);
-    final edge = preset.edgeTransform;
+    final edge = preset.effects.edgeTransform;
     final t = (2 * distance / size.height).clamp(-1.0, 1.0);
     final radians = t * math.pi / 180;
     final scale = 1 + (edge.scale - 1) * t.abs();
@@ -285,7 +286,8 @@ class LyricGeometry {
     }
     final base = baseRect(layout, index, active, top);
     final bounds = _flatBounds(index, layout, base, state, content: content);
-    final padding = (sigma * 3 + preset.wordEffects.extent) * state.scale;
+    final padding =
+        (sigma * 3 + preset.motion.wordEffects.extent) * state.scale;
     final padded = padding == 0 ? bounds : bounds.inflate(padding);
     final projectFirst = preset.hasCamera || lineRoll != null;
     if (cull && !projectFirst && !padded.overlaps(flatViewport(following))) {

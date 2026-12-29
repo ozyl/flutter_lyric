@@ -12,13 +12,18 @@ const _white = Color(0xFFFFFFFF);
 const _style =
     TextStyle(fontFamily: 'Ahem', fontSize: 20, color: Color(0xFF000000));
 final _preset = quietPreset.copyWith(
-  contentAlignment: LyricContentAlignment.start,
-  textAlign: TextAlign.start,
-  padding: EdgeInsets.zero,
-  activeAnchor: const LyricAnchor.pixels(50),
-  textStyle: _style,
-  activeTextStyle: _style,
-  highlight: const LyricHighlight.solid(_white),
+  layout: quietPreset.layout.copyWith(
+    contentAlignment: LyricContentAlignment.start,
+    textAlign: TextAlign.start,
+    padding: EdgeInsets.zero,
+    activeAnchor: const LyricAnchor.pixels(50),
+  ),
+  text: quietPreset.text.copyWith(
+    textStyle: _style,
+    activeTextStyle: _style,
+  ),
+  effects: quietPreset.effects
+      .copyWith(highlight: const LyricHighlight.solid(_white)),
 );
 
 // Read actual glyph coverage. Two misplaced highlights can have the correct
@@ -70,7 +75,9 @@ void main() {
         final controller = LyricController(document: sample.value);
         addTearDown(controller.dispose);
         await tester.pumpWidget(host(controller,
-            preset: _preset.copyWith(layoutMode: mode), size: _size));
+            preset: _preset.copyWith(
+                layout: _preset.layout.copyWith(layoutMode: mode)),
+            size: _size));
         for (final frame in coverage.entries) {
           controller.setPosition(Duration(milliseconds: frame.key));
           await tester.pump();
@@ -86,10 +93,12 @@ void main() {
     for (final direction in TextDirection.values) {
       final rtl = direction == TextDirection.rtl;
       final leftAligned = _preset.copyWith(
-          layoutMode: mode,
-          textAlign: TextAlign.left,
-          contentAlignment:
-              rtl ? LyricContentAlignment.end : LyricContentAlignment.start);
+          layout: _preset.layout.copyWith(
+        layoutMode: mode,
+        textAlign: TextAlign.left,
+        contentAlignment:
+            rtl ? LyricContentAlignment.end : LyricContentAlignment.start,
+      ));
       for (final timed in [false, true]) {
         testWidgets(
             'directional gradient follows $direction ($mode, timed: $timed)',
@@ -99,11 +108,12 @@ void main() {
             ..setPosition(const Duration(seconds: 2));
           addTearDown(controller.dispose);
           final preset = leftAligned.copyWith(
-              highlight: const LyricHighlight.gradient(LinearGradient(
+              effects: leftAligned.effects.copyWith(
+                  highlight: const LyricHighlight.gradient(LinearGradient(
             begin: AlignmentDirectional.centerStart,
             end: AlignmentDirectional.centerEnd,
             colors: [Color(0xFFFF0000), Color(0xFF0000FF)],
-          )));
+          ))));
           await tester.pumpWidget(host(controller,
               preset: preset, direction: direction, size: _size));
           // Both cases light the first two glyphs. Compare red intensity
@@ -122,14 +132,15 @@ void main() {
           ..setPosition(const Duration(seconds: 2));
         addTearDown(controller.dispose);
         final preset = leftAligned.copyWith(
-            highlight: const LyricHighlight.gradient(
+            effects: leftAligned.effects.copyWith(
+                highlight: const LyricHighlight.gradient(
           LinearGradient(
             begin: AlignmentDirectional.centerStart,
             end: AlignmentDirectional.centerEnd,
             colors: [Color(0xFFFF0000), Color(0xFF0000FF)],
           ),
           tailFadeWidth: 20,
-        ));
+        )));
         await tester.pumpWidget(host(controller,
             preset: preset, direction: direction, size: _size));
         // Halfway through 80 px of text plus a 20 px fade, the solid
@@ -186,7 +197,9 @@ void main() {
             parser: TtmlParser());
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
-          preset: _preset.copyWith(layoutMode: mode), size: _size));
+          preset: _preset.copyWith(
+              layout: _preset.layout.copyWith(layoutMode: mode)),
+          size: _size));
       for (final frame in {1000: 0, 1500: 10, 2000: 20, 500: 0}.entries) {
         controller.setPosition(Duration(milliseconds: frame.key));
         await tester.pump();
@@ -207,8 +220,10 @@ void main() {
               parser: TtmlParser());
         addTearDown(controller.dispose);
         final preset = _preset.copyWith(
-            layoutMode: mode,
-            highlight: const LyricHighlight.solid(_white, tailFadeWidth: 16));
+          layout: _preset.layout.copyWith(layoutMode: mode),
+          effects: _preset.effects.copyWith(
+              highlight: const LyricHighlight.solid(_white, tailFadeWidth: 16)),
+        );
         await tester.pumpWidget(host(controller, preset: preset, size: _size));
         for (final ms in [1000, 1800, 2000]) {
           controller.setPosition(Duration(milliseconds: ms));
@@ -249,9 +264,10 @@ void main() {
         ..setPosition(const Duration(seconds: 2));
       addTearDown(controller.dispose);
       final preset = _preset.copyWith(
-          highlight: const LyricHighlight.gradient(
-              LinearGradient(colors: [_white, Color(0xFFFFBB88)]),
-              tailFadeWidth: 4));
+          effects: _preset.effects.copyWith(
+              highlight: const LyricHighlight.gradient(
+                  LinearGradient(colors: [_white, Color(0xFFFFBB88)]),
+                  tailFadeWidth: 4)));
       await tester.pumpWidget(
           host(controller, preset: preset, size: const Size(30, 100)));
       expect(session(tester).layout!.metric(0).activeMetrics, hasLength(2));

@@ -17,7 +17,7 @@ export 'src/parser/lyric_parser.dart'
         LylParser,
         FallbackParser;
 export 'src/parser/lrc_to_qrc.dart' show LrcToQrcUtil;
-export 'src/preset/lyric_effects.dart';
+export 'src/preset/lyric_effects.dart' hide MistFrame, MistTransition;
 export 'src/preset/lyric_countdown.dart';
 export 'src/preset/lyric_line_transitions.dart';
 export 'src/preset/lyric_preset.dart';

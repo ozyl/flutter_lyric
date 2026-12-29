@@ -140,7 +140,7 @@ class _PresetCard extends StatelessWidget {
   Widget _thumbnail() {
     final preset = item.preset;
     final scrollable = preset.displayMode == LyricDisplayMode.scrollable;
-    final active = preset.textStyle.merge(preset.activeTextStyle);
+    final active = preset.text.textStyle.merge(preset.text.activeTextStyle);
     return Container(
       height: 68,
       margin: const EdgeInsets.only(bottom: 10),
@@ -158,7 +158,7 @@ class _PresetCard extends StatelessWidget {
             padding: EdgeInsets.only(left: item.isVinyl ? 48 : 14, right: 14),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: switch (preset.textAlign) {
+              crossAxisAlignment: switch (preset.layout.textAlign) {
                 TextAlign.center => CrossAxisAlignment.center,
                 TextAlign.end => CrossAxisAlignment.end,
                 _ => CrossAxisAlignment.start,

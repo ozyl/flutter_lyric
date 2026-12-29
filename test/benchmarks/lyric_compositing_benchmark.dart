@@ -18,11 +18,14 @@ void main() {
     for (final highlight in [false, true]) {
       for (final fade in [0.0, 80.0]) {
         final style = LyricPresets.moss.copyWith(
-          lineTransition: const LyricLineTransition.none(),
-          highlight: highlight
-              ? LyricPresets.aurora.highlight
-              : const LyricHighlight.none(),
-          edgeFade: LyricEdgeFade.pixels(top: fade, bottom: fade),
+          motion: LyricPresets.moss.motion
+              .copyWith(lineTransition: const LyricLineTransition.none()),
+          effects: LyricPresets.moss.effects.copyWith(
+            highlight: highlight
+                ? LyricPresets.aurora.effects.highlight
+                : const LyricHighlight.none(),
+            edgeFade: LyricEdgeFade.pixels(top: fade, bottom: fade),
+          ),
         );
         final layout = LyricLayout.compute(
           LyricDocument(
@@ -62,7 +65,7 @@ void main() {
             child: RepaintBoundary(
               key: key,
               child: LyricEdgeMask(
-                  fade: style.edgeFade,
+                  fade: style.effects.edgeFade,
                   cache: EdgeFade(),
                   child: CustomPaint(
                     painter: BenchmarkPainter(

@@ -47,7 +47,7 @@ translations come from the song files and stay in their original languages.
   The inspector and exported code keep the original font sizes.
 - Use **Copy config** on any inspector tab to export the current draft as
   Dart code. The preview shows how to pass the preset to `LyricView`.
-  The export combines `copyWith` with `withOptions` when needed. Your app
+  The export uses `copyWith` only for groups that have changed. Your app
   supplies the background, player, lyrics and selection controls. To include
   the spinning record, reuse [VinylStage](lib/vinyl_record.dart).
 

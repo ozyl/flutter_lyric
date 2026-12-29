@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Value semantics without Object.hash/hashAll, which require Dart 2.14.
+/// Value equality shared by immutable preset components.
 @immutable
 abstract class PresetValue {
   const PresetValue();
@@ -15,13 +15,5 @@ abstract class PresetValue {
           listEquals(values, other.values);
 
   @override
-  int get hashCode => hashValues(runtimeType, values);
-
-  static int hashValues(Type type, List<Object?> values) {
-    var result = type.hashCode;
-    for (final value in values) {
-      result = 0x1fffffff & (result * 31 + value.hashCode);
-    }
-    return result;
-  }
+  int get hashCode => Object.hash(runtimeType, Object.hashAll(values));
 }

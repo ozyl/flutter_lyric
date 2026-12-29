@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import '../model/lyric_document.dart';
 import '../preset/lyric_effects.dart';
-import '../preset/lyric_preset.dart';
 import 'line_metrics.dart';
 import 'resolved_preset.dart';
 import 'lyric_word_layout.dart';
@@ -36,11 +35,12 @@ class LyricLayout {
     final width = math.max(0.0, viewSize.width - style.padding.horizontal);
     final activeOnly = onlyIndex != null && style.singleStyle;
     final useActive =
-        activeOnly || style.preset.layoutMode == LyricLayoutMode.fixed;
+        activeOnly || style.preset.layout.layoutMode == LyricLayoutMode.fixed;
     TextPainter painter(String? text, TextStyle textStyle) {
       final result = TextPainter(
         text: text == null ? null : TextSpan(text: text, style: textStyle),
-        textAlign: style.preset.textAlign, textDirection: style.direction,
+        textAlign: style.preset.layout.textAlign,
+        textDirection: style.direction,
         // ignore: deprecated_member_use
         textScaleFactor: style.textScaleFactor, locale: style.locale,
       );
@@ -83,7 +83,7 @@ class LyricLayout {
                   textPainter: painter(line.text,
                       useActive ? style.activeTextStyle : style.textStyle),
                   translationTextPainter: painter(
-                      !style.preset.showTranslation ||
+                      !style.preset.text.showTranslation ||
                               line.translation?.isEmpty == true
                           ? null
                           : line.translation,
@@ -112,7 +112,7 @@ class LyricLayout {
     for (var i = 0; i < metrics.length; i++) {
       result.add(result.last +
           getLineHeight(false, i + firstIndex) +
-          style.preset.lineSpacing);
+          style.preset.layout.lineSpacing);
     }
     return result;
   }
@@ -136,11 +136,11 @@ class LyricLayout {
           height,
           metric.height +
               metric.translationHeight +
-              style.preset.translationSpacing +
+              style.preset.layout.translationSpacing +
               headroom +
-              style.preset.wordEffects.floatAmplitude));
-  bool get fixed => style.preset.layoutMode == LyricLayoutMode.fixed;
-  double get headroom => style.preset.wordEffects.extent;
+              style.preset.motion.wordEffects.floatAmplitude));
+  bool get fixed => style.preset.layout.layoutMode == LyricLayoutMode.fixed;
+  double get headroom => style.preset.motion.wordEffects.extent;
   LyricWordLine wordLine(int index, bool active) => metric(index).wordLine(
       ResolvedWordStyle(
           text: active || fixed ? style.activeTextStyle : style.textStyle,
@@ -148,23 +148,24 @@ class LyricLayout {
               ? style.activeTranslationTextStyle
               : style.translationTextStyle,
           direction: style.direction,
-          textAlign: style.preset.textAlign,
+          textAlign: style.preset.layout.textAlign,
           textScale: style.textScaleFactor,
           locale: style.locale,
-          effects: style.preset.wordEffects,
-          translationSpacing: style.preset.translationSpacing),
+          effects: style.preset.motion.wordEffects,
+          translationSpacing: style.preset.layout.translationSpacing),
       _nextStarts[index],
       active || fixed);
 
   bool usesWordPainter(int index) =>
       fixed ||
-      style.preset.wordEffects.enabled ||
-      (style.preset.highlight.enabled && metric(index).needsSeparateHighlights);
+      style.preset.motion.wordEffects.enabled ||
+      (style.preset.effects.highlight.enabled &&
+          metric(index).needsSeparateHighlights);
 
   /// Width along the wrapped paragraph, or zero for independent word masks.
   double highlightWidth(int index, bool active, Duration time) {
     final preset = style.preset;
-    if (!preset.highlight.enabled || usesWordPainter(index)) {
+    if (!preset.effects.highlight.enabled || usesWordPainter(index)) {
       return 0;
     }
     final row = metric(index);
@@ -179,7 +180,7 @@ class LyricLayout {
       var segment = active ? word.highlightWidth : word.width;
       // An instant word also needs to move the fade beyond the final glyph.
       if (i == words.length - 1) {
-        segment += preset.highlight.tailFadeWidth;
+        segment += preset.effects.highlight.tailFadeWidth;
       }
       final duration = (end - word.word.start).inMicroseconds;
       width += segment *
@@ -198,9 +199,11 @@ class LyricLayout {
     final translation =
         active ? line.activeTranslationHeight : line.translationHeight;
     return headroom +
-        style.preset.wordEffects.floatAmplitude +
+        style.preset.motion.wordEffects.floatAmplitude +
         main +
-        (translation == 0 ? 0 : translation + style.preset.translationSpacing);
+        (translation == 0
+            ? 0
+            : translation + style.preset.layout.translationSpacing);
   }
 
   double anchorOffsetY(int index, bool active, LyricAnchorTarget target) {
@@ -213,9 +216,9 @@ class LyricLayout {
     }
     if (target == LyricAnchorTarget.translationText) {
       return headroom +
-          style.preset.wordEffects.floatAmplitude +
+          style.preset.motion.wordEffects.floatAmplitude +
           main +
-          style.preset.translationSpacing +
+          style.preset.layout.translationSpacing +
           translation / 2;
     }
     return getLineHeight(active, index) / 2;
@@ -229,7 +232,7 @@ class LyricLayout {
       _starts.last +
       countdownExtent +
       _delta(active) -
-      (metrics.isEmpty ? 0 : style.preset.lineSpacing);
+      (metrics.isEmpty ? 0 : style.preset.layout.lineSpacing);
 
   /// First intersecting entry, using a binary search over normal line prefixes.
   int lineAtOffset(double offset, int active, {double bottomExtension = 0}) {
@@ -285,8 +288,9 @@ class LyricLayout {
     // anchors are resolved on demand, including during a vertical resize.
     if (size.width == viewSize.width &&
         style.padding == next.padding &&
-        style.preset.lineSpacing == next.preset.lineSpacing &&
-        style.preset.translationSpacing == next.preset.translationSpacing) {
+        style.preset.layout.lineSpacing == next.preset.layout.lineSpacing &&
+        style.preset.layout.translationSpacing ==
+            next.preset.layout.translationSpacing) {
       style = next;
       _viewSize = size;
       return this;

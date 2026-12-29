@@ -62,7 +62,11 @@ Future<void> main() async {
               key: ValueKey(mode),
               controller: controller,
               preset: mode == 'noBlur'
-                  ? preset.copyWith(distanceBlur: const LyricDistanceBlur())
+                  ? preset.copyWith(
+                      effects: preset.effects.copyWith(
+                        distanceBlur: const LyricDistanceBlur(),
+                      ),
+                    )
                   : preset,
             ),
           ),

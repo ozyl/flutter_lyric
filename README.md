@@ -109,7 +109,7 @@ A full-screen view and a mini player can share one `LyricController`. Each `Lyri
 
 ## Choose a style
 
-This checkout includes eight presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
+The library includes eight presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
 
 | Preset | Appearance and motion |
 | --- | --- |
@@ -124,29 +124,34 @@ This checkout includes eight presets. The default is `LyricPresets.aurora`. All 
 
 The [Studio example](example/README.md) adds [12 styles](example/lib/demo_presets.dart) for a total of 20 styles and [18 line transitions](doc/api.md#独立切句预设). The exported code includes the lyric settings. Your app supplies the background.
 
-**Mist, the new Studio styles and [spatial options](doc/api.md#扩展选项) require the repository version.** These features were added after 4.2.0. Use `withOptions` to enable camera motion on a single line or bend a scrolling list. For a constant preset use `LyricPreset.configured`.
+In 5.0, presets group text, layout, motion, visual effects and interaction settings. Use `effects` for [spatial motion and curved lists](doc/api.md#3d-变换). See the [field mapping](doc/migration.md#preset-fields-in-50) when upgrading.
 
 ```dart
-final spatial = LyricPresets.cinema.withOptions(
-  camera: const LyricCamera.spatial(),
+const cinema = LyricPresets.cinema;
+final spatial = cinema.copyWith(
+  effects: cinema.effects.copyWith(camera: const LyricCamera.spatial()),
   holdLastLine: true,
 );
-const curved = LyricPreset.configured(
-  LyricPresets.aurora,
-  edgeTransform: LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
+const curved = LyricPreset(
+  effects: LyricEffectsConfig(
+    edgeTransform: LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
+  ),
 );
 ```
 
 Use `copyWith` to fine-tune a preset. This example adds a spring transition to Aurora, places the current line 40% down the view and resumes following five seconds after scrolling stops.
 
 ```dart
-final myPreset = LyricPresets.aurora.copyWith(
-  lineTransition: LyricLineTransitions.spring,
-  activeAnchor: const LyricAnchor.fraction(
-    .4,
-    target: LyricAnchorTarget.mainText,
+const base = LyricPresets.aurora;
+final myPreset = base.copyWith(
+  motion: base.motion.copyWith(lineTransition: LyricLineTransitions.spring),
+  layout: base.layout.copyWith(
+    activeAnchor: const LyricAnchor.fraction(
+      .4,
+      target: LyricAnchorTarget.mainText,
+    ),
   ),
-  resumeDelay: const Duration(seconds: 5),
+  interaction: base.interaction.copyWith(resumeDelay: const Duration(seconds: 5)),
 );
 ```
 

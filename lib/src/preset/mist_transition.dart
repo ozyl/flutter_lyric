@@ -1,12 +1,8 @@
-import 'dart:math' as math;
-
-import 'package:flutter/widgets.dart';
-
-import 'lyric_effects.dart';
+part of 'lyric_effects.dart';
 
 /// In a list, leave neighboring rows readable. A single-line view instead
 /// samples the entire change from playback time, including the outgoing cue.
-class MistTransition extends LyricLineTransition {
+final class MistTransition extends LyricLineTransition {
   const MistTransition({
     Duration enterDuration = const Duration(milliseconds: 780),
     Duration exitDuration = const Duration(milliseconds: 250),

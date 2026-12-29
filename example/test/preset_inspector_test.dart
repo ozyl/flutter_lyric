@@ -67,7 +67,11 @@ void main() {
           ),
         );
         final state = await mount(tester, size);
-        state.update(state.preset.copyWith(lineSpacing: 37.5));
+        state.update(
+          state.preset.copyWith(
+            layout: state.preset.layout.copyWith(lineSpacing: 37.5),
+          ),
+        );
         await tester.pumpAndSettle();
         for (var tab = 0; tab < 4; tab++) {
           await tester.tap(find.byKey(ValueKey('inspector-tab-$tab')));
@@ -125,7 +129,10 @@ void main() {
         locale: const Locale('en'),
       );
       expect(find.text('Font size'), findsOneWidget);
-      expect(find.byTooltip('LyricPreset.textStyle.fontSize'), findsOneWidget);
+      expect(
+        find.byTooltip('LyricPreset.text.textStyle.fontSize'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Layout'));
       await tester.pumpAndSettle();
       expect(find.text('Fixed wrapping'), findsOneWidget);
@@ -133,7 +140,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Slide + fade'));
       await tester.pumpAndSettle();
-      expect(state.preset.lineTransition, LyricLineTransitions.slideFade);
+      expect(
+        state.preset.motion.lineTransition,
+        LyricLineTransitions.slideFade,
+      );
       await tester.tap(find.text('Input'));
       await tester.pumpAndSettle();
       expect(find.text('Line selection'), findsOneWidget);
@@ -161,7 +171,7 @@ void main() {
     expect(tester.widget<Switch>(toggle).value, isFalse);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(state.preset.showTranslation, isTrue);
+    expect(state.preset.text.showTranslation, isTrue);
     await tester.tap(find.text('动效'));
     await tester.pumpAndSettle();
     expect(
@@ -268,7 +278,11 @@ void main() {
       const Size(540, 100),
       locale: const Locale('en'),
     );
-    state.update(state.preset.copyWith(lineSpacing: 42));
+    state.update(
+      state.preset.copyWith(
+        layout: state.preset.layout.copyWith(lineSpacing: 42),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Reset'), 30);
     await tester.pumpAndSettle();
@@ -288,16 +302,16 @@ void main() {
     expect(find.text('保持换行位置'), findsOneWidget);
     await tester.tap(find.text('随字号重新换行'));
     await tester.pumpAndSettle();
-    expect(state.preset.layoutMode, LyricLayoutMode.dualStyle);
+    expect(state.preset.layout.layoutMode, LyricLayoutMode.dualStyle);
     expect(find.textContaining('同一句可能从两行变成三行'), findsOneWidget);
     await tester.tap(find.text('保持换行位置'));
     await tester.pumpAndSettle();
-    expect(state.preset.layoutMode, LyricLayoutMode.fixed);
+    expect(state.preset.layout.layoutMode, LyricLayoutMode.fixed);
     expect(find.textContaining('统一按当前句样式计算换行'), findsOneWidget);
-    final api = find.byTooltip('LyricPreset.layoutMode');
+    final api = find.byTooltip('LyricPreset.layout.layoutMode');
     await tester.tap(api);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('LyricPreset.layoutMode'), findsOneWidget);
+    expect(find.text('LyricPreset.layout.layoutMode'), findsOneWidget);
   });
 
   testWidgets('Vinyl keeps angled fades after flattening and tilting again', (
@@ -312,7 +326,7 @@ void main() {
     await tester.scrollUntilVisible(reset, 200);
     await tester.tap(reset);
     await tester.pumpAndSettle();
-    expect(state.preset.edgeTransform.isIdentity, isTrue);
+    expect(state.preset.effects.edgeTransform.isIdentity, isTrue);
     final tilt = find.byKey(const ValueKey('slider-rotateZ'));
     tester.widget<Slider>(tilt).onChanged!(-12);
     final code = exportPreset(state.selected, state.preset);
@@ -374,7 +388,7 @@ void main() {
     await tester.scrollUntilVisible(slider, 200);
     expect(
       tester.widget<Slider>(slider).value,
-      LyricPresets.appleMusic.textStyle.color!.a,
+      LyricPresets.appleMusic.text.textStyle.color!.a,
     );
   });
 
@@ -388,7 +402,10 @@ void main() {
     await tester.tap(find.text('动效'));
     await tester.pumpAndSettle();
     final lines = find.byKey(const ValueKey('toggle-spatialLines'));
-    expect(find.byTooltip('LyricPreset.camera.showLines'), findsOneWidget);
+    expect(
+      find.byTooltip('LyricPreset.effects.camera.showLines'),
+      findsOneWidget,
+    );
     expect(find.text('切句动画'), findsNothing);
     expect(
       find.byKey(const ValueKey('slider-cylinderCurvature')),
@@ -403,7 +420,7 @@ void main() {
     await tester.tap(lines);
     await tester.pumpAndSettle();
     expect(state.preset.hasCamera, isTrue);
-    expect(state.preset.camera.showLines, isFalse);
+    expect(state.preset.effects.camera.showLines, isFalse);
     expect(
       exportPreset(demo, state.preset),
       contains('camera: const LyricCamera.spatial(showLines: false)'),
@@ -461,7 +478,12 @@ void main() {
       lineOpacity: .6,
       showLineLights: false,
     );
-    expect(state.preset, demo.preset.withOptions(camera: styled));
+    expect(
+      state.preset,
+      demo.preset.copyWith(
+        effects: demo.preset.effects.copyWith(camera: styled),
+      ),
+    );
 
     final lines = find.byKey(const ValueKey('toggle-spatialLines'));
     await tester.scrollUntilVisible(lines, -100);
@@ -482,15 +504,15 @@ void main() {
     }
     await tester.tap(lines);
     await tester.pumpAndSettle();
-    expect(state.preset.camera, styled);
+    expect(state.preset.effects.camera, styled);
     await tester.ensureVisible(inherit);
     await tester.pumpAndSettle();
     await tester.tap(inherit);
     await tester.pumpAndSettle();
-    expect(state.preset.camera.lineColor, isNull);
+    expect(state.preset.effects.camera.lineColor, isNull);
     expect(exportPreset(demo, state.preset), isNot(contains('lineColor:')));
     state.undo();
-    expect(state.preset.camera, styled);
+    expect(state.preset.effects.camera, styled);
     expect(tester.takeException(), isNull);
   });
 
@@ -505,7 +527,7 @@ void main() {
     await tester.tap(find.text('Motion'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('3D transform'), 150);
-    expect(state.preset.edgeTransform.isIdentity, isTrue);
+    expect(state.preset.effects.edgeTransform.isIdentity, isTrue);
     final reset = find.byKey(const ValueKey('reset-edge-transform'));
     expect(tester.widget<TextButton>(reset).onPressed, isNull);
 
@@ -522,14 +544,14 @@ void main() {
       final slider = tester.widget<Slider>(finder);
       expect((slider.min, slider.max, slider.divisions), (min, max, divisions));
       expect(
-        find.byTooltip('LyricPreset.edgeTransform.$field'),
+        find.byTooltip('LyricPreset.effects.edgeTransform.$field'),
         findsOneWidget,
       );
       slider.onChanged!(value);
       await tester.pumpAndSettle();
     }
     expect(
-      state.preset.edgeTransform,
+      state.preset.effects.edgeTransform,
       const LyricEdgeTransform(
         cylinderCurvature: 1.27,
         rotateX: -42,
@@ -550,30 +572,33 @@ void main() {
     final scale = find.byKey(const ValueKey('reset-edgeScale'));
     await tester.scrollUntilVisible(scale, -80);
     await tester.pumpAndSettle();
-    final beforeReset = state.preset.edgeTransform;
+    final beforeReset = state.preset.effects.edgeTransform;
     await tester.tap(scale);
     await tester.pumpAndSettle();
-    expect(state.preset.edgeTransform, beforeReset.copyWith(scale: 1));
+    expect(state.preset.effects.edgeTransform, beforeReset.copyWith(scale: 1));
     final yaw = find.byKey(const ValueKey('reset-rotateY'));
     await tester.scrollUntilVisible(yaw, -100);
     await tester.pumpAndSettle();
-    final tilted = state.preset.edgeTransform;
+    final tilted = state.preset.effects.edgeTransform;
     await tester.tap(yaw);
     await tester.pumpAndSettle();
-    expect(state.preset.edgeTransform, tilted.copyWith(rotateY: 0));
+    expect(state.preset.effects.edgeTransform, tilted.copyWith(rotateY: 0));
     expect(
       exportPreset(state.selected, state.preset),
       isNot(contains('rotateY:')),
     );
     state.undo();
     await tester.pumpAndSettle();
-    expect(state.preset.edgeTransform, tilted);
+    expect(state.preset.effects.edgeTransform, tilted);
     final curvature = find.byKey(const ValueKey('reset-cylinderCurvature'));
     await tester.scrollUntilVisible(curvature, -100);
     await tester.pumpAndSettle();
     await tester.tap(curvature);
     await tester.pumpAndSettle();
-    expect(state.preset.edgeTransform, tilted.copyWith(cylinderCurvature: 0));
+    expect(
+      state.preset.effects.edgeTransform,
+      tilted.copyWith(cylinderCurvature: 0),
+    );
     expect(
       exportPreset(state.selected, state.preset),
       isNot(contains('cylinderCurvature:')),
@@ -640,7 +665,7 @@ void main() {
         await tester.tap(find.byKey(ValueKey('choice-lineTransition-$name')));
         await tester.pumpAndSettle();
         expect(roll, findsNothing);
-        expect(state.preset.edgeTransform.cylinderCurvature, 1.21);
+        expect(state.preset.effects.edgeTransform.cylinderCurvature, 1.21);
         await tester.tap(
           find.byKey(const ValueKey('choice-lineTransition-classic')),
         );
@@ -702,8 +727,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reset-cylinderCurvature')));
     await tester.pumpAndSettle();
-    expect(state.preset.edgeTransform.rotateX, 38);
-    expect(state.preset.edgeTransform.cylinderCurvature, 0);
+    expect(state.preset.effects.edgeTransform.rotateX, 38);
+    expect(state.preset.effects.edgeTransform.cylinderCurvature, 0);
     state.update(
       state.preset.copyWith(displayMode: LyricDisplayMode.scrollable),
     );
@@ -743,7 +768,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('slider-rotateZ')));
     await tester.pumpAndSettle();
     expect(
-      state.preset.edgeTransform,
+      state.preset.effects.edgeTransform,
       const LyricEdgeTransform(offsetX: -28, scale: .68),
     );
     expect(
@@ -752,14 +777,21 @@ void main() {
     );
     await tester.tap(find.text('-28 px'));
     await tester.pumpAndSettle();
-    expect(state.preset.edgeTransform, const LyricEdgeTransform(scale: .68));
-    state.update(state.preset.copyWith(lineSpacing: 42));
+    expect(
+      state.preset.effects.edgeTransform,
+      const LyricEdgeTransform(scale: .68),
+    );
+    state.update(
+      state.preset.copyWith(
+        layout: state.preset.layout.copyWith(lineSpacing: 42),
+      ),
+    );
     await tester.pumpAndSettle();
     final beforeReset = state.preset;
     await tester.tap(find.byKey(const ValueKey('reset-edge-transform')));
     await tester.pumpAndSettle();
-    expect(state.preset.lineSpacing, 42);
-    expect(state.preset.edgeTransform.isIdentity, isTrue);
+    expect(state.preset.layout.lineSpacing, 42);
+    expect(state.preset.effects.edgeTransform.isIdentity, isTrue);
     expect(find.text('100%'), findsOneWidget);
     final flattened = exportPreset(state.selected, state.preset);
     expect(flattened, isNot(contains('edgeTransform:')));
@@ -784,12 +816,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('当前句全部文字').last);
     await tester.pumpAndSettle();
-    expect(state.preset.wordEffects.floatMode, LyricFloatMode.all);
+    expect(state.preset.motion.wordEffects.floatMode, LyricFloatMode.all);
     final amplitude = find.byKey(const ValueKey('slider-floatAmplitude'));
     await tester.scrollUntilVisible(amplitude, -200);
     tester.widget<Slider>(amplitude).onChanged!(2.5);
     await tester.pumpAndSettle();
-    expect(state.preset.wordEffects.floatMode, LyricFloatMode.all);
+    expect(state.preset.motion.wordEffects.floatMode, LyricFloatMode.all);
     expect(
       exportPreset(state.selected, state.preset, chinese: true),
       contains('floatMode: LyricFloatMode.all'),
@@ -797,10 +829,13 @@ void main() {
     state.undo();
     state.undo();
     await tester.pumpAndSettle();
-    expect(state.preset.wordEffects.floatMode, LyricFloatMode.highlighted);
+    expect(
+      state.preset.motion.wordEffects.floatMode,
+      LyricFloatMode.highlighted,
+    );
     state.redo();
     await tester.pumpAndSettle();
-    expect(state.preset.wordEffects.floatMode, LyricFloatMode.all);
+    expect(state.preset.motion.wordEffects.floatMode, LyricFloatMode.all);
     expect(tester.takeException(), isNull);
   });
 

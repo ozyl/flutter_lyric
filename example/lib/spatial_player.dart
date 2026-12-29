@@ -14,8 +14,8 @@ import 'studio_localizations.dart';
 // both layouts without changing the draft or the user's line toggle.
 LyricCamera playbackCamera(LyricPreset preset, bool completed) =>
     completed && preset.hasCamera
-    ? preset.camera.copyWith(showLines: false)
-    : preset.camera;
+    ? preset.effects.camera.copyWith(showLines: false)
+    : preset.effects.camera;
 
 class MistPaletteButton extends StatelessWidget {
   const MistPaletteButton({
@@ -33,7 +33,7 @@ class MistPaletteButton extends StatelessWidget {
     tooltip: jade
         ? context.tr('Switch to violet mist', '切换到紫雾')
         : context.tr('Switch to jade with a light beam', '切换到青绿光束'),
-    color: jade ? mistJade : LyricPresets.mist.activeTextStyle.color,
+    color: jade ? mistJade : LyricPresets.mist.text.activeTextStyle.color,
     onPressed: onPressed,
     icon: const Icon(Icons.palette_outlined),
   );
@@ -85,7 +85,7 @@ class SpatialPlayer extends StatelessWidget {
     final bottom = compact ? 4.0 : 20.0 + extra;
     // Reserve the header and transport with 8px breathing room. In-flight
     // lyrics still pass behind the controls to the screen edges.
-    final padding = preset.padding
+    final padding = preset.layout.padding
         .resolve(Directionality.of(context))
         .copyWith(
           top: math.max(safe.top, margin) + 56,
@@ -94,7 +94,7 @@ class SpatialPlayer extends StatelessWidget {
               bottom +
               PlaybackControls.cameraInset(context, width, compact: compact),
         );
-    final lines = preset.camera.showLines;
+    final lines = preset.effects.camera.showLines;
     final jade = demo.usesJade(preset);
     final readingSize = Size(size.width, size.height - padding.vertical);
     final controls = SafeArea(
@@ -216,9 +216,12 @@ class SpatialPlayer extends StatelessWidget {
                   child: LyricView(
                     key: lyricViewKey,
                     controller: controller,
-                    preset: fitLyricText(preset, readingSize)
-                        .copyWith(padding: padding)
-                        .withOptions(camera: playbackCamera(preset, completed)),
+                    preset: fitLyricText(preset, readingSize).copyWith(
+                      layout: preset.layout.copyWith(padding: padding),
+                      effects: preset.effects.copyWith(
+                        camera: playbackCamera(preset, completed),
+                      ),
+                    ),
                     onLineTap: onLineTap,
                   ),
                 ),

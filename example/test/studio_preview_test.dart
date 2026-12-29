@@ -133,9 +133,9 @@ void main() {
         final view = tester.widget<LyricView>(find.byType(LyricView));
         expect(view.controller, same(parent));
         final preset = view.preset!;
-        expect(preset.wordEffects, item.preset.wordEffects);
-        expect(preset.edgeTransform, item.preset.edgeTransform);
-        expect(preset.camera, item.preset.camera);
+        expect(preset.motion.wordEffects, item.preset.motion.wordEffects);
+        expect(preset.effects.edgeTransform, item.preset.effects.edgeTransform);
+        expect(preset.effects.camera, item.preset.effects.camera);
         expect(preset.displayMode, item.preset.displayMode);
         expect(
           find.byKey(const ValueKey('open-spatial-player')),
@@ -191,14 +191,14 @@ void main() {
       await pumpMotion(tester);
       await Scrollable.ensureVisible(tester.element(clear), alignment: .5);
       await pumpMotion(tester);
-      expect(state.preset.distanceBlur.whenBrowsing, false);
+      expect(state.preset.effects.distanceBlur.whenBrowsing, false);
       expect(tester.widget<Switch>(clear).value, true);
       await tester.tap(clear);
       await tester.pump();
-      expect(state.preset.distanceBlur.whenBrowsing, true);
+      expect(state.preset.effects.distanceBlur.whenBrowsing, true);
       await tester.tap(clear);
       await tester.pump();
-      expect(state.preset.distanceBlur.whenBrowsing, false);
+      expect(state.preset.effects.distanceBlur.whenBrowsing, false);
       final float = find.byKey(const ValueKey('slider-floatPeriod'));
       await tester.scrollUntilVisible(
         float,
@@ -212,20 +212,20 @@ void main() {
       await tester.drag(float, const Offset(25, 0));
       await tester.pump();
       expect(
-        state.preset.wordEffects.floatPeriod,
-        isNot(LyricPresets.appleMusic.wordEffects.floatPeriod),
+        state.preset.motion.wordEffects.floatPeriod,
+        isNot(LyricPresets.appleMusic.motion.wordEffects.floatPeriod),
       );
       expect(
-        state.preset.wordEffects.lift,
-        LyricPresets.appleMusic.wordEffects.lift,
+        state.preset.motion.wordEffects.lift,
+        LyricPresets.appleMusic.motion.wordEffects.lift,
       );
       state.undo();
       await tester.pump();
       expect(
-        state.preset.wordEffects.floatPeriod,
-        LyricPresets.appleMusic.wordEffects.floatPeriod,
+        state.preset.motion.wordEffects.floatPeriod,
+        LyricPresets.appleMusic.motion.wordEffects.floatPeriod,
       );
-      expect(state.preset.distanceBlur.whenBrowsing, false);
+      expect(state.preset.effects.distanceBlur.whenBrowsing, false);
       if (size.width < 1180) {
         await tester.tap(find.byTooltip('关闭调节面板'));
         await pumpMotion(tester);

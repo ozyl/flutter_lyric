@@ -115,12 +115,18 @@ LyricDocument lines({int count = 30, Duration offset = Duration.zero}) =>
 
 const quietPreset = LyricPreset(
   countdown: LyricCountdown.none(),
-  textStyle:
-      TextStyle(fontFamily: 'Ahem', fontSize: 14, color: Color(0xFF808080)),
-  activeTextStyle: TextStyle(fontSize: 18, color: Color(0xFFFFFFFF)),
-  lineTransition: LyricLineTransition.none(),
-  scrollAnimation: LyricScrollAnimation.none(),
-  edgeFade: LyricEdgeFade.none(),
-  resumeDelay: null,
-  selectionSnapMode: LyricSelectionSnapMode.none,
+  text: LyricTextConfig(
+    textStyle:
+        TextStyle(fontFamily: 'Ahem', fontSize: 14, color: Color(0xFF808080)),
+    activeTextStyle: TextStyle(fontSize: 18, color: Color(0xFFFFFFFF)),
+  ),
+  motion: LyricMotionConfig(
+    lineTransition: LyricLineTransition.none(),
+    scrollAnimation: LyricScrollAnimation.none(),
+  ),
+  effects: LyricEffectsConfig(edgeFade: LyricEdgeFade.none()),
+  interaction: LyricInteractionConfig(
+    resumeDelay: null,
+    selectionSnapMode: LyricSelectionSnapMode.none,
+  ),
 );

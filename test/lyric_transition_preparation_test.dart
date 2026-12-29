@@ -68,7 +68,9 @@ void main() {
               LyricLine(start: const Duration(seconds: 4), text: 'unvisited'),
             ]),
             ResolvedPreset(
-                LyricPresets.appleMusic.copyWith(padding: EdgeInsets.zero),
+                LyricPresets.appleMusic.copyWith(
+                    layout: LyricPresets.appleMusic.layout
+                        .copyWith(padding: EdgeInsets.zero)),
                 direction: direction),
             const Size(120, 360));
         addTearDown(layout.dispose);
@@ -114,8 +116,9 @@ void main() {
                 text: content, start: Duration.zero, end: Duration(seconds: 4)),
           ]),
         ]),
-        ResolvedPreset(
-            LyricPresets.appleMusic.copyWith(padding: EdgeInsets.zero)),
+        ResolvedPreset(LyricPresets.appleMusic.copyWith(
+            layout: LyricPresets.appleMusic.layout
+                .copyWith(padding: EdgeInsets.zero))),
         const Size(120, 360));
     addTearDown(layout.dispose);
     final line = layout.wordLine(0, true);

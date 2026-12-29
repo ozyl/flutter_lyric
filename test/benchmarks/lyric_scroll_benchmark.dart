@@ -16,16 +16,22 @@ void main() {
   test('record a scrolling viewport near the end of long lyrics', () {
     const size = Size(400, 600);
     final style = LyricPresets.aurora.copyWith(
-      textStyle: const TextStyle(fontSize: 14, color: Colors.white70),
-      activeTextStyle: const TextStyle(fontSize: 16, color: Colors.white),
-      translationTextStyle:
-          const TextStyle(fontSize: 12, color: Colors.white70),
-      activeTranslationTextStyle: const TextStyle(color: Colors.white70),
-      lineSpacing: 26,
-      translationSpacing: 10,
-      padding: EdgeInsets.zero,
-      lineTransition: const LyricLineTransition.none(),
-      highlight: const LyricHighlight.none(),
+      text: LyricPresets.aurora.text.copyWith(
+        textStyle: const TextStyle(fontSize: 14, color: Colors.white70),
+        activeTextStyle: const TextStyle(fontSize: 16, color: Colors.white),
+        translationTextStyle:
+            const TextStyle(fontSize: 12, color: Colors.white70),
+        activeTranslationTextStyle: const TextStyle(color: Colors.white70),
+      ),
+      layout: LyricPresets.aurora.layout.copyWith(
+        lineSpacing: 26,
+        translationSpacing: 10,
+        padding: EdgeInsets.zero,
+      ),
+      motion: LyricPresets.aurora.motion
+          .copyWith(lineTransition: const LyricLineTransition.none()),
+      effects: LyricPresets.aurora.effects
+          .copyWith(highlight: const LyricHighlight.none()),
     );
     for (final count in [100, 1000, 5000]) {
       final layout = LyricLayout.compute(

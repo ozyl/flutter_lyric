@@ -44,8 +44,10 @@ class LyricScrollMotion {
   }
 
   double _delay(int index, int origin) => math
-      .min((index - origin).abs() * _preset.lineMotion.delay.inMicroseconds,
-          _preset.lineMotion.maxDelay.inMicroseconds)
+      .min(
+          (index - origin).abs() *
+              _preset.motion.lineMotion.delay.inMicroseconds,
+          _preset.motion.lineMotion.maxDelay.inMicroseconds)
       .toDouble();
 
   double _travelPosition(double delay) {
@@ -60,25 +62,27 @@ class LyricScrollMotion {
   double displacement(int index, double scrollY) {
     var result = 0.0;
     if (_travelDone != null) {
-      result += (scrollY - _travelPosition(_delay(index, _travelOrigin)))
-          .clamp(-_preset.lineMotion.maxLag, _preset.lineMotion.maxLag);
+      result += (scrollY - _travelPosition(_delay(index, _travelOrigin))).clamp(
+          -_preset.motion.lineMotion.maxLag, _preset.motion.lineMotion.maxLag);
     }
     result += (_residual[index] ?? 0) *
         (1 - Curves.easeOutCubic.transform(_settle.value));
-    if (_wave.value < 1 && _preset.lineMotion.waveDuration > Duration.zero) {
+    if (_wave.value < 1 &&
+        _preset.motion.lineMotion.waveDuration > Duration.zero) {
       final elapsed = _wave.value * (_wave.duration?.inMicroseconds ?? 0);
       final t = ((elapsed - _delay(index, _waveOrigin)) /
-              _preset.lineMotion.waveDuration.inMicroseconds)
+              _preset.motion.lineMotion.waveDuration.inMicroseconds)
           .clamp(0.0, 1.0);
       result += math.sin(t * math.pi * 2) *
           math.pow(1 - t, 2) *
-          _preset.lineMotion.waveAmplitude /
+          _preset.motion.lineMotion.waveAmplitude /
           (1 + (index - _waveOrigin).abs() * .12);
     }
     // Retargeted residuals must stay inside the finite culling margin even
     // when callers repeatedly seek with unusually long settling durations.
-    final limit =
-        2 * (_preset.lineMotion.maxLag + _preset.lineMotion.waveAmplitude);
+    final limit = 2 *
+        (_preset.motion.lineMotion.maxLag +
+            _preset.motion.lineMotion.waveAmplitude);
     return result.clamp(-limit, limit);
   }
 
@@ -96,7 +100,7 @@ class LyricScrollMotion {
     _residual
       ..clear()
       ..addAll(positions);
-    final duration = _preset.lineTransition.enterDuration;
+    final duration = _preset.motion.lineTransition.enterDuration;
     if (positions.isNotEmpty && _animate && duration > Duration.zero) {
       _settle.duration = duration;
       _settle.forward(from: 0);
@@ -107,13 +111,13 @@ class LyricScrollMotion {
 
   void startWave(int index) {
     if (!_animate ||
-        _preset.lineMotion.waveDuration == Duration.zero ||
-        _preset.lineMotion.waveAmplitude == 0) {
+        _preset.motion.lineMotion.waveDuration == Duration.zero ||
+        _preset.motion.lineMotion.waveAmplitude == 0) {
       return;
     }
     _waveOrigin = index;
-    _wave.duration =
-        _preset.lineMotion.waveDuration + _preset.lineMotion.maxDelay;
+    _wave.duration = _preset.motion.lineMotion.waveDuration +
+        _preset.motion.lineMotion.maxDelay;
     _wave.forward(from: 0);
   }
 
@@ -158,7 +162,7 @@ class LyricScrollMotion {
         .clamp(position.minScrollExtent, position.maxScrollExtent)
         .toDouble();
     final distance = (target - position.pixels).abs();
-    final animation = _preset.scrollAnimation.resolve(distance);
+    final animation = _preset.motion.scrollAnimation.resolve(distance);
     if (animation.duration.isNegative) {
       throw ArgumentError('Scroll duration must be non-negative.');
     }
@@ -167,8 +171,8 @@ class LyricScrollMotion {
     // short stagger. Jump instead, discarding the interrupted motion's lag.
     if (!animate ||
         !_animate ||
-        (_preset.jumpScrollThreshold != null &&
-            distance > viewportHeight * _preset.jumpScrollThreshold!) ||
+        (_preset.motion.jumpScrollThreshold != null &&
+            distance > viewportHeight * _preset.motion.jumpScrollThreshold!) ||
         animation.duration == Duration.zero) {
       _residual.clear();
       _settle.value = 1;
@@ -180,7 +184,7 @@ class LyricScrollMotion {
     _travelFrom = position.pixels;
     _travelTo = target;
     _travelSpec = animation;
-    _travel.duration = animation.duration + _preset.lineMotion.maxDelay;
+    _travel.duration = animation.duration + _preset.motion.lineMotion.maxDelay;
     final done = Completer<void>();
     _travelDone = done;
     // Completion is shared with cancellation through _travelDone.

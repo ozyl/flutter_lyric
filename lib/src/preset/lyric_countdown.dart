@@ -6,7 +6,7 @@ enum LyricCountdownDirection { startToEnd, leftToRight, rightToLeft }
 
 /// Optional countdown before the first lyric and between timed lyric lines.
 /// Times are measured on the offset-corrected lyric timeline.
-class LyricCountdown extends PresetValue {
+final class LyricCountdown extends PresetValue {
   final bool enabled;
 
   /// Number of dots sharing [dotDuration] equally.

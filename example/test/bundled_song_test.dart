@@ -311,7 +311,10 @@ void main() {
           .state;
       const countdown = LyricCountdown();
       state.update(
-        state.preset.copyWith(layoutMode: layoutMode, countdown: countdown),
+        state.preset.copyWith(
+          layout: state.preset.layout.copyWith(layoutMode: layoutMode),
+          countdown: countdown,
+        ),
       );
       final view = tester
           .renderObject<RenderLyricViewport>(find.byType(LyricViewport))
@@ -334,7 +337,10 @@ void main() {
         expect(frame.nextIndex, index);
         expect(
           frame.rect.center.dy,
-          closeTo(state.preset.activeAnchor.resolve(view.size.height), .01),
+          closeTo(
+            state.preset.layout.activeAnchor.resolve(view.size.height),
+            .01,
+          ),
         );
         expect(
           frame.rect.bottom + countdown.spacing,
@@ -370,7 +376,11 @@ void main() {
       final state = tester
           .widget<PresetGallery>(find.byType(PresetGallery))
           .state;
-      state.update(state.preset.copyWith(lineSpacing: 47));
+      state.update(
+        state.preset.copyWith(
+          layout: state.preset.layout.copyWith(lineSpacing: 47),
+        ),
+      );
       final draft = state.preset;
       const target = Duration(seconds: 40);
       controls(tester).onSeek(target);
@@ -655,7 +665,7 @@ void main() {
     expect(view, paints..line());
     await tester.pump(const Duration(milliseconds: 400));
     expect(view, isNot(paints..line()));
-    expect(state.preset.camera.showLines, isTrue);
+    expect(state.preset.effects.camera.showLines, isTrue);
     expect(player.playing, isTrue);
     expect(controls(tester).playing, isFalse);
     expect(completed(), isTrue);
@@ -752,10 +762,10 @@ void main() {
         .state;
     final aurora = state.catalog.singleWhere((item) => item.id == 'aurora');
     final curved = state.catalog.singleWhere((item) => item.id == 'curved-3d');
-    final curve = curved.preset.edgeTransform;
+    final curve = curved.preset.effects.edgeTransform;
     const pitch = LyricEdgeTransform(rotateX: 45);
     LyricEdgeTransform previewTransform() =>
-        tester.widget<LyricView>(lyrics).preset!.edgeTransform;
+        tester.widget<LyricView>(lyrics).preset!.effects.edgeTransform;
     void expectPreview(LyricEdgeTransform transform, {required bool onLeft}) {
       expect(
         tester.getCenter(lyrics).dx,
@@ -789,7 +799,11 @@ void main() {
     await tester.pump();
     expect(tester.getSize(lyrics).width, greaterThan(width));
     state.select(aurora);
-    state.update(state.preset.withOptions(edgeTransform: pitch));
+    state.update(
+      state.preset.copyWith(
+        effects: state.preset.effects.copyWith(edgeTransform: pitch),
+      ),
+    );
     await pumpStudio(tester);
     expectPreview(pitch, onLeft: false);
     await swapSides();
@@ -814,7 +828,11 @@ void main() {
     // Compare with flat lyrics at the same width on the 3D preset.
     final before = tester.getSize(lyrics);
     state.update(
-      state.preset.withOptions(edgeTransform: const LyricEdgeTransform()),
+      state.preset.copyWith(
+        effects: state.preset.effects.copyWith(
+          edgeTransform: const LyricEdgeTransform(),
+        ),
+      ),
     );
     await tester.pump();
     expect(stageCover, findsOneWidget);
@@ -844,8 +862,11 @@ void main() {
       );
       await tester.pump();
       final bounds = tester.getRect(lyrics);
-      final mirrored = curved.preset.edgeTransform.mirrored();
-      expect(tester.widget<LyricView>(lyrics).preset!.edgeTransform, mirrored);
+      final mirrored = curved.preset.effects.edgeTransform.mirrored();
+      expect(
+        tester.widget<LyricView>(lyrics).preset!.effects.edgeTransform,
+        mirrored,
+      );
 
       state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
       await tester.pump();
@@ -856,7 +877,10 @@ void main() {
       state.select(curved);
       await tester.pump();
       expect(tester.getRect(lyrics), bounds);
-      expect(tester.widget<LyricView>(lyrics).preset!.edgeTransform, mirrored);
+      expect(
+        tester.widget<LyricView>(lyrics).preset!.effects.edgeTransform,
+        mirrored,
+      );
       expect(state.preset, same(curved.preset));
       expect(state.canUndo, isFalse);
       expect(player.assets, hasLength(1));
@@ -875,13 +899,15 @@ void main() {
       await pumpStudio(tester);
       await tester.tap(find.byKey(const ValueKey('swap-preview-sides')));
       final cover = find.byKey(const ValueKey('preview-cover'));
-      final draft = state.preset.withOptions(
-        edgeTransform: const LyricEdgeTransform(
-          rotateX: 45,
-          rotateY: 32,
-          rotateZ: -12,
-          offsetX: 24,
-          scale: .55,
+      final draft = state.preset.copyWith(
+        effects: state.preset.effects.copyWith(
+          edgeTransform: const LyricEdgeTransform(
+            rotateX: 45,
+            rotateY: 32,
+            rotateZ: -12,
+            offsetX: 24,
+            scale: .55,
+          ),
         ),
       );
       state.update(draft);
@@ -889,7 +915,7 @@ void main() {
       expect(cover, findsOneWidget);
       final view = tester.widget<LyricView>(find.byType(LyricView));
       expect(
-        view.preset!.edgeTransform,
+        view.preset!.effects.edgeTransform,
         const LyricEdgeTransform(
           rotateX: 45,
           rotateY: -32,
@@ -901,15 +927,21 @@ void main() {
       expect(state.preset, same(draft));
       state.select(state.catalog.singleWhere((item) => item.id == 'aurora'));
       state.update(
-        state.preset.withOptions(
-          edgeTransform: const LyricEdgeTransform(rotateY: -16),
+        state.preset.copyWith(
+          effects: state.preset.effects.copyWith(
+            edgeTransform: const LyricEdgeTransform(rotateY: -16),
+          ),
         ),
       );
       await pumpStudio(tester);
       expect(cover, findsOneWidget);
       state.beginGesture();
       state.update(
-        state.preset.withOptions(edgeTransform: const LyricEdgeTransform()),
+        state.preset.copyWith(
+          effects: state.preset.effects.copyWith(
+            edgeTransform: const LyricEdgeTransform(),
+          ),
+        ),
       );
       await tester.pump();
       expect(cover, findsOneWidget);
@@ -1091,7 +1123,11 @@ void main() {
       final state = tester
           .widget<PresetGallery>(find.byType(PresetGallery))
           .state;
-      state.update(state.preset.copyWith(lineSpacing: 41));
+      state.update(
+        state.preset.copyWith(
+          layout: state.preset.layout.copyWith(lineSpacing: 41),
+        ),
+      );
       final draft = state.preset;
       await tester.tap(find.text('动效'));
       await tester.tap(find.byKey(const ValueKey('timing-mode')));

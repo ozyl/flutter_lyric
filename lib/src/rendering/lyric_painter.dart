@@ -213,7 +213,7 @@ class _ParagraphPainter {
     int index,
     TextPainter painter,
   ) {
-    if (!style.preset.lineTransition.enabled) {
+    if (!style.preset.motion.lineTransition.enabled) {
       return 0;
     }
     final transX = style.contentOffsetX(0, painter.width);
@@ -264,7 +264,7 @@ class _ParagraphPainter {
 
     final painter = isActive ? metric.activeTextPainter : metric.textPainter;
     double? activity = row?.visual.activity;
-    if (activity == null && style.preset.lineTransition.enabled) {
+    if (activity == null && style.preset.motion.lineTransition.enabled) {
       if (index == switchState.enterIndex) {
         activity = switchState.enterAnimationValue;
       } else if (index == switchState.exitIndex) {
@@ -278,17 +278,17 @@ class _ParagraphPainter {
         baseStyle,
         style.selectedTextColor,
         isSelecting &&
-            (!layout.fixed || style.preset.selectedTextColor != null),
+            (!layout.fixed || style.preset.text.selectedTextColor != null),
         isInAnchorArea,
         _transitionColor(style.textStyle, style.activeTextStyle, activity));
-    final effects = style.preset.wordEffects;
-    final hasHighlight = style.preset.highlight.enabled;
+    final effects = style.preset.motion.wordEffects;
+    final hasHighlight = style.preset.effects.highlight.enabled;
     final canHighlight = hasHighlight &&
         highlightOpacity > 0 &&
         (row != null ||
             isActive ||
             (index == switchState.exitIndex &&
-                style.preset.lineTransition.enabled));
+                style.preset.motion.lineTransition.enabled));
     final useWordPainter = row != null &&
         highlightOpacity > 0 &&
         row.layout.usesWordPainter(index);
@@ -329,15 +329,15 @@ class _ParagraphPainter {
         row?.stableHighlight == true &&
         highlightOpacity == 1 &&
         highlightWidth == double.infinity &&
-        style.preset.highlight.color != null &&
+        style.preset.effects.highlight.color != null &&
         baseStyle.foreground == null) {
       // Reuse a single colored paragraph across frames.
       _applyColor(painter, baseStyle,
-          Color.alphaBlend(style.preset.highlight.color!, targetColor));
+          Color.alphaBlend(style.preset.effects.highlight.color!, targetColor));
       painter.paint(canvas, Offset.zero);
     } else if (drawHighlighted) {
       _drawHighlightedText(
-        style.preset.highlight,
+        style.preset.effects.highlight,
         canvas,
         isActive ? metric.activeMaskPainter : metric.textMaskPainter,
         isActive ? metric.activeMetrics : metric.metrics,
@@ -366,7 +366,7 @@ class _ParagraphPainter {
           style.selectedTranslationTextColor,
           isSelecting &&
               (!layout.fixed ||
-                  style.preset.selectedTranslationTextColor != null),
+                  style.preset.text.selectedTranslationTextColor != null),
           isInAnchorArea,
           _transitionColor(normal, active, activity));
       _applyColor(
@@ -380,7 +380,7 @@ class _ParagraphPainter {
               0,
               mainHeight +
                   effects.floatAmplitude +
-                  style.preset.translationSpacing));
+                  style.preset.layout.translationSpacing));
       canvas.restore();
     }
   }

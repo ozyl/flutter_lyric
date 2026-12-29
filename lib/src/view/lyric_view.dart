@@ -11,11 +11,11 @@ import 'lyric_viewport.dart';
 
 /// A lyric viewport. Size it with normal Flutter layout widgets. A preset
 /// switches appearance, interaction and presentation builders together.
-class LyricView extends StatefulWidget {
+base class LyricView extends StatefulWidget {
   final LyricController controller;
   final LyricPreset? preset;
   final Object? viewId;
-  final Widget Function(BuildContext context, Widget lyrics)? _sceneBuilder;
+  final Widget Function(BuildContext context, Widget lyrics)? sceneBuilder;
   final ValueChanged<LyricLineDetails>? onLineTap;
   final ValueChanged<LyricLineDetails?>? onSelectionChanged;
   final ValueChanged<bool>? onFollowChanged;
@@ -24,26 +24,19 @@ class LyricView extends StatefulWidget {
   /// and controls. Include the supplied child once with bounded width and
   /// height. Spatial lines fill the scene while gestures stay local to it.
   const LyricView(
-      {Key? key,
+      {super.key,
       required this.controller,
       this.preset,
       this.viewId,
-      Widget Function(BuildContext context, Widget lyrics)? sceneBuilder,
+      this.sceneBuilder,
       this.onLineTap,
       this.onSelectionChanged,
-      this.onFollowChanged})
-      : _sceneBuilder = sceneBuilder,
-        super(key: key);
+      this.onFollowChanged});
   @override
-  State<LyricView> createState() => _LyricViewState(runtimeType);
+  State<LyricView> createState() => _LyricViewState();
 }
 
 class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
-  _LyricViewState(this._ownerType);
-
-  // An external 'implements LyricView' may delegate createState to us.
-  // That widget implements the public interface only, with no private fields.
-  final Type _ownerType;
   final EdgeFade _fade = EdgeFade();
   final Object _automaticId = Object();
   // Keep the Scrollable and its position when a scene reparents the viewport.
@@ -92,8 +85,8 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
         enabled: TickerMode.of(context),
         disableAnimations:
             MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-    final canScroll =
-        preset.interactive && preset.displayMode == LyricDisplayMode.scrollable;
+    final canScroll = preset.interaction.interactive &&
+        preset.displayMode == LyricDisplayMode.scrollable;
     Widget presentation(bool foreground) => ValueListenableBuilder<int>(
           valueListenable: _session.presentation,
           builder: (context, _, __) {
@@ -120,7 +113,7 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
         onPointerSignal: _session.pointerSignal,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: preset.interactive
+          onTapUp: preset.interaction.interactive
               ? (details) => _session.tapAt(details.localPosition)
               : null,
           child: NotificationListener<ScrollNotification>(
@@ -128,7 +121,7 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
             child: LyricEdgeMask(
                 fade: EdgeFade.perRow(preset, _session.reduceMotion)
                     ? const LyricEdgeFade.none()
-                    : preset.edgeFade,
+                    : preset.effects.edgeFade,
                 cache: _fade,
                 child: Scrollable(
                     // A reused Scrollable carries its drag or fling into a
@@ -145,8 +138,7 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
       )),
       Positioned.fill(child: presentation(true)),
     ]);
-    final scene =
-        widget.runtimeType == _ownerType ? widget._sceneBuilder : null;
+    final scene = widget.sceneBuilder;
     _session.paintLinesInScene = scene != null;
     if (scene == null) return viewport;
     final spatial = _session.spatialScene;

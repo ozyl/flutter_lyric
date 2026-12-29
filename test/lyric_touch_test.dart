@@ -10,8 +10,10 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            selectionSnapMode: LyricSelectionSnapMode.onDragPause,
-            selectionSnapDelay: const Duration(milliseconds: 100))));
+            interaction: quietPreset.interaction.copyWith(
+          selectionSnapMode: LyricSelectionSnapMode.onDragPause,
+          selectionSnapDelay: const Duration(milliseconds: 100),
+        ))));
     await tester.pumpAndSettle();
     final gesture =
         await tester.startGesture(tester.getCenter(find.byType(LyricView)));
@@ -55,7 +57,9 @@ void main() {
     final selections = <int?>[];
     final follows = <bool>[];
     await tester.pumpWidget(host(controller,
-        preset: quietPreset.copyWith(resumeDelay: const Duration(seconds: 1)),
+        preset: quietPreset.copyWith(
+            interaction: quietPreset.interaction
+                .copyWith(resumeDelay: const Duration(seconds: 1))),
         onSelectionChanged: (line) => selections.add(line?.index),
         onFollowChanged: follows.add));
     await tester.pumpAndSettle();
@@ -81,8 +85,10 @@ void main() {
         final controller = LyricController(document: lines());
         addTearDown(controller.dispose);
         final preset = LyricPresets.aurora.copyWith(
-            clearResumeDelay: true,
-            selectionSnapMode: LyricSelectionSnapMode.none);
+            interaction: LyricPresets.aurora.interaction.copyWith(
+          clearResumeDelay: true,
+          selectionSnapMode: LyricSelectionSnapMode.none,
+        ));
         late Future<void> latest;
         var fired = false;
         void interrupt() {
@@ -119,8 +125,8 @@ void main() {
                     selected ?? 0,
                     0,
                     selected == null
-                        ? preset.activeAnchor
-                        : preset.selectionAnchor),
+                        ? preset.layout.activeAnchor
+                        : preset.layout.selectionAnchor),
                 .01));
       });
     }
@@ -310,7 +316,9 @@ void main() {
     addTearDown(controller.dispose);
     final taps = <LyricLineDetails>[];
     await tester.pumpWidget(host(controller,
-        preset: quietPreset.copyWith(resumeOnTap: false), onLineTap: taps.add));
+        preset: quietPreset.copyWith(
+            interaction: quietPreset.interaction.copyWith(resumeOnTap: false)),
+        onLineTap: taps.add));
     await tester.pumpAndSettle();
     final state = session(tester);
     await controller.scrollToLine(20, animate: false);
@@ -341,9 +349,11 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            selectionSnapMode: LyricSelectionSnapMode.afterScroll,
-            selectionSnapDelay: const Duration(seconds: 2),
-            resumeDelay: const Duration(milliseconds: 100))));
+            interaction: quietPreset.interaction.copyWith(
+          selectionSnapMode: LyricSelectionSnapMode.afterScroll,
+          selectionSnapDelay: const Duration(seconds: 2),
+          resumeDelay: const Duration(milliseconds: 100),
+        ))));
     await tester.pumpAndSettle();
     await controller.scrollToLine(10, animate: false);
     await tester.pump(const Duration(milliseconds: 110));
@@ -358,8 +368,10 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-            selectionSnapMode: LyricSelectionSnapMode.afterScroll,
-            selectionSnapDelay: const Duration(milliseconds: 100))));
+            interaction: quietPreset.interaction.copyWith(
+          selectionSnapMode: LyricSelectionSnapMode.afterScroll,
+          selectionSnapDelay: const Duration(milliseconds: 100),
+        ))));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(LyricView), const Offset(0, -73));
     await tester.pumpAndSettle();

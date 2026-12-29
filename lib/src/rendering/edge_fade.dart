@@ -7,10 +7,10 @@ import '../preset/lyric_preset.dart';
 
 class EdgeFade {
   static bool perRow(LyricPreset preset, bool reduceMotion) =>
-      preset.edgeTransform.rotateFade &&
-      preset.edgeFade.enabled &&
+      preset.effects.edgeTransform.rotateFade &&
+      preset.effects.edgeFade.enabled &&
       preset.hasPerspective &&
-      preset.edgeTransform.rotateZ != 0 &&
+      preset.effects.edgeTransform.rotateZ != 0 &&
       !reduceMotion;
 
   Rect? _bounds;

@@ -36,9 +36,10 @@ void main() {
           child: host(controller,
               direction: direction,
               preset: quietPreset.copyWith(
-                  contentAlignment: LyricContentAlignment.start,
-                  padding:
-                      const EdgeInsetsDirectional.only(start: 30, end: 10)))));
+                  layout: quietPreset.layout.copyWith(
+                contentAlignment: LyricContentAlignment.start,
+                padding: const EdgeInsetsDirectional.only(start: 30, end: 10),
+              )))));
       await tester.pumpAndSettle();
     }
 
@@ -115,13 +116,26 @@ void main() {
     expect(preset.copyWith().hashCode, preset.hashCode);
     expect(preset.copyWith(emptyBuilder: null).emptyBuilder, same(builder));
     expect(preset.copyWith(clearEmptyBuilder: true).emptyBuilder, isNull);
-    expect(preset.copyWith(clearResumeDelay: true).resumeDelay, isNull);
     expect(
-        () => preset.copyWith(emptyBuilder: builder, clearEmptyBuilder: true),
+        preset
+            .copyWith(
+                interaction:
+                    preset.interaction.copyWith(clearResumeDelay: true))
+            .interaction
+            .resumeDelay,
+        isNull);
+    expect(
+        () => preset.copyWith(
+              emptyBuilder: builder,
+              clearEmptyBuilder: true,
+            ),
         throwsArgumentError);
     expect(
-        () =>
-            preset.copyWith(resumeDelay: Duration.zero, clearResumeDelay: true),
+        () => preset.copyWith(
+                interaction: preset.interaction.copyWith(
+              resumeDelay: Duration.zero,
+              clearResumeDelay: true,
+            )),
         throwsArgumentError);
     final durations = <double, Duration>{
       100: const Duration(seconds: 1),

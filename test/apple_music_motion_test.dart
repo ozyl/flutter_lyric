@@ -164,7 +164,7 @@ void main() {
   });
 
   test('fully highlighted Apple Music phrases float together', () {
-    final effects = LyricPresets.appleMusic.wordEffects;
+    final effects = LyricPresets.appleMusic.motion.wordEffects;
     var maxSpread = 0.0;
     // Once the word lift has settled, only float separates the baselines.
     for (var ms = 0; ms < 30000; ms += 32) {

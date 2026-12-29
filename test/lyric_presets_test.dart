@@ -13,9 +13,12 @@ void main() {
     expect(session(tester).preset, same(LyricPresets.aurora));
 
     final custom = LyricPresets.moss.copyWith(
-        activeTextStyle:
-            LyricPresets.moss.activeTextStyle.copyWith(fontSize: 36),
-        activeAnchor: const LyricAnchor.fraction(.25));
+      text: LyricPresets.moss.text.copyWith(
+          activeTextStyle:
+              LyricPresets.moss.text.activeTextStyle.copyWith(fontSize: 36)),
+      layout: LyricPresets.moss.layout
+          .copyWith(activeAnchor: const LyricAnchor.fraction(.25)),
+    );
     await tester.pumpWidget(host(controller, preset: custom));
     controller.setPosition(const Duration(seconds: 5));
     await tester.pumpAndSettle();
@@ -24,28 +27,31 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  const spatial = LyricPreset.configured(
-      LyricPreset(
-        displayMode: LyricDisplayMode.activeLine,
-      ),
-      camera: LyricCamera.spatial());
+  const spatial = LyricPreset(
+    displayMode: LyricDisplayMode.activeLine,
+    effects: LyricEffectsConfig(camera: LyricCamera.spatial()),
+  );
 
   test('background lines can be hidden without disabling the camera', () {
     expect(spatial.hasCamera, isTrue);
-    expect(spatial.camera.showLines, isTrue);
+    expect(spatial.effects.camera.showLines, isTrue);
     expect(spatial.hasPerspective, isFalse);
 
-    final plain =
-        spatial.withOptions(camera: spatial.camera.copyWith(showLines: false));
+    final plain = spatial.copyWith(
+        effects: spatial.effects.copyWith(
+            camera: spatial.effects.camera.copyWith(showLines: false)));
     expect(plain, isNot(spatial));
     expect(plain.hasCamera, isTrue);
-    expect(plain.camera, const LyricCamera.spatial(showLines: false));
+    expect(plain.effects.camera, const LyricCamera.spatial(showLines: false));
     expect(plain.copyWith(), plain);
     expect(plain.copyWith().hashCode, plain.hashCode);
-    expect(plain.withOptions(camera: plain.camera.copyWith(showLines: true)),
+    expect(
+        plain.copyWith(
+            effects: plain.effects.copyWith(
+                camera: plain.effects.camera.copyWith(showLines: true))),
         spatial);
     const color = Color(0xFF90E9EE);
-    final camera = spatial.camera;
+    final camera = spatial.effects.camera;
     for (final styled in [
       camera.copyWith(lineColor: color),
       camera.copyWith(lineWidthFactor: .5),
@@ -66,13 +72,17 @@ void main() {
 
   test('Camera motion is opt-in and only applies to single-line display', () {
     const off = LyricCamera.none();
-    expect(const LyricPreset().camera, off);
+    expect(const LyricPreset().effects.camera, off);
     expect(LyricPresets.cinema.hasCamera, isFalse);
     expect(off.copyWith(showLines: true), off);
-    expect(spatial.withOptions(camera: off).hasCamera, isFalse);
+    expect(
+        spatial
+            .copyWith(effects: spatial.effects.copyWith(camera: off))
+            .hasCamera,
+        isFalse);
     final list = spatial.copyWith(displayMode: LyricDisplayMode.scrollable);
     expect(list.hasCamera, isFalse);
-    expect(list.camera, const LyricCamera.spatial());
+    expect(list.effects.camera, const LyricCamera.spatial());
   });
 
   for (final entry in const {
@@ -89,7 +99,7 @@ void main() {
     test('${entry.key} enables dots adapted to its spacing and accent', () {
       expect(preset.countdown.enabled, isTrue);
       expect(preset.countdown.color, isNotNull);
-      expect(preset.countdown.spacing, preset.lineSpacing);
+      expect(preset.countdown.spacing, preset.layout.lineSpacing);
     });
     testWidgets('${entry.key} wraps and follows on resize', (tester) async {
       final controller = LyricController()

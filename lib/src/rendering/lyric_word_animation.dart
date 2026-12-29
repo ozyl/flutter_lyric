@@ -29,12 +29,12 @@ class LyricWordAnimation {
 
   void configure(ResolvedPreset style, {required bool animate}) {
     _style = style;
-    final effects = style.preset.wordEffects;
+    final effects = style.preset.motion.wordEffects;
     _enabled = animate &&
         effects.floatAmplitude > 0 &&
         effects.floatPeriod > Duration.zero &&
         (effects.floatMode == LyricFloatMode.all ||
-            style.preset.highlight.enabled);
+            style.preset.effects.highlight.enabled);
   }
 
   bool get enabled => _enabled;
@@ -60,8 +60,8 @@ class LyricWordAnimation {
     _checkedNext = next;
     if (!current.fixed ||
         !current.contains(next) ||
-        !preset.highlight.enabled ||
-        preset.highlight.gradient != null ||
+        !preset.effects.highlight.enabled ||
+        preset.effects.highlight.gradient != null ||
         !cache.supported) {
       return;
     }
@@ -85,7 +85,8 @@ class LyricWordAnimation {
       _checkedNext = null;
       return;
     }
-    cache.get(line, _style.devicePixelRatio, transition: preset.lineTransition);
+    cache.get(line, _style.devicePixelRatio,
+        transition: preset.motion.lineTransition);
   }
 
   double lift(int line, int character, LyricWordLine? words, double activity,
@@ -93,18 +94,19 @@ class LyricWordAnimation {
     if (!_enabled || activity <= 0) return 0;
     final preset = _style.preset;
     var amount = 1.0;
-    if (preset.wordEffects.floatMode == LyricFloatMode.highlighted) {
+    if (preset.motion.wordEffects.floatMode == LyricFloatMode.highlighted) {
       if (words == null || character >= words.characters.length) return 0;
       amount = words.segments.isEmpty
           ? 1
-          : words.characters[character]
-              .highlightProgress(position, preset.highlight.tailFadeWidth);
+          : words.characters[character].highlightProgress(
+              position, preset.effects.highlight.tailFadeWidth);
       if (amount == 0) return 0;
     }
-    final wave = _style.mist?.wave(position, preset.wordEffects, character) ??
-        lyricCharacterFloat(_elapsed, preset.wordEffects.floatPeriod,
-            preset.wordEffects.floatStagger, character, line);
-    return preset.wordEffects.floatAmplitude * activity * amount * wave;
+    final wave =
+        _style.mist?.wave(position, preset.motion.wordEffects, character) ??
+            lyricCharacterFloat(_elapsed, preset.motion.wordEffects.floatPeriod,
+                preset.motion.wordEffects.floatStagger, character, line);
+    return preset.motion.wordEffects.floatAmplitude * activity * amount * wave;
   }
 
   void dispose() {

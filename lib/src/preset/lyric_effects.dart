@@ -2,11 +2,13 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'value.dart';
 
+part 'mist_transition.dart';
+
 enum LyricDisplayMode { scrollable, activeLine }
 
 /// Camera motion for [LyricDisplayMode.activeLine]. The lyrics and optional
 /// spatial lines share a viewpoint that follows the playback position.
-class LyricCamera extends PresetValue {
+final class LyricCamera extends PresetValue {
   final bool enabled;
   final bool showLines;
 
@@ -76,7 +78,7 @@ class LyricCamera extends PresetValue {
 
 /// The cylinder and Y rotation affect the entire scrolling view. The other
 /// values reach their full effect half a viewport from the anchor.
-class LyricEdgeTransform extends PresetValue {
+final class LyricEdgeTransform extends PresetValue {
   /// Roll lyrics around a horizontal axis. Zero is flat. Values up to 2
   /// increase the foreshortening. In a list, 1 matches the cylinder diameter
   /// to the viewport height. In [LyricDisplayMode.activeLine], each paragraph
@@ -170,7 +172,7 @@ enum LyricSelectionSnapMode { none, afterScroll, onDragPause }
 enum LyricAnchorTarget { mainText, translationText, lineCenter }
 
 /// Vertical position in the viewport and the part of a lyric aligned to it.
-class LyricAnchor extends PresetValue {
+final class LyricAnchor extends PresetValue {
   final double position;
   final bool isFraction;
   final LyricAnchorTarget target;
@@ -191,7 +193,7 @@ class LyricAnchor extends PresetValue {
 }
 
 /// The played portion of a line. A gradient and a solid color are exclusive.
-class LyricHighlight extends PresetValue {
+final class LyricHighlight extends PresetValue {
   final Color? color;
   final LinearGradient? gradient;
   final double tailFadeWidth;
@@ -215,7 +217,7 @@ class LyricHighlight extends PresetValue {
 }
 
 /// Top/bottom fade distances. Overlapping fades are reduced proportionally.
-class LyricEdgeFade extends PresetValue {
+final class LyricEdgeFade extends PresetValue {
   final double top;
   final double bottom;
   final bool isFraction;
@@ -253,7 +255,7 @@ class LyricEdgeFade extends PresetValue {
   List<Object?> get values => [top, bottom, isFraction, enabled];
 }
 
-class LyricAnimation extends PresetValue {
+final class LyricAnimation extends PresetValue {
   final Duration duration;
   final Curve curve;
   const LyricAnimation(
@@ -265,7 +267,7 @@ class LyricAnimation extends PresetValue {
 typedef LyricScrollAnimationResolver = LyricAnimation Function(double distance);
 
 /// Resolves a scroll animation from an absolute distance in logical pixels.
-class LyricScrollAnimation extends PresetValue {
+final class LyricScrollAnimation extends PresetValue {
   final Duration duration;
   final Curve curve;
   final Map<double, Duration> durations;
@@ -338,7 +340,7 @@ enum LyricLayoutMode { dualStyle, fixed }
 
 /// A paint transform, in logical pixels. Scale is applied around the content
 /// alignment pivot, then offset; opacity and blur apply to the entire entry.
-class LyricLineVisualState extends PresetValue {
+final class LyricLineVisualState extends PresetValue {
   final Offset offset;
   final double scale;
   final double opacity;
@@ -394,7 +396,7 @@ typedef LyricLineTransitionResolver = LyricLineVisualState Function(
 
 /// Inactive-state modifiers. Composition adds offsets, multiplies scale and
 /// opacity, and combines Gaussian blur by sqrt(sum(sigma²)), independent of order.
-class LyricLineEffect extends PresetValue {
+final class LyricLineEffect extends PresetValue {
   final Offset offset;
   final double scale;
   final double opacity;
@@ -425,7 +427,7 @@ class LyricLineEffect extends PresetValue {
   List<Object?> get values => [offset, scale, opacity, blurSigma];
 }
 
-class LyricLineTransition extends PresetValue {
+final class LyricLineTransition extends PresetValue {
   final bool enabled;
   final Duration enterDuration;
   final Duration exitDuration;
@@ -565,7 +567,7 @@ class LyricLineTransition extends PresetValue {
 
 /// Relative row movement layered over list scrolling. Zero lag/delay is
 /// synchronous; lag with a delay staggers rows; amplitude adds a damped wave.
-class LyricLineMotion extends PresetValue {
+final class LyricLineMotion extends PresetValue {
   final Duration delay;
   final Duration maxDelay;
   final Duration waveDuration;
@@ -593,7 +595,7 @@ enum LyricFloatMode {
   all,
 }
 
-class LyricWordEffects extends PresetValue {
+final class LyricWordEffects extends PresetValue {
   final double lift;
   final Duration liftDuration;
   final double floatAmplitude;
@@ -625,7 +627,7 @@ class LyricWordEffects extends PresetValue {
       ];
 }
 
-class LyricDistanceBlur extends PresetValue {
+final class LyricDistanceBlur extends PresetValue {
   final double maxSigma;
   final double sigmaPerLine;
   final bool whenBrowsing;

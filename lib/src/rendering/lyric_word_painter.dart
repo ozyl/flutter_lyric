@@ -3,8 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter/rendering.dart' show Matrix4;
 import '../compat/painting.dart';
-import '../preset/lyric_preset.dart';
-import '../preset/mist_transition.dart';
+import '../preset/lyric_effects.dart';
 import 'lyric_paint_source.dart';
 import 'lyric_word_layout.dart';
 import 'lyric_word_raster.dart';
@@ -36,7 +35,7 @@ class LyricWordPainter {
     }
     final segments = line.segments;
     if (segments.isEmpty) {
-      if (!source.preset.highlight.enabled) {
+      if (!source.preset.effects.highlight.enabled) {
         line.text.paint(canvas, Offset.zero);
         return;
       }
@@ -94,7 +93,7 @@ class LyricWordPainter {
   // Word clips include extra room for overhang. Only the unpadded paragraph
   // defines the color field, regardless of timing, wrapping or lift.
   Paint? _gradientPaint(LyricWordLine line, double activity) {
-    final gradient = source.preset.highlight.gradient;
+    final gradient = source.preset.effects.highlight.gradient;
     if (gradient == null || line.text.size.isEmpty) return null;
     final active = activity == 1
         ? gradient
@@ -119,7 +118,7 @@ class LyricWordPainter {
     final characters = line.characters;
     final untimedLine = line.segments.isEmpty;
     final position = source.positionFor(index);
-    final highlight = source.preset.highlight;
+    final highlight = source.preset.effects.highlight;
     final base = baseColor ??
         line.style.text.foreground?.color ??
         line.style.text.color ??
@@ -133,12 +132,13 @@ class LyricWordPainter {
     // Mist floats the whole lyric, even when there is no highlight. Cache
     // the original ink (including color emoji) instead of recoloring a mask.
     final plainMist = !highlight.enabled &&
-        source.preset.lineTransition is MistTransition &&
+        source.preset.motion.lineTransition is MistTransition &&
         line.style.text.foreground == null &&
         line.style.text.color == base;
     var raster = plainMist || (highlight.enabled && highlight.gradient == null)
         ? rasterCache?.get(line, pixelRatio,
-            originalColors: plainMist, transition: source.preset.lineTransition)
+            originalColors: plainMist,
+            transition: source.preset.motion.lineTransition)
         : null;
     // Even a tightly clipped paragraph may cause the engine to rasterize
     // new glyphs at each transition scale. At full size keep native text for
@@ -311,7 +311,7 @@ class LyricWordPainter {
       if (segment == null || progress >= 1) {
         canvas.drawRect(bounds, gradient);
       } else {
-        final tail = source.preset.highlight.tailFadeWidth;
+        final tail = source.preset.effects.highlight.tailFadeWidth;
         var remaining = progress * (segment.highlightWidth + tail);
         for (var i = 0; i < segment.boxes.length; i++) {
           final box = segment.boxes[i];
@@ -379,7 +379,7 @@ class LyricWordPainter {
   // a second color group or a third layer for the trailing fade.
   void _solidColors(Canvas canvas, LyricWordSegment? segment, Rect bounds,
       Color base, double progress, double activity) {
-    final highlight = source.preset.highlight;
+    final highlight = source.preset.effects.highlight;
     final color = highlight.color;
     final basePaint = Paint()
       ..isAntiAlias = false

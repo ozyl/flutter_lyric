@@ -137,3 +137,20 @@ enum DemoLineTransition {
 }
 
 const demoLineTransitions = DemoLineTransition.values;
+
+// Match the full transition after applying the user's timing edits. A
+// custom fade may share Mist's effects without its playback-driven behavior.
+bool matchesTransition(LyricLineTransition base, LyricLineTransition value) {
+  if (identical(base, value)) return true;
+  if (base.runtimeType != value.runtimeType ||
+      base.resolver != value.resolver) {
+    return false;
+  }
+  return base.copyWith(
+        enterDuration: value.enterDuration,
+        exitDuration: value.exitDuration,
+        enterCurve: value.enterCurve,
+        exitCurve: value.exitCurve,
+      ) ==
+      value;
+}

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'lyric_effects.dart';
-import 'mist_transition.dart';
 
 /// Reusable line changes, independent of scrolling, word effects and colors.
 ///

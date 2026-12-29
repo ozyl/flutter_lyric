@@ -22,9 +22,11 @@ LyricPreset fitLyricText(LyricPreset preset, Size size, {bool mist = false}) {
   }
 
   return preset.copyWith(
-    textStyle: scale(preset.textStyle),
-    activeTextStyle: scale(preset.activeTextStyle),
-    translationTextStyle: scale(preset.translationTextStyle),
-    activeTranslationTextStyle: scale(preset.activeTranslationTextStyle),
+    text: preset.text.copyWith(
+      textStyle: scale(preset.text.textStyle),
+      activeTextStyle: scale(preset.text.activeTextStyle),
+      translationTextStyle: scale(preset.text.translationTextStyle),
+      activeTranslationTextStyle: scale(preset.text.activeTranslationTextStyle),
+    ),
   );
 }

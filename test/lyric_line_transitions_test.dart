@@ -101,11 +101,11 @@ void main() {
       final controller = LyricController(document: lines());
       addTearDown(controller.dispose);
       final preset = quietPreset.copyWith(
-        layoutMode: LyricLayoutMode.fixed,
+        layout: quietPreset.layout.copyWith(layoutMode: LyricLayoutMode.fixed),
         displayMode: entry.key == 'cinematic'
             ? LyricDisplayMode.activeLine
             : LyricDisplayMode.scrollable,
-        lineTransition: transition,
+        motion: quietPreset.motion.copyWith(lineTransition: transition),
       );
       Widget view(bool reduced) => MediaQuery(
             data: MediaQueryData(disableAnimations: reduced),
@@ -157,9 +157,13 @@ void main() {
       final controller = LyricController(document: lines());
       addTearDown(controller.dispose);
       final preset = quietPreset.copyWith(
+        layout: quietPreset.layout.copyWith(
           layoutMode: mode,
           lineSpacing: 24,
-          lineTransition: LyricLineTransitions.step);
+        ),
+        motion: quietPreset.motion
+            .copyWith(lineTransition: LyricLineTransitions.step),
+      );
       await tester.pumpWidget(host(controller, preset: preset));
 
       void expectGaps(int active, {required bool settled}) {
@@ -170,7 +174,7 @@ void main() {
           // Dual-style rows also interpolate their layout offsets while the
           // active font size changes. Fixed rows must keep both gaps throughout.
           if (settled || mode == LyricLayoutMode.fixed) {
-            expect(gap, closeTo(preset.lineSpacing, .00001));
+            expect(gap, closeTo(preset.layout.lineSpacing, .00001));
           }
         }
       }

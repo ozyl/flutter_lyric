@@ -1,4 +1,4 @@
-# 4.2.0 API
+# 5.0.0 API
 
 只从 `package:flutter_lyric/flutter_lyric.dart` 导入公开 API。`src/` 下的渲染器、排版缓存和视图会话属于[内部实现](rendering.md)。
 
@@ -39,52 +39,66 @@ const LyricView({
 
 ## LyricPreset
 
-`LyricPreset()` 的参数均可选，也可传给 `copyWith`。相机、滚筒、译文显隐和尾句保留见[扩展选项](#扩展选项)。
+`LyricPreset` 和各组配置都是 `final class`，可用 `const` 构造。所有参数均可选。自定义样式可以组合已有预设，也可以用 `copyWith` 修改其中一组。直接传新配置会替换整组，想保留同组的其他字段时使用该组的 `copyWith`。
+
+| 分组 | 类型 | 用途 |
+| --- | --- | --- |
+| `text` | `LyricTextConfig` | 字体、选中色、译文显隐 |
+| `layout` | `LyricLayoutConfig` | 对齐、间距、锚点、换行 |
+| `motion` | `LyricMotionConfig` | 滚动、切句、行间和逐字动效 |
+| `effects` | `LyricEffectsConfig` | 高亮、渐隐、模糊、[滚筒](#3d-变换)和[相机](#lyriccamera) |
+| `interaction` | `LyricInteractionConfig` | 手势、吸附和恢复跟随 |
 
 | 参数 | 类型 | 默认值 / 语义 |
 | --- | --- | --- |
-| displayMode | LyricDisplayMode | scrollable；activeLine 仅显示当前歌词条目，可换行并包含翻译 |
-| textStyle | TextStyle | fontSize: 14，合并 DefaultTextStyle |
-| activeTextStyle | TextStyle | fontSize: 18，合并已解析 textStyle |
-| translationTextStyle | TextStyle | fontSize: 12，合并已解析 textStyle，支持用 `color` 或 `foreground` 设置译文颜色 |
-| activeTranslationTextStyle | TextStyle | 空样式，合并已解析 translationTextStyle；允许完整字体微调 |
-| selectedTextColor | Color? | null，回退到当前行颜色 |
-| selectedTranslationTextColor | Color? | null，回退到当前翻译颜色 |
-| textAlign | TextAlign | center，控制段落内换行的对齐 |
-| contentAlignment | LyricContentAlignment | center；start / end 按 Directionality 解析 |
-| padding | EdgeInsetsGeometry | horizontal: 20；首尾锚点空间自动计算 |
-| lineSpacing | double | 20，控制列表行间距或单句滚筒交接时的留白 |
-| translationSpacing | double | 5 |
-| activeAnchor | LyricAnchor | fraction(.5)，lineCenter |
-| selectionAnchor | LyricAnchor | fraction(.5)，lineCenter |
-| highlight | LyricHighlight | none |
-| edgeFade | LyricEdgeFade | pixels(top: 32, bottom: 32) |
-| countdown | LyricCountdown | 默认启用前奏 / 间奏小圆点 |
-| scrollAnimation | LyricScrollAnimation | fixed(240ms, easeOutCubic) |
-| lineTransition | LyricLineTransition | 进入 / 退出各 200ms，easeIn / easeOut |
-| layoutMode | LyricLayoutMode | dualStyle；fixed 用当前样式统一测量，切句不改变折行 |
-| lineMotion | LyricLineMotion | 同步；delay/maxDelay/maxLag 控制错位，waveAmplitude/waveDuration 控制波浪 |
-| wordEffects | LyricWordEffects | 默认关闭上弹、悬浮和时间模拟，可独立复用 |
-| distanceBlur | LyricDistanceBlur | maxSigma: 0；按焦点距离增加 blur，whenBrowsing 决定浏览时是否保留 |
-| jumpScrollThreshold | double? | null；大于此视口高度倍数时直接定位，Apple Music 为 1 |
-| translationInheritsTextStyle | bool | true；false 时翻译直接继承环境样式，Apple Music 为 false |
-| interactive | bool | true；关闭用户拖动和行点击 |
-| selectionSnapMode | LyricSelectionSnapMode | afterScroll；也可 none / onDragPause |
-| selectionSnapDelay | Duration | 320ms |
-| resumeDelay | Duration? | 3s；null 永不自动恢复 |
-| resumeOnTap | bool | true |
-| emptyBuilder | WidgetBuilder? | null；无文档、空列表、activeLine 尚未开始时显示 |
-| selectionBackgroundBuilder | LyricSelectionBuilder? | null；在歌词后方，IgnorePointer |
-| selectionForegroundBuilder | LyricSelectionBuilder? | null；在歌词前方，可交互 |
+| `displayMode` | LyricDisplayMode | scrollable；activeLine 仅显示当前歌词条目，可换行并包含翻译 |
+| `holdLastLine` | bool | false，单句模式可在尾奏中[保留末句](#保留末句) |
+| `countdown` | LyricCountdown | 默认启用前奏 / 间奏小圆点 |
+| `emptyBuilder` | WidgetBuilder? | null；无文档、空列表、activeLine 尚未开始时显示 |
+| `selectionBackgroundBuilder` | LyricSelectionBuilder? | null；在歌词后方，IgnorePointer |
+| `selectionForegroundBuilder` | LyricSelectionBuilder? | null；在歌词前方，可交互 |
+| `text.textStyle` | TextStyle | fontSize: 14，合并 DefaultTextStyle |
+| `text.activeTextStyle` | TextStyle | fontSize: 18，合并已解析 textStyle |
+| `text.translationTextStyle` | TextStyle | fontSize: 12，合并已解析 textStyle，支持用 `color` 或 `foreground` 设置译文颜色 |
+| `text.translationInheritsTextStyle` | bool | true；false 时翻译直接继承环境样式，Apple Music 为 false |
+| `text.activeTranslationTextStyle` | TextStyle | 空样式，合并已解析 translationTextStyle；允许完整字体微调 |
+| `text.selectedTextColor` | Color? | null，回退到当前行颜色 |
+| `text.selectedTranslationTextColor` | Color? | null，回退到当前翻译颜色 |
+| `text.showTranslation` | bool | true，关闭后仅当前视图隐藏译文及其间距 |
+| `layout.textAlign` | TextAlign | center，控制段落内换行的对齐 |
+| `layout.contentAlignment` | LyricContentAlignment | center；start / end 按 Directionality 解析 |
+| `layout.padding` | EdgeInsetsGeometry | horizontal: 20；首尾锚点空间自动计算 |
+| `layout.lineSpacing` | double | 20，控制列表行间距或单句滚筒交接时的留白 |
+| `layout.translationSpacing` | double | 5 |
+| `layout.activeAnchor` | LyricAnchor | fraction(.5)，lineCenter |
+| `layout.selectionAnchor` | LyricAnchor | fraction(.5)，lineCenter |
+| `layout.layoutMode` | LyricLayoutMode | dualStyle；fixed 用当前样式统一测量，切句不改变折行 |
+| `motion.scrollAnimation` | LyricScrollAnimation | fixed(240ms, easeOutCubic) |
+| `motion.lineTransition` | LyricLineTransition | 进入 / 退出各 200ms，easeIn / easeOut |
+| `motion.lineMotion` | LyricLineMotion | 同步；delay/maxDelay/maxLag 控制错位，waveAmplitude/waveDuration 控制波浪 |
+| `motion.wordEffects` | LyricWordEffects | 默认关闭上弹、悬浮和时间模拟，可独立复用 |
+| `motion.jumpScrollThreshold` | double? | null；大于此视口高度倍数时直接定位，Apple Music 为 1 |
+| `effects.highlight` | LyricHighlight | none |
+| `effects.edgeFade` | LyricEdgeFade | pixels(top: 32, bottom: 32) |
+| `effects.distanceBlur` | LyricDistanceBlur | maxSigma: 0；按焦点距离增加 blur，whenBrowsing 决定浏览时是否保留 |
+| `effects.camera` | LyricCamera | none，单句模式可开启空间运镜 |
+| `effects.edgeTransform` | LyricEdgeTransform | 默认无变换，适用于列表透视和单句滚筒 |
+| `interaction.interactive` | bool | true；关闭用户拖动和行点击 |
+| `interaction.selectionSnapMode` | LyricSelectionSnapMode | afterScroll；也可 none / onDragPause |
+| `interaction.selectionSnapDelay` | Duration | 320ms |
+| `interaction.resumeDelay` | Duration? | 3s；null 永不自动恢复 |
+| `interaction.resumeOnTap` | bool | true |
 
-`copyWith` 中 null 表示保留；以下参数通过显式 clear 标记清除：
+`copyWith` 中 null 表示保留。以下示例用 clear 标记清除可空属性。
 
 ```dart
 preset.copyWith(
-  clearSelectedTextColor: true,
-  clearSelectedTranslationTextColor: true,
-  clearJumpScrollThreshold: true,
-  clearResumeDelay: true,
+  text: preset.text.copyWith(
+    clearSelectedTextColor: true,
+    clearSelectedTranslationTextColor: true,
+  ),
+  motion: preset.motion.copyWith(clearJumpScrollThreshold: true),
+  interaction: preset.interaction.copyWith(clearResumeDelay: true),
   clearEmptyBuilder: true,
   clearSelectionBackgroundBuilder: true,
   clearSelectionForegroundBuilder: true,
@@ -95,29 +109,18 @@ preset.copyWith(
 
 吸附和恢复计时独立：afterScroll 等滚动停止后开始吸附倒计时；onDragPause 也允许拖动停顿时吸附；手指仍在拖动中时直接校正位置，以保留当前手势，松手后的吸附使用 scrollAnimation。resumeDelay 从本次浏览停止后计时。若恢复先发生，会取消尚未执行的吸附。新的手动交互重新开始计时。
 
-### 扩展选项
+### 按组修改
 
-通过 `LyricPreset.configured` 创建常量，用 `withOptions` 修改已有预设。两者都继承未指定的选项。`copyWith` 继续处理上表中的参数，保留扩展选项。使用 `package:flutter_lyric/flutter_lyric.dart` 即可访问 `LyricPresetOptions` 扩展。
-
-| 选项 | 默认值 | 作用 |
-| --- | --- | --- |
-| `showTranslation` | `true` | 关闭后，当前视图隐藏译文及其间距，文档和其他视图不受影响 |
-| `holdLastLine` | `false` | 单句模式可在尾奏中[保留末句](#保留末句)，包括末尾有空时间戳的情况 |
-| `edgeTransform` | `const LyricEdgeTransform()` | [单句滚筒和列表透视](#3d-变换)，默认无变换 |
-| `camera` | `const LyricCamera.none()` | 单句模式可启用[空间运镜](#lyriccamera) |
+`LyricPresets.mist` 默认隐藏译文并保留末句。下面的配置开启译文并恢复末句退场，保留雾光原有的字体和切句效果。
 
 ```dart
-const spatial = LyricPreset.configured(
-  LyricPresets.cinema,
-  camera: LyricCamera.spatial(),
-  holdLastLine: true,
+const base = LyricPresets.mist;
+final bilingual = base.copyWith(
+  text: base.text.copyWith(showTranslation: true),
+  layout: base.layout.copyWith(translationSpacing: 4),
+  holdLastLine: false,
 );
-final compact = spatial
-    .copyWith(translationSpacing: 4)
-    .withOptions(showTranslation: false);
 ```
-
-`LyricPresets.mist` 默认隐藏译文并保留末句。可通过 `LyricPresets.mist.withOptions(showTranslation: true, holdLastLine: false)` 恢复常规行为。
 
 ### 内置预设
 
@@ -230,14 +233,17 @@ const LyricLineTransition({
 两种布局都按视图的文字方向解析 `LyricHighlight.gradient` 中的 `AlignmentDirectional`。在固定布局或启用逐字效果时，渐变覆盖整个歌词段落，包括折行。高亮按词时间推进，渐变在词与词之间保持连续。
 
 ```dart
-final preset = LyricPresets.appleMusic.copyWith(
-  lineTransition: const LyricLineTransition.effects([
-    LyricLineEffect.slide(Offset(24, 8)),
-    LyricLineEffect.scale(.9),
-    LyricLineEffect.fade(.3),
-    LyricLineEffect.blur(2),
-  ], enterDuration: Duration(milliseconds: 300),
-     exitDuration: Duration(milliseconds: 200)),
+const base = LyricPresets.appleMusic;
+final preset = base.copyWith(
+  motion: base.motion.copyWith(
+    lineTransition: const LyricLineTransition.effects([
+      LyricLineEffect.slide(Offset(24, 8)),
+      LyricLineEffect.scale(.9),
+      LyricLineEffect.fade(.3),
+      LyricLineEffect.blur(2),
+    ], enterDuration: Duration(milliseconds: 300),
+       exitDuration: Duration(milliseconds: 200)),
+  ),
 );
 ```
 
@@ -246,11 +252,10 @@ final preset = LyricPresets.appleMusic.copyWith(
 单句模式下，`cylinderCurvature` 让主句、折行和译文一起翻转。静止时文字保持平整。`lineSpacing` 控制交接时的留白，`lineTransition` 控制速度。选择 `none`、雾光或空间运镜时跳过滚筒切句。
 
 ```dart
-const reel = LyricPreset.configured(
-  LyricPreset(
-    displayMode: LyricDisplayMode.activeLine,
-    layoutMode: LyricLayoutMode.fixed,
-    lineSpacing: 32,
+const reel = LyricPreset(
+  displayMode: LyricDisplayMode.activeLine,
+  layout: LyricLayoutConfig(layoutMode: LyricLayoutMode.fixed, lineSpacing: 32),
+  motion: LyricMotionConfig(
     lineTransition: LyricLineTransition(
       enterDuration: Duration(milliseconds: 440),
       exitDuration: Duration(milliseconds: 440),
@@ -258,7 +263,7 @@ const reel = LyricPreset.configured(
       exitCurve: Curves.easeInOut,
     ),
   ),
-  edgeTransform: LyricEdgeTransform(cylinderCurvature: 1),
+  effects: LyricEffectsConfig(edgeTransform: LyricEdgeTransform(cylinderCurvature: 1)),
 );
 ```
 
@@ -278,12 +283,15 @@ const reel = LyricPreset.configured(
 
 ```dart
 // 只让外侧边缘向后翻。
-final tilt = LyricPresets.aurora.withOptions(
-  edgeTransform: const LyricEdgeTransform(rotateX: 30),
+const base = LyricPresets.aurora;
+final tilt = base.copyWith(
+  effects: base.effects.copyWith(edgeTransform: const LyricEdgeTransform(rotateX: 30)),
 );
 // 叠加横移，保持原来的翻转角度。
-final arc = tilt.withOptions(
-  edgeTransform: tilt.edgeTransform.copyWith(offsetX: -16),
+final arc = tilt.copyWith(
+  effects: tilt.effects.copyWith(
+    edgeTransform: tilt.effects.edgeTransform.copyWith(offsetX: -16),
+  ),
 );
 ```
 
@@ -296,18 +304,22 @@ final arc = tilt.withOptions(
 单句模式下启用 `LyricCamera.spatial()` 后，歌词、译文和线条共用镜头。`preset.hasCamera` 为 true 时，镜头接管切句。设置 `showLines: false` 仅隐藏线条，设置 `camera: const LyricCamera.none()` 则恢复原来的切句动画。
 
 ```dart
-final spatial = LyricPresets.cinema.withOptions(
-  camera: const LyricCamera.spatial(),
+const base = LyricPresets.cinema;
+final spatial = base.copyWith(
+  effects: base.effects.copyWith(camera: const LyricCamera.spatial()),
 );
-final textOnly = spatial.withOptions(
-  camera: spatial.camera.copyWith(showLines: false),
+final effects = spatial.effects;
+final textOnly = spatial.copyWith(
+  effects: effects.copyWith(camera: effects.camera.copyWith(showLines: false)),
 );
-final styled = spatial.withOptions(
-  camera: spatial.camera.copyWith(
-    lineColor: const Color(0xFF90E9EE),
-    lineWidthFactor: 1.5,
-    lineOpacity: .7,
-    showLineLights: false,
+final styled = spatial.copyWith(
+  effects: effects.copyWith(
+    camera: effects.camera.copyWith(
+      lineColor: const Color(0xFF90E9EE),
+      lineWidthFactor: 1.5,
+      lineOpacity: .7,
+      showLineLights: false,
+    ),
   ),
 );
 ```
@@ -325,7 +337,7 @@ final styled = spatial.withOptions(
 
 空间预设默认在行结束时间和逐字结束时间中较晚的时刻开始退场。如果两者都没有，例如普通 LRC，则在末句开始 4 秒后或尾部第一个空行时间戳处开始退场，取较早者。歌词和译文用 750 毫秒向左移出，尾奏期间线条继续跟随播放进度。退场期间控制器可按时间戳进入空行，点击仍指向画面上可见的歌词。
 
-使用 `spatial.withOptions(holdLastLine: true)` 可以跳过末句退场。镜头和线条继续运动，文字和译文留在画面中。
+使用 `spatial.copyWith(holdLastLine: true)` 可以跳过末句退场。镜头和线条继续运动，文字和译文留在画面中。
 
 接入 `LyricProgressSource` 时，线条与光点在首次播放前隐藏，拖动进度条也不会触发进场。开始播放后，线条用 700 毫秒依次向两端展开。暂停或缓冲时，歌词、线条和光点停在当前帧。暂停时临时隐藏页面或拖入倒计时，返回后会保留线条的展开进度。恢复播放会从暂停时的进度继续展开。
 
@@ -344,8 +356,8 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
   backgroundColor: const Color(0xFF081325),
   body: LyricView(
     controller: controller,
-    preset: LyricPresets.cinema.withOptions(
-      camera: const LyricCamera.spatial(),
+    preset: LyricPresets.cinema.copyWith(
+      effects: LyricPresets.cinema.effects.copyWith(camera: const LyricCamera.spatial()),
     ),
     sceneBuilder: (context, lyrics) => SafeArea(
       child: Column(
@@ -361,7 +373,7 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 
 在 builder 中只放一次传入的 `lyrics`，并给它有限的宽高。上例用 `Column` 将歌词、译文、倒计时和手势都限制在控件上方。
 
-要让歌词与线条一起移到屏幕边缘，可像[沉浸播放器](../example/lib/spatial_player.dart)一样用 `StackFit.expand` 将控件叠在歌词之上。空间模式下，`LyricPreset.padding` 的上下内边距为控件预留阅读空间，`activeAnchor` 相对于剩余高度计算。切句时，相邻歌词仍可穿过内边距，直到视口边缘才被裁剪。
+要让歌词与线条一起移到屏幕边缘，可像[沉浸播放器](../example/lib/spatial_player.dart)一样用 `StackFit.expand` 将控件叠在歌词之上。空间模式下，`preset.layout.padding` 的上下内边距为控件预留阅读空间，`activeAnchor` 相对于剩余高度计算。切句时，相邻歌词仍可穿过内边距，直到视口边缘才被裁剪。
 
 ### 独立切句预设
 
@@ -435,17 +447,21 @@ final custom = LyricLineTransition.custom((context) {
 
 默认情况下，旧句在下一句开始前的 250 毫秒内虚化淡出。新句从自己的时间戳开始显现，约 420 毫秒后清晰，折行后的文字在入场的 780 毫秒内逐渐回正。短句会自动缩短过渡时间。播放开始时已经生效的首句直接清晰显示。
 
-各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。预设使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将振幅设为 0 或用 `LyricPresets.mist.copyWith(wordEffects: const LyricWordEffects())` 可单独关闭悬浮。
+各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。预设使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将 `motion.wordEffects.floatAmplitude` 设为 0 可以关闭悬浮。
 
-遇到间奏倒计时，旧句会在圆点出现前淡出。雾光默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。使用 `LyricPresets.mist.withOptions(holdLastLine: false)` 可让末句在结束前淡出，普通 LRC 可在末尾补一个空时间戳指定退场时机。
+遇到间奏倒计时，旧句会在圆点出现前淡出。雾光默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。使用 `LyricPresets.mist.copyWith(holdLastLine: false)` 可让末句在结束前淡出，普通 LRC 可在末尾补一个空时间戳指定退场时机。
 
 下面的示例开启译文显示，并缩短入场和退场时间。主句和译文过高时会一起缩小，保留上下 `padding`。
 
 ```dart
-final mist = LyricPresets.mist.withOptions(showTranslation: true).copyWith(
-  lineTransition: LyricLineTransitions.mist.copyWith(
-    enterDuration: const Duration(milliseconds: 600),
-    exitDuration: const Duration(milliseconds: 180),
+const base = LyricPresets.mist;
+final mist = base.copyWith(
+  text: base.text.copyWith(showTranslation: true),
+  motion: base.motion.copyWith(
+    lineTransition: LyricLineTransitions.mist.copyWith(
+      enterDuration: const Duration(milliseconds: 600),
+      exitDuration: const Duration(milliseconds: 180),
+    ),
   ),
 );
 ```
@@ -526,6 +542,8 @@ Controller 只保留一条 source 订阅和一个帧采样器。所有视图都�
 
 ## 文档与解析
 
+使用底层解析方法时，`QrcParser.extractTime` 返回命名记录 `({Duration start, Duration duration})`，`LrcParser.extractLine` 返回 `({List<Duration> durations, String text})?`。可按字段名读取或使用[记录解构](migration.md#parser-records)。
+
 `LyricDocument(lines: ..., tags: ..., offset: ..., vocalStart: ...)` 防御性复制集合并按开始时间稳定排序。省略 offset 时从 LRC `[offset:毫秒]` 标签读取；显式 offset 优先。可选的 `vocalStart` 是非负 `Duration`，用于前奏倒计时识别，默认 null；它不会裁剪或重写歌词。`copyWith` 使用具名参数，null 保留原值，`clearVocalStart: true` 清除正文起点，同时设置与清除会抛出 `ArgumentError`。`LyricLine` 的 words 也不可修改。
 
 `LyricDocument.parse` 和 `LyricController.load` 默认根据文本识别下表中除 TTML 外的 9 种格式。两者都支持外部 LRC 译文和调用方提供的 `vocalStart`，歌词文件不包含 QQ 接口的正文起点字段。解析结果中的词时间都是整首歌的绝对时间。
@@ -595,7 +613,7 @@ final spl = LyricDocument.parse('[00:01]Hello\n[00:01]你好', parser: SplParser
 
 ## Apple Music-inspired view
 
-`AppleMusicLyricView(controller:, style:, viewId:, onLineTap:, onSelectionChanged:, onFollowChanged:)` 是 `LyricView` 的便捷包装。推荐 `LyricView(preset: LyricPresets.appleMusic, controller: controller)`。style 通过 `toPreset()` 转换为相同的四层配置。尺寸由外层布局提供，必须具有有限宽高；包装默认显式使用 `const AppleMusicLyricStyle()`，不继承 Scope。
+`AppleMusicLyricView(controller:, style:, viewId:, onLineTap:, onSelectionChanged:, onFollowChanged:)` 是 `LyricView` 的便捷包装。推荐 `LyricView(preset: LyricPresets.appleMusic, controller: controller)`。style 通过 `toPreset()` 转换为分组预设。尺寸由外层布局提供，必须具有有限宽高；包装默认显式使用 `const AppleMusicLyricStyle()`，不继承 Scope。
 
 它复用 `LyricDocument`、解析器、`LyricController` 和回调 details 类型。普通视图与 Apple Music 视图可以使用同一个 controller；每个 viewId 在该 controller 内唯一，各自保存浏览、选中和动画状态。`resumeFollow` / `scrollToLine` 的 viewId 路由规则保持一致。
 

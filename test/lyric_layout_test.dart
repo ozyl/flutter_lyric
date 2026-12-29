@@ -15,8 +15,11 @@ void main() {
       ..setPosition(const Duration(seconds: 3));
     addTearDown(controller.dispose);
     const anchor = LyricAnchor.fraction(.38);
-    final preset =
-        quietPreset.copyWith(activeAnchor: anchor, selectionAnchor: anchor);
+    final preset = quietPreset.copyWith(
+        layout: quietPreset.layout.copyWith(
+      activeAnchor: anchor,
+      selectionAnchor: anchor,
+    ));
     // Adding the resize delta to 50.2 can land just beyond the new max of -79.
     for (final height in [160.0, 500.0]) {
       await tester.pumpWidget(
@@ -30,8 +33,10 @@ void main() {
   for (final activeSize in [10.0, 24.0]) {
     test('indexed layout equals linear geometry, active size $activeSize', () {
       final preset = quietPreset.copyWith(
-          activeTextStyle: TextStyle(fontFamily: 'Ahem', fontSize: activeSize),
-          activeTranslationTextStyle: TextStyle(fontSize: activeSize + 2));
+          text: quietPreset.text.copyWith(
+        activeTextStyle: TextStyle(fontFamily: 'Ahem', fontSize: activeSize),
+        activeTranslationTextStyle: TextStyle(fontSize: activeSize + 2),
+      ));
       final layout = LyricLayout.compute(
           LyricDocument(
               lines: List.generate(
@@ -61,27 +66,29 @@ void main() {
               ? metric.activeTranslationHeight
               : metric.translationHeight;
           final height = main +
-              (translation == 0 ? 0 : translation + preset.translationSpacing);
+              (translation == 0
+                  ? 0
+                  : translation + preset.layout.translationSpacing);
           expect(layout.lineTop(i, active), closeTo(top, .00001));
           expect(layout.getLineHeight(i == active, i), height);
           for (final target in LyricAnchorTarget.values) {
-            final anchor =
-                translation == 0 || target == LyricAnchorTarget.mainText
-                    ? main / 2
-                    : target == LyricAnchorTarget.translationText
-                        ? main + preset.translationSpacing + translation / 2
-                        : height / 2;
+            final anchor = translation == 0 ||
+                    target == LyricAnchorTarget.mainText
+                ? main / 2
+                : target == LyricAnchorTarget.translationText
+                    ? main + preset.layout.translationSpacing + translation / 2
+                    : height / 2;
             expect(
                 layout.lineOffsetY(
                     i, active, LyricAnchor.pixels(120, target: target)),
                 closeTo(top + anchor - 120, .00001));
           }
           bottoms.add(top + height);
-          top += height + preset.lineSpacing;
+          top += height + preset.layout.lineSpacing;
         }
         expect(layout.contentHeight(active),
-            closeTo(top - preset.lineSpacing, .00001));
-        for (final extension in [0.0, preset.lineSpacing / 2]) {
+            closeTo(top - preset.layout.lineSpacing, .00001));
+        for (final extension in [0.0, preset.layout.lineSpacing / 2]) {
           for (final offset in [
             -100.0,
             ...bottoms.expand((b) =>
@@ -103,7 +110,9 @@ void main() {
     addTearDown(layout.dispose);
     final top = layout.lineTop(20, 0);
     final changed = layout.restyle(
-        ResolvedPreset(quietPreset.copyWith(lineSpacing: 30)), layout.viewSize);
+        ResolvedPreset(quietPreset.copyWith(
+            layout: quietPreset.layout.copyWith(lineSpacing: 30))),
+        layout.viewSize);
     expect(changed.metrics, same(layout.metrics));
     expect(changed.lineTop(20, 0), closeTo(top + 200, .0001));
     final empty = LyricLayout.compute(LyricDocument(lines: []),

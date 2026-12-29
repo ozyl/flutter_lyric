@@ -38,8 +38,9 @@ void main() {
         document: lines(), initialPosition: const Duration(seconds: 12));
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
-        preset:
-            quietPreset.copyWith(lineTransition: const LyricLineTransition())));
+        preset: quietPreset.copyWith(
+            motion: quietPreset.motion
+                .copyWith(lineTransition: const LyricLineTransition()))));
     final state = session(tester);
     final layout = state.layout!;
     final candidates = state.visibleIndices

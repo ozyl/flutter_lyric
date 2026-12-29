@@ -61,13 +61,14 @@ class LyricTransitions {
       ..addListener(repaint);
   }
 
-  LyricLineTransition get _spec => _host.preset.lineTransition;
+  LyricLineTransition get _spec => _host.preset.motion.lineTransition;
   int get activeIndex => _active;
   bool get isAnimating =>
       _transition.isAnimating || _focusAnimation.isAnimating;
   bool get isComplete => _transition.value == 1;
   bool get _rollsLine =>
-      _host.activeOnly && _host.preset.edgeTransform.cylinderCurvature > 0;
+      _host.activeOnly &&
+      _host.preset.effects.edgeTransform.cylinderCurvature > 0;
   bool get retainsOutgoing =>
       _rollsLine || _spec.resolver != null || _spec.state(false).opacity < 1;
   bool get hasOutgoing => _outgoing.isNotEmpty;
@@ -380,7 +381,8 @@ class LyricTransitions {
     final duration = _durationFor(_active);
     if (!_enabled ||
         duration == Duration.zero ||
-        (_host.preset.distanceBlur.maxSigma == 0 && _spec.blurBound == 0)) {
+        (_host.preset.effects.distanceBlur.maxSigma == 0 &&
+            _spec.blurBound == 0)) {
       _focusAnimation.value = 1;
     } else {
       _focusAnimation.duration = duration;
@@ -389,7 +391,7 @@ class LyricTransitions {
   }
 
   double blurFor(int index) {
-    final blur = _host.preset.distanceBlur;
+    final blur = _host.preset.effects.distanceBlur;
     final delta = (index - focus).abs();
     final distance = !_host.following && !blur.whenBrowsing
         ? 0.0
@@ -444,10 +446,10 @@ class LyricTransitions {
       scale = math.max(scale, state.scale);
       displacement = math.max(displacement, state.offset.distance);
     }
-    return 3 * preset.lineMotion.maxLag +
-        3 * preset.lineMotion.waveAmplitude +
-        preset.wordEffects.extent * scale +
-        3 * preset.distanceBlur.maxSigma * scale +
+    return 3 * preset.motion.lineMotion.maxLag +
+        3 * preset.motion.lineMotion.waveAmplitude +
+        preset.motion.wordEffects.extent * scale +
+        3 * preset.effects.distanceBlur.maxSigma * scale +
         _spec.displacementBound +
         3 * _spec.blurBound * scale +
         (scale > 1

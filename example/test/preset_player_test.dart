@@ -63,7 +63,11 @@ void main() {
         final track =
             SliderTheme.of(tester.element(slider)).trackShape! as PlayerTrack;
         expect(track.style, demo.player.track, reason: demo.id);
-        expect(track.gradient, demo.preset.highlight.gradient, reason: demo.id);
+        expect(
+          track.gradient,
+          demo.preset.effects.highlight.gradient,
+          reason: demo.id,
+        );
         expect(
           find.text(beyondTheMirror.title),
           findsOneWidget,

@@ -37,9 +37,13 @@ void main() {
     for (final fontSize in [10.0, 24.0]) {
       const text = 'word word\nA long wrapped word';
       final preset = quietPreset.copyWith(
+        layout: quietPreset.layout.copyWith(
           padding: EdgeInsets.zero,
-          activeTextStyle: TextStyle(fontFamily: 'Ahem', fontSize: fontSize),
-          textAlign: TextAlign.right);
+          textAlign: TextAlign.right,
+        ),
+        text: quietPreset.text.copyWith(
+            activeTextStyle: TextStyle(fontFamily: 'Ahem', fontSize: fontSize)),
+      );
       final resolved = ResolvedPreset(preset);
       final layout = LyricLayout.compute(
           LyricDocument(lines: [
@@ -59,12 +63,12 @@ void main() {
       final normal = TextPainter(
           text: TextSpan(text: text, style: resolved.textStyle),
           textDirection: TextDirection.ltr,
-          textAlign: preset.textAlign)
+          textAlign: preset.layout.textAlign)
         ..layout(maxWidth: 120);
       final active = TextPainter(
           text: TextSpan(text: text, style: resolved.activeTextStyle),
           textDirection: TextDirection.ltr,
-          textAlign: preset.textAlign)
+          textAlign: preset.layout.textAlign)
         ..layout(maxWidth: 120);
       addTearDown(() {
         normal.dispose();
@@ -114,7 +118,8 @@ void main() {
     final controller = LyricController(document: lines(count: 100));
     addTearDown(controller.dispose);
     var preset = quietPreset.copyWith(
-        highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)));
+        effects: quietPreset.effects.copyWith(
+            highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))));
     Future<void> show() async {
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
@@ -125,8 +130,9 @@ void main() {
     final words = initial.first.words;
     final mask = initial.first.activeMaskPainter;
     preset = preset.copyWith(
-        activeTextStyle:
-            preset.activeTextStyle.copyWith(color: const Color(0xFF00FF00)));
+        text: preset.text.copyWith(
+            activeTextStyle: preset.text.activeTextStyle
+                .copyWith(color: const Color(0xFF00FF00))));
     await show();
     expect(session(tester).layout!.metrics, same(initial));
     expect(initial.first.words, same(words));
@@ -134,12 +140,15 @@ void main() {
     expect(initial[50].debugPainterCount, 2);
     // A paint-only difference must not hide a layout difference in a later style.
     preset = preset.copyWith(
-        textStyle: preset.textStyle.copyWith(color: const Color(0xFFFF0000)),
-        activeTranslationTextStyle: const TextStyle(fontSize: 40));
+        text: preset.text.copyWith(
+      textStyle: preset.text.textStyle.copyWith(color: const Color(0xFFFF0000)),
+      activeTranslationTextStyle: const TextStyle(fontSize: 40),
+    ));
     await show();
     expect(session(tester).layout!.metrics, isNot(same(initial)));
     final translated = session(tester).layout!.metrics;
-    preset = preset.copyWith(textAlign: TextAlign.end);
+    preset = preset.copyWith(
+        layout: preset.layout.copyWith(textAlign: TextAlign.end));
     await show();
     expect(session(tester).layout!.metrics, isNot(same(translated)));
     controller.setPosition(const Duration(milliseconds: 99500));
@@ -156,7 +165,8 @@ void main() {
           initialPosition: const Duration(milliseconds: 2500));
       addTearDown(controller.dispose);
       var preset = quietPreset.copyWith(
-          highlight: const LyricHighlight.solid(Color(0xFF00FF00)));
+          effects: quietPreset.effects.copyWith(
+              highlight: const LyricHighlight.solid(Color(0xFF00FF00))));
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
       final state = session(tester);
@@ -167,12 +177,14 @@ void main() {
       final scrollY = state.scrollY;
 
       for (final alpha in [0.35, 0.0, 1.0, 0.65]) {
-        final style = active ? preset.activeTextStyle : preset.textStyle;
+        final style =
+            active ? preset.text.activeTextStyle : preset.text.textStyle;
         final changed =
             style.copyWith(color: withAlphaValue(style.color!, alpha));
         preset = active
-            ? preset.copyWith(activeTextStyle: changed)
-            : preset.copyWith(textStyle: changed);
+            ? preset.copyWith(
+                text: preset.text.copyWith(activeTextStyle: changed))
+            : preset.copyWith(text: preset.text.copyWith(textStyle: changed));
         await tester.pumpWidget(host(controller, preset: preset));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

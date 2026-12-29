@@ -53,7 +53,8 @@ void main() {
         document: lines(), initialPosition: const Duration(seconds: 3));
     addTearDown(controller.dispose);
     final preset = quietPreset.copyWith(
-        highlight: const LyricHighlight.solid(Color(0xFF55CCEE)));
+        effects: quietPreset.effects.copyWith(
+            highlight: const LyricHighlight.solid(Color(0xFF55CCEE))));
     Future<void> show(Size size) =>
         tester.pumpWidget(host(controller, preset: preset, size: size));
     await show(const Size(400, 240));
@@ -73,7 +74,7 @@ void main() {
     final resized = state.paintRows;
     expect(resized, isNot(same(next)));
     expect(resized.singleWhere((row) => row.active).bounds.center.dy,
-        closeTo(quietPreset.activeAnchor.resolve(300), .001));
+        closeTo(quietPreset.layout.activeAnchor.resolve(300), .001));
     state.beginBrowsing();
     expect(state.paintRows, isNot(same(resized)));
     controller.clear();
@@ -85,8 +86,9 @@ void main() {
     final controller = LyricController(
         document: lines(), initialPosition: const Duration(seconds: 3));
     addTearDown(controller.dispose);
-    const preset = LyricPreset.configured(LyricPreset(),
-        edgeTransform: LyricEdgeTransform(rotateZ: 15));
+    const preset = LyricPreset(
+        effects:
+            LyricEffectsConfig(edgeTransform: LyricEdgeTransform(rotateZ: 15)));
     Future<void> show(bool reduced) => tester.pumpWidget(MediaQuery(
         data: MediaQueryData(disableAnimations: reduced),
         child: host(controller, preset: preset)));
@@ -136,9 +138,14 @@ void main() {
     final controller = LyricController(document: lines());
     addTearDown(controller.dispose);
     final plain = LyricPresets.moss.copyWith(
-        highlight: const LyricHighlight.none(),
-        lineTransition: LyricLineTransitions.paper);
-    final lifted = plain.copyWith(wordEffects: const LyricWordEffects(lift: 4));
+      effects: LyricPresets.moss.effects
+          .copyWith(highlight: const LyricHighlight.none()),
+      motion: LyricPresets.moss.motion
+          .copyWith(lineTransition: LyricLineTransitions.paper),
+    );
+    final lifted = plain.copyWith(
+        motion: plain.motion
+            .copyWith(wordEffects: const LyricWordEffects(lift: 4)));
     await tester.pumpWidget(Directionality(
         textDirection: TextDirection.ltr,
         child: Row(children: [
@@ -195,7 +202,9 @@ void main() {
   for (final preset in {
     'default': null,
     'fixed': LyricPresets.cascade,
-    'activeLine': LyricPresets.cinema.copyWith(interactive: true),
+    'activeLine': LyricPresets.cinema.copyWith(
+        interaction:
+            LyricPresets.cinema.interaction.copyWith(interactive: true)),
   }.entries) {
     testWidgets('a same-frame seek uses only the new song in ${preset.key}',
         (tester) async {
@@ -251,7 +260,7 @@ void main() {
         await reset(tester, controller);
         final state = session(tester);
         final target =
-            state.layout!.lineOffsetY(5, 5, state.preset.activeAnchor);
+            state.layout!.lineOffsetY(5, 5, state.preset.layout.activeAnchor);
         expect(state.scrollY, closeTo(target, .01));
         if (drag != null) {
           await drag.moveBy(const Offset(0, -190));
@@ -284,8 +293,10 @@ void main() {
   });
   checkScrollReset('disabling interaction', (tester, controller) async {
     controller.setPosition(destination);
-    await tester.pumpWidget(
-        host(controller, preset: quietPreset.copyWith(interactive: false)));
+    await tester.pumpWidget(host(controller,
+        preset: quietPreset.copyWith(
+            interaction:
+                quietPreset.interaction.copyWith(interactive: false))));
   });
   checkScrollReset('resumeFollow', (tester, controller) async {
     controller.setPosition(destination);
@@ -309,7 +320,8 @@ void main() {
     final ready = controller.resumeFollow(animate: false);
     await tester.pump();
     await ready;
-    final target = state.layout!.lineOffsetY(5, 5, state.preset.activeAnchor);
+    final target =
+        state.layout!.lineOffsetY(5, 5, state.preset.layout.activeAnchor);
     await tester.pumpAndSettle();
     await moving;
     expect(state.following, isTrue);
@@ -325,7 +337,10 @@ void main() {
       addTearDown(controller.dispose);
       final selections = <int?>[];
       final preset = LyricPresets.aurora.copyWith(
-          resumeDelay: null, selectionSnapMode: LyricSelectionSnapMode.none);
+          interaction: LyricPresets.aurora.interaction.copyWith(
+        resumeDelay: null,
+        selectionSnapMode: LyricSelectionSnapMode.none,
+      ));
       await tester.pumpWidget(host(controller,
           preset: preset,
           onSelectionChanged: (line) => selections.add(line?.index)));
@@ -342,8 +357,12 @@ void main() {
       final latest = request(last);
       await tester.pumpAndSettle();
       await Future.wait([old, latest]);
-      final target = state.layout!.lineOffsetY(last ?? 5, 5,
-          last == null ? preset.activeAnchor : preset.selectionAnchor);
+      final target = state.layout!.lineOffsetY(
+          last ?? 5,
+          5,
+          last == null
+              ? preset.layout.activeAnchor
+              : preset.layout.selectionAnchor);
       expect(state.following, last == null);
       expect(state.selectedIndex, last);
       expect(state.scrollY, closeTo(target, .01));
@@ -386,8 +405,10 @@ void main() {
         addTearDown(controller.dispose);
         final following = <bool>[];
         final preset = LyricPresets.aurora.copyWith(
-            clearResumeDelay: true,
-            selectionSnapMode: LyricSelectionSnapMode.none);
+            interaction: LyricPresets.aurora.interaction.copyWith(
+          clearResumeDelay: true,
+          selectionSnapMode: LyricSelectionSnapMode.none,
+        ));
         Future<void>? latest;
         await tester.pumpWidget(host(controller,
             preset: preset,
@@ -402,8 +423,12 @@ void main() {
         await latest;
         final state = session(tester);
         final active = controller.activeLineIndex!;
-        final target = state.layout!.lineOffsetY(selected ?? active, active,
-            selected == null ? preset.activeAnchor : preset.selectionAnchor);
+        final target = state.layout!.lineOffsetY(
+            selected ?? active,
+            active,
+            selected == null
+                ? preset.layout.activeAnchor
+                : preset.layout.selectionAnchor);
         expect(following, selected == null ? [false, true] : [false]);
         expect(state.following, selected == null);
         expect(state.selectedIndex, selected);
@@ -431,7 +456,9 @@ void main() {
     addTearDown(controller.dispose);
     final taps = <LyricLineDetails>[];
     await tester.pumpWidget(host(controller,
-        preset: LyricPresets.cinema.copyWith(interactive: true),
+        preset: LyricPresets.cinema.copyWith(
+            interaction:
+                LyricPresets.cinema.interaction.copyWith(interactive: true)),
         onLineTap: taps.add));
     final state = session(tester);
     final oldHit = state.lineRect(0).center;
@@ -489,10 +516,13 @@ void main() {
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: quietPreset.copyWith(
-              highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)),
-              lineTransition: animate
-                  ? const LyricLineTransition()
-                  : const LyricLineTransition.none())));
+            effects: quietPreset.effects.copyWith(
+                highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+            motion: quietPreset.motion.copyWith(
+                lineTransition: animate
+                    ? const LyricLineTransition()
+                    : const LyricLineTransition.none()),
+          )));
       await tester.pumpAndSettle();
       final viewport = tester.widget(find.byType(LyricViewport));
       final state = session(tester);

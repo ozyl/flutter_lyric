@@ -28,19 +28,26 @@ LyricPreset _style({
     color: baseColor,
   );
   return LyricPresets.aurora.copyWith(
-    textStyle: textStyle,
-    activeTextStyle: textStyle,
-    padding: EdgeInsets.zero,
-    highlight: gradient != null
-        ? LyricHighlight.gradient(gradient, tailFadeWidth: fadeWidth)
-        : highlightColor == null
-            ? const LyricHighlight.none()
-            : LyricHighlight.solid(highlightColor, tailFadeWidth: fadeWidth),
-    lineTransition: animate
-        ? const LyricLineTransition()
-        : const LyricLineTransition.none(),
-    contentAlignment: LyricContentAlignment.start,
-    textAlign: TextAlign.left,
+    text: LyricPresets.aurora.text.copyWith(
+      textStyle: textStyle,
+      activeTextStyle: textStyle,
+    ),
+    layout: LyricPresets.aurora.layout.copyWith(
+      padding: EdgeInsets.zero,
+      contentAlignment: LyricContentAlignment.start,
+      textAlign: TextAlign.left,
+    ),
+    effects: LyricPresets.aurora.effects.copyWith(
+        highlight: gradient != null
+            ? LyricHighlight.gradient(gradient, tailFadeWidth: fadeWidth)
+            : highlightColor == null
+                ? const LyricHighlight.none()
+                : LyricHighlight.solid(highlightColor,
+                    tailFadeWidth: fadeWidth)),
+    motion: LyricPresets.aurora.motion.copyWith(
+        lineTransition: animate
+            ? const LyricLineTransition()
+            : const LyricLineTransition.none()),
   );
 }
 
@@ -532,12 +539,14 @@ void main() {
 
   test('translation color stays cached and resets after leaving active line',
       () async {
-    final style = _style(highlightColor: null).copyWith(
+    final base = _style(highlightColor: null);
+    final style = base.copyWith(
+        text: base.text.copyWith(
       translationTextStyle:
           const TextStyle(fontFamily: 'Ahem', fontSize: 16, color: Colors.blue),
       activeTranslationTextStyle: const TextStyle(color: Colors.green),
       selectedTranslationTextColor: Colors.orange,
-    );
+    ));
     final layout = LyricLayout.compute(
         LyricDocument(lines: [
           LyricLine(start: Duration.zero, text: _text, translation: 'BB'),
@@ -571,10 +580,13 @@ void main() {
     final controller = LyricController(document: lines(count: 3));
     addTearDown(controller.dispose);
     final preset = quietPreset.copyWith(
-      translationTextStyle: TextStyle(foreground: normal),
-      activeTranslationTextStyle: TextStyle(foreground: active),
-      lineTransition: const LyricLineTransition(
-          enterCurve: Curves.linear, exitCurve: Curves.linear),
+      text: quietPreset.text.copyWith(
+        translationTextStyle: TextStyle(foreground: normal),
+        activeTranslationTextStyle: TextStyle(foreground: active),
+      ),
+      motion: quietPreset.motion.copyWith(
+          lineTransition: const LyricLineTransition(
+              enterCurve: Curves.linear, exitCurve: Curves.linear)),
     );
     await tester.pumpWidget(host(controller, preset: preset));
     expect(tester.takeException(), isNull);
@@ -603,9 +615,10 @@ void main() {
   test('selection restores the inherited translation foreground', () async {
     final red = Paint()..color = const Color(0xFFFF0000);
     final preset = quietPreset.copyWith(
+        text: quietPreset.text.copyWith(
       translationTextStyle: TextStyle(foreground: red),
       selectedTranslationTextColor: Colors.orange,
-    );
+    ));
     final layout =
         LyricLayout.compute(lines(count: 1), ResolvedPreset(preset), _size);
     addTearDown(layout.dispose);

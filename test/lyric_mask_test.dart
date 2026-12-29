@@ -49,9 +49,11 @@ void main() {
       await tester.pumpWidget(MediaQuery(
           data: MediaQueryData(disableAnimations: reduce),
           child: host(controller,
-              preset: quietPreset
-                  .copyWith(edgeFade: value)
-                  .withOptions(edgeTransform: edge))));
+              preset: quietPreset.copyWith(
+                  effects: quietPreset.effects.copyWith(
+                edgeFade: value,
+                edgeTransform: edge,
+              )))));
       await tester.pumpAndSettle();
     }
 
@@ -81,13 +83,14 @@ void main() {
     addTearDown(controller.dispose);
     final key = GlobalKey();
     Future<int> centerAlpha(double angle) async {
-      final preset = LyricPreset.configured(
-          LyricPreset(
-            activeAnchor: const LyricAnchor.fraction(.1),
-            countdown: const LyricCountdown(dotCount: 1, color: Colors.white),
-            edgeFade: const LyricEdgeFade.fraction(top: .2),
-          ),
-          edgeTransform: LyricEdgeTransform(rotateZ: angle, rotateFade: true));
+      final preset = LyricPreset(
+        layout: LyricLayoutConfig(activeAnchor: const LyricAnchor.fraction(.1)),
+        countdown: const LyricCountdown(dotCount: 1, color: Colors.white),
+        effects: LyricEffectsConfig(
+          edgeFade: const LyricEdgeFade.fraction(top: .2),
+          edgeTransform: LyricEdgeTransform(rotateZ: angle, rotateFade: true),
+        ),
+      );
       await tester.pumpWidget(Directionality(
           textDirection: TextDirection.ltr,
           child: Center(

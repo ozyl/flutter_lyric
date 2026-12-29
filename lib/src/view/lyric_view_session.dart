@@ -9,7 +9,6 @@ import '../model/lyric_document.dart';
 import '../model/lyric_gap.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
-import '../preset/mist_transition.dart';
 import '../rendering/lyric_camera.dart';
 import '../rendering/lyric_countdown_painter.dart';
 import '../rendering/lyric_geometry.dart';
@@ -149,7 +148,8 @@ class LyricViewSession extends ChangeNotifier
     final lines = controller.document!.lines;
     // A camera exit follows the source timestamps. A hold instead looks
     // back for the last entry that this particular view could display.
-    final includeTranslation = !preset.holdLastLine || preset.showTranslation;
+    final includeTranslation =
+        !preset.holdLastLine || preset.text.showTranslation;
     for (var i = lines.length - 1; i >= 0; i--) {
       final line = lines[i];
       final translated =
@@ -260,7 +260,7 @@ class LyricViewSession extends ChangeNotifier
 
   void _syncScene({bool newDocument = false}) {
     _scene?.sync(
-        camera: preset.camera,
+        camera: preset.effects.camera,
         enabled: _enabled && !reduceMotion,
         hasActive: displayIndex >= 0,
         manual: controller.progressSource == null,
@@ -324,7 +324,7 @@ class LyricViewSession extends ChangeNotifier
         style.devicePixelRatio != old.devicePixelRatio) {
       _words.invalidate(clearCache: true);
     }
-    if (value.showTranslation != old?.preset.showTranslation ||
+    if (value.text.showTranslation != old?.preset.text.showTranslation ||
         value.holdLastLine != old?.preset.holdLastLine) {
       _lastLyric = null;
     }
@@ -372,7 +372,7 @@ class LyricViewSession extends ChangeNotifier
     if (changed) {
       _viewport.invalidate(
           replace: remeasure || value.displayMode != old.preset.displayMode);
-      if (!value.interactive || activeOnly) {
+      if (!value.interaction.interactive || activeOnly) {
         _setFollowing(true);
         _select(null);
       }
@@ -417,7 +417,7 @@ class LyricViewSession extends ChangeNotifier
 
   bool _hasFloatingCharacters(int index) {
     if (activity(index) <= 0) return false;
-    if (preset.wordEffects.floatMode == LyricFloatMode.all) return true;
+    if (preset.motion.wordEffects.floatMode == LyricFloatMode.all) return true;
     final line = layoutFor(index)?.wordLine(index, true);
     if (line == null) return false;
     return line.segments.isEmpty ||
@@ -438,7 +438,7 @@ class LyricViewSession extends ChangeNotifier
   double characterFloatLift(int line, int character,
       {LyricWordLine? wordLine}) {
     if (!characterFloatEnabled || activity(line) <= 0) return 0;
-    if (preset.wordEffects.floatMode == LyricFloatMode.highlighted) {
+    if (preset.motion.wordEffects.floatMode == LyricFloatMode.highlighted) {
       wordLine ??= layoutFor(line)?.wordLine(line, true);
     }
     return _words.lift(
@@ -446,7 +446,7 @@ class LyricViewSession extends ChangeNotifier
   }
 
   double wordPopLift(int line, LyricWordSegment segment) {
-    final effects = preset.wordEffects;
+    final effects = preset.motion.wordEffects;
     if (reduceMotion || effects.lift == 0) return 0;
     return effects.lift *
         activity(line) *
@@ -545,7 +545,8 @@ class LyricViewSession extends ChangeNotifier
     final target = _browseTarget;
     double? selectionOffset;
     if (target != null && layout?.contains(target) == true) {
-      final y = layout!.lineOffsetY(target, _active, preset.selectionAnchor);
+      final y =
+          layout!.lineOffsetY(target, _active, preset.layout.selectionAnchor);
       if (_scroll.programmatic) {
         _scroll.retarget(y);
       } else {
@@ -628,7 +629,7 @@ class LyricViewSession extends ChangeNotifier
       _words.invalidate();
       _viewport.captureExit(_transitions, next, previousPosition);
       _transitions.retarget(active: next);
-      if (activeOnly || preset.layoutMode == LyricLayoutMode.dualStyle) {
+      if (activeOnly || preset.layout.layoutMode == LyricLayoutMode.dualStyle) {
         _viewport.invalidate();
         _pendingFollow = following;
         _animateFollow = !activeOnly;
@@ -650,8 +651,9 @@ class LyricViewSession extends ChangeNotifier
         !hasCountdown &&
         cameraFrame == null &&
         identical(previousMist, _mist) &&
-        !preset.wordEffects.enabled &&
-        (!preset.highlight.enabled || displayLine?.words?.isNotEmpty != true)) {
+        !preset.motion.wordEffects.enabled &&
+        (!preset.effects.highlight.enabled ||
+            displayLine?.words?.isNotEmpty != true)) {
       // Timed words only need progress paints when this view uses them.
       // Scroll and transition animations still schedule their own frames.
       return;
@@ -692,7 +694,8 @@ class LyricViewSession extends ChangeNotifier
   double _lineTop(int index, LyricLayout current) {
     return activeOnly
         ? _geometry.activeAnchorY -
-            current.anchorOffsetY(index, true, preset.activeAnchor.target)
+            current.anchorOffsetY(
+                index, true, preset.layout.activeAnchor.target)
         : current.lineTop(index, _active) - scrollY + displacement(index);
   }
 
@@ -735,8 +738,8 @@ class LyricViewSession extends ChangeNotifier
         // The float follows the tilting row. Timed highlights and pop keep
         // level baselines, even before the first word.
         ripple: _mist != null &&
-                !preset.highlight.enabled &&
-                preset.wordEffects.lift == 0
+                !preset.effects.highlight.enabled &&
+                preset.motion.wordEffects.lift == 0
             ? _mist!.ripple
             : 0,
         sigma: cull ? blurFor(index) : 0,
@@ -795,7 +798,8 @@ class LyricViewSession extends ChangeNotifier
     _repaint();
     if (!following) _present();
     if (dragging &&
-        preset.selectionSnapMode == LyricSelectionSnapMode.onDragPause) {
+        preset.interaction.selectionSnapMode ==
+            LyricSelectionSnapMode.onDragPause) {
       _scheduleSnap();
     }
   }
@@ -806,7 +810,8 @@ class LyricViewSession extends ChangeNotifier
       _select(null);
       return;
     }
-    _select(current.closestToAnchor(scrollY, _active, preset.selectionAnchor));
+    _select(current.closestToAnchor(
+        scrollY, _active, preset.layout.selectionAnchor));
   }
 
   void _select(int? index) {
@@ -843,7 +848,7 @@ class LyricViewSession extends ChangeNotifier
 
   void beginBrowsing({bool programmatic = false}) {
     if (_disposed ||
-        (!preset.interactive && !programmatic) ||
+        (!preset.interaction.interactive && !programmatic) ||
         activeOnly ||
         isEmpty) {
       return;
@@ -894,13 +899,13 @@ class LyricViewSession extends ChangeNotifier
     _snapTimer?.cancel();
     if (!_enabled ||
         following ||
-        preset.selectionSnapMode == LyricSelectionSnapMode.none) {
+        preset.interaction.selectionSnapMode == LyricSelectionSnapMode.none) {
       return;
     }
-    _snapTimer = Timer(preset.selectionSnapDelay, () {
+    _snapTimer = Timer(preset.interaction.selectionSnapDelay, () {
       if (!_disposed && !following && selectedIndex != null) {
-        final target = layout!
-            .lineOffsetY(selectedIndex!, _active, preset.selectionAnchor);
+        final target = layout!.lineOffsetY(
+            selectedIndex!, _active, preset.layout.selectionAnchor);
         if (dragging && scrollController.hasClients) {
           // animateTo/jumpTo cancels Flutter's drag activity. Preserve the
           // current gesture so a paused finger can continue after snapping.
@@ -923,7 +928,7 @@ class LyricViewSession extends ChangeNotifier
     _cancelTimers();
     if (following || !_enabled) return;
     _scheduleSnap();
-    final delay = preset.resumeDelay;
+    final delay = preset.interaction.resumeDelay;
     if (delay != null) {
       _resumeTimer = Timer(delay, () {
         resumeFollow(true);
@@ -990,7 +995,8 @@ class LyricViewSession extends ChangeNotifier
     if (current == null || index < 0 || index >= current.metrics.length) return;
     _browseTarget = index;
     await _moveTo(
-        current.lineOffsetY(index, _active, preset.selectionAnchor), animate,
+        current.lineOffsetY(index, _active, preset.layout.selectionAnchor),
+        animate,
         origin: index);
     if (_currentScroll(revision) && !following && !dragging) {
       _scheduleIdle();
@@ -1043,15 +1049,15 @@ class LyricViewSession extends ChangeNotifier
         viewportSize: size,
         lineRect: rect,
         contentRect: contentRect(index),
-        anchorY: preset.selectionAnchor.resolve(size.height),
+        anchorY: preset.layout.selectionAnchor.resolve(size.height),
         isActive: index == _active,
         isDragging: dragging,
-        isSnapped:
-            (current.lineOffsetY(index, _active, preset.selectionAnchor) -
-                        scrollY)
-                    .abs() <
-                .5,
-        onTap: onLineTap == null || !preset.interactive
+        isSnapped: (current.lineOffsetY(
+                        index, _active, preset.layout.selectionAnchor) -
+                    scrollY)
+                .abs() <
+            .5,
+        onTap: onLineTap == null || !preset.interaction.interactive
             ? null
             : () {
                 if (valid()) _tap(index);
@@ -1062,7 +1068,7 @@ class LyricViewSession extends ChangeNotifier
   }
 
   void tapAt(Offset position) {
-    if (!preset.interactive) return;
+    if (!preset.interaction.interactive) return;
     final index = _geometry.hitTest(position, paintRows);
     if (index != null) _tap(index);
   }
@@ -1076,7 +1082,7 @@ class LyricViewSession extends ChangeNotifier
     callback(lineDetails(index));
     if (!_disposed &&
         revision == connection.documentRevision &&
-        preset.resumeOnTap) {
+        preset.interaction.resumeOnTap) {
       resumeFollow(true, origin: index);
     }
   }

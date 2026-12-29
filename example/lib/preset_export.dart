@@ -2,10 +2,10 @@
 
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 
+import 'demo_line_transitions.dart';
 import 'demo_presets.dart';
 
 const _transitions = <String, LyricLineTransition>{
@@ -63,15 +63,17 @@ class _ExportFailure implements Exception {
   final String zh;
 }
 
-String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
-  final name = demo.libraryName ?? 'moss';
-  final base = demo.libraryName == null ? LyricPresets.moss : demo.preset;
-  final fields = <String>[];
+// Retain each unedited field, including defaults specific to the base style.
+class _CopyWith {
+  _CopyWith(this.source);
+
+  final String source;
+  final _fields = <String>[];
+
   void add<T>(String name, T value, T original, String Function(T) encode) {
-    if (value != original) fields.add('  $name: ${encode(value)},');
+    if (value != original) _fields.add('  $name: ${encode(value)},');
   }
 
-  String literal(Object? value) => '$value';
   void nullable<T>(
     String name,
     T? value,
@@ -80,78 +82,44 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
   ) {
     if (value == original) return;
     if (value == null) {
-      fields.add('  clear${name[0].toUpperCase()}${name.substring(1)}: true,');
+      _fields.add('  clear${name[0].toUpperCase()}${name.substring(1)}: true,');
     } else {
-      fields.add('  $name: ${encode(value)},');
+      _fields.add('  $name: ${encode(value)},');
     }
   }
 
-  add('displayMode', preset.displayMode, base.displayMode, literal);
-  add('textStyle', preset.textStyle, base.textStyle, _textStyle);
-  add(
-    'activeTextStyle',
-    preset.activeTextStyle,
-    base.activeTextStyle,
-    _textStyle,
-  );
-  add(
-    'translationTextStyle',
-    preset.translationTextStyle,
-    base.translationTextStyle,
-    _textStyle,
-  );
-  add(
-    'translationInheritsTextStyle',
-    preset.translationInheritsTextStyle,
-    base.translationInheritsTextStyle,
-    literal,
-  );
-  add(
-    'activeTranslationTextStyle',
-    preset.activeTranslationTextStyle,
-    base.activeTranslationTextStyle,
-    _textStyle,
-  );
-  nullable(
-    'selectedTextColor',
-    preset.selectedTextColor,
-    base.selectedTextColor,
-    _color,
-  );
-  nullable(
-    'selectedTranslationTextColor',
-    preset.selectedTranslationTextColor,
-    base.selectedTranslationTextColor,
-    _color,
-  );
-  add('textAlign', preset.textAlign, base.textAlign, literal);
-  add(
-    'contentAlignment',
-    preset.contentAlignment,
-    base.contentAlignment,
-    literal,
-  );
-  add('padding', preset.padding, base.padding, (value) {
-    if (value is! EdgeInsets) {
-      throw const _ExportFailure(
-        'Directional padding cannot be exported.',
-        '暂不支持导出自定义方向边距。',
+  void group<T>(
+    String name,
+    T value,
+    T original,
+    void Function(_CopyWith, T, T) edit,
+  ) {
+    if (value == original) return;
+    final child = _CopyWith('$source.$name');
+    edit(child, value, original);
+    if (child._fields.isEmpty) {
+      throw _ExportFailure(
+        'This $name configuration cannot be exported.',
+        '暂不支持导出当前 $name 配置。',
       );
     }
-    return 'const EdgeInsets.fromLTRB('
-        '${value.left}, ${value.top}, ${value.right}, ${value.bottom})';
-  });
-  add('lineSpacing', preset.lineSpacing, base.lineSpacing, literal);
-  add(
-    'translationSpacing',
-    preset.translationSpacing,
-    base.translationSpacing,
-    literal,
-  );
-  add('activeAnchor', preset.activeAnchor, base.activeAnchor, _anchor);
-  add('selectionAnchor', preset.selectionAnchor, base.selectionAnchor, _anchor);
-  add('highlight', preset.highlight, base.highlight, _highlight);
-  add('countdown', preset.countdown, base.countdown, (v) {
+    final code = child.expression.replaceAll('\n', '\n  ');
+    _fields.add('  $name: $code,');
+  }
+
+  String get expression =>
+      _fields.isEmpty ? source : '$source.copyWith(\n${_fields.join('\n')}\n)';
+}
+
+String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
+  final name = demo.libraryName ?? 'moss';
+  final base = demo.libraryName == null ? LyricPresets.moss : demo.preset;
+  final changes = _CopyWith('LyricPresets.$name');
+  String literal(Object? value) => '$value';
+
+  changes.add('displayMode', preset.displayMode, base.displayMode, literal);
+  changes.add('holdLastLine', preset.holdLastLine, base.holdLastLine, literal);
+  changes.add('countdown', preset.countdown, base.countdown, (v) {
     return 'LyricCountdown(\n'
         '    enabled: ${v.enabled},\n'
         '    dotCount: ${v.dotCount},\n'
@@ -166,85 +134,191 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
         '    spacing: ${v.spacing},\n'
         '  )';
   });
-  add(
-    'edgeFade',
-    preset.edgeFade,
-    base.edgeFade,
-    (value) => value.enabled
-        ? 'const LyricEdgeFade.${value.isFraction ? 'fraction' : 'pixels'}('
-              'top: ${value.top}, bottom: ${value.bottom})'
-        : 'const LyricEdgeFade.none()',
-  );
-  add('scrollAnimation', preset.scrollAnimation, base.scrollAnimation, _scroll);
-  add(
-    'lineTransition',
-    preset.lineTransition,
-    base.lineTransition,
-    _transition,
-  );
-  add('layoutMode', preset.layoutMode, base.layoutMode, literal);
-  add(
-    'lineMotion',
-    preset.lineMotion,
-    base.lineMotion,
-    (v) =>
-        'const LyricLineMotion(\n'
-        '    delay: ${_duration(v.delay)},\n'
-        '    maxDelay: ${_duration(v.maxDelay)},\n'
-        '    maxLag: ${v.maxLag},\n'
-        '    waveAmplitude: ${v.waveAmplitude},\n'
-        '    waveDuration: ${_duration(v.waveDuration)},\n'
-        '  )',
-  );
-  add(
-    'wordEffects',
-    preset.wordEffects,
-    base.wordEffects,
-    (v) =>
-        'const LyricWordEffects(\n'
-        '    lift: ${v.lift},\n'
-        '    liftDuration: ${_duration(v.liftDuration)},\n'
-        '    floatAmplitude: ${v.floatAmplitude},\n'
-        '    floatPeriod: ${_duration(v.floatPeriod)},\n'
-        '    floatStagger: ${_duration(v.floatStagger)},\n'
-        '    floatMode: ${v.floatMode},\n'
-        '    simulateTiming: ${v.simulateTiming},\n'
-        '  )',
-  );
-  add(
-    'distanceBlur',
-    preset.distanceBlur,
-    base.distanceBlur,
-    (v) =>
-        'const LyricDistanceBlur(maxSigma: ${v.maxSigma}, '
-        'sigmaPerLine: ${v.sigmaPerLine}, whenBrowsing: ${v.whenBrowsing})',
-  );
-  nullable(
-    'jumpScrollThreshold',
-    preset.jumpScrollThreshold,
-    base.jumpScrollThreshold,
-    literal,
-  );
-  add('interactive', preset.interactive, base.interactive, literal);
-  add(
-    'selectionSnapMode',
-    preset.selectionSnapMode,
-    base.selectionSnapMode,
-    literal,
-  );
-  add(
-    'selectionSnapDelay',
-    preset.selectionSnapDelay,
-    base.selectionSnapDelay,
-    (v) => 'const ${_duration(v)}',
-  );
-  nullable(
-    'resumeDelay',
-    preset.resumeDelay,
-    base.resumeDelay,
-    (v) => 'const ${_duration(v)}',
-  );
-  add('resumeOnTap', preset.resumeOnTap, base.resumeOnTap, literal);
+
+  changes.group('text', preset.text, base.text, (edit, after, before) {
+    edit.add(
+      'showTranslation',
+      after.showTranslation,
+      before.showTranslation,
+      literal,
+    );
+    edit.add('textStyle', after.textStyle, before.textStyle, _textStyle);
+    edit.add(
+      'activeTextStyle',
+      after.activeTextStyle,
+      before.activeTextStyle,
+      _textStyle,
+    );
+    edit.add(
+      'translationTextStyle',
+      after.translationTextStyle,
+      before.translationTextStyle,
+      _textStyle,
+    );
+    edit.add(
+      'translationInheritsTextStyle',
+      after.translationInheritsTextStyle,
+      before.translationInheritsTextStyle,
+      literal,
+    );
+    edit.add(
+      'activeTranslationTextStyle',
+      after.activeTranslationTextStyle,
+      before.activeTranslationTextStyle,
+      _textStyle,
+    );
+    edit.nullable(
+      'selectedTextColor',
+      after.selectedTextColor,
+      before.selectedTextColor,
+      _color,
+    );
+    edit.nullable(
+      'selectedTranslationTextColor',
+      after.selectedTranslationTextColor,
+      before.selectedTranslationTextColor,
+      _color,
+    );
+  });
+
+  changes.group('layout', preset.layout, base.layout, (edit, after, before) {
+    edit.add('layoutMode', after.layoutMode, before.layoutMode, literal);
+    edit.add('textAlign', after.textAlign, before.textAlign, literal);
+    edit.add(
+      'contentAlignment',
+      after.contentAlignment,
+      before.contentAlignment,
+      literal,
+    );
+    edit.add('padding', after.padding, before.padding, (value) {
+      if (value is! EdgeInsets) {
+        throw const _ExportFailure(
+          'Directional padding cannot be exported.',
+          '暂不支持导出自定义方向边距。',
+        );
+      }
+      return 'const EdgeInsets.fromLTRB('
+          '${value.left}, ${value.top}, ${value.right}, ${value.bottom})';
+    });
+    edit.add('lineSpacing', after.lineSpacing, before.lineSpacing, literal);
+    edit.add(
+      'translationSpacing',
+      after.translationSpacing,
+      before.translationSpacing,
+      literal,
+    );
+    edit.add('activeAnchor', after.activeAnchor, before.activeAnchor, _anchor);
+    edit.add(
+      'selectionAnchor',
+      after.selectionAnchor,
+      before.selectionAnchor,
+      _anchor,
+    );
+  });
+
+  changes.group('motion', preset.motion, base.motion, (edit, after, before) {
+    edit.add(
+      'scrollAnimation',
+      after.scrollAnimation,
+      before.scrollAnimation,
+      _scroll,
+    );
+    edit.add(
+      'lineTransition',
+      after.lineTransition,
+      before.lineTransition,
+      _transition,
+    );
+    edit.add(
+      'lineMotion',
+      after.lineMotion,
+      before.lineMotion,
+      (v) =>
+          'const LyricLineMotion(\n'
+          '    delay: ${_duration(v.delay)},\n'
+          '    maxDelay: ${_duration(v.maxDelay)},\n'
+          '    maxLag: ${v.maxLag},\n'
+          '    waveAmplitude: ${v.waveAmplitude},\n'
+          '    waveDuration: ${_duration(v.waveDuration)},\n'
+          '  )',
+    );
+    edit.add(
+      'wordEffects',
+      after.wordEffects,
+      before.wordEffects,
+      (v) =>
+          'const LyricWordEffects(\n'
+          '    lift: ${v.lift},\n'
+          '    liftDuration: ${_duration(v.liftDuration)},\n'
+          '    floatAmplitude: ${v.floatAmplitude},\n'
+          '    floatPeriod: ${_duration(v.floatPeriod)},\n'
+          '    floatStagger: ${_duration(v.floatStagger)},\n'
+          '    floatMode: ${v.floatMode},\n'
+          '    simulateTiming: ${v.simulateTiming},\n'
+          '  )',
+    );
+    edit.nullable(
+      'jumpScrollThreshold',
+      after.jumpScrollThreshold,
+      before.jumpScrollThreshold,
+      literal,
+    );
+  });
+
+  changes.group('effects', preset.effects, base.effects, (edit, after, before) {
+    edit.add('highlight', after.highlight, before.highlight, _highlight);
+    edit.add(
+      'edgeFade',
+      after.edgeFade,
+      before.edgeFade,
+      (value) => value.enabled
+          ? 'const LyricEdgeFade.${value.isFraction ? 'fraction' : 'pixels'}('
+                'top: ${value.top}, bottom: ${value.bottom})'
+          : 'const LyricEdgeFade.none()',
+    );
+    edit.add(
+      'distanceBlur',
+      after.distanceBlur,
+      before.distanceBlur,
+      (v) =>
+          'const LyricDistanceBlur(maxSigma: ${v.maxSigma}, '
+          'sigmaPerLine: ${v.sigmaPerLine}, whenBrowsing: ${v.whenBrowsing})',
+    );
+    edit.add('camera', after.camera, before.camera, _camera);
+    edit.add(
+      'edgeTransform',
+      after.edgeTransform,
+      before.edgeTransform,
+      _edgeTransform,
+    );
+  });
+
+  changes.group('interaction', preset.interaction, base.interaction, (
+    edit,
+    after,
+    before,
+  ) {
+    edit.add('interactive', after.interactive, before.interactive, literal);
+    edit.add(
+      'selectionSnapMode',
+      after.selectionSnapMode,
+      before.selectionSnapMode,
+      literal,
+    );
+    edit.add(
+      'selectionSnapDelay',
+      after.selectionSnapDelay,
+      before.selectionSnapDelay,
+      (v) => 'const ${_duration(v)}',
+    );
+    edit.nullable(
+      'resumeDelay',
+      after.resumeDelay,
+      before.resumeDelay,
+      (v) => 'const ${_duration(v)}',
+    );
+    edit.add('resumeOnTap', after.resumeOnTap, before.resumeOnTap, literal);
+  });
 
   // Builders are application code; never silently replace them with placeholders.
   if (preset.emptyBuilder != base.emptyBuilder ||
@@ -256,20 +330,7 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
     );
   }
 
-  final options = <String>[
-    if (preset.holdLastLine != base.holdLastLine)
-      '  holdLastLine: ${preset.holdLastLine},',
-    if (preset.showTranslation != base.showTranslation)
-      '  showTranslation: ${preset.showTranslation},',
-    if (preset.camera != base.camera) '  camera: ${_camera(preset.camera)},',
-    if (preset.edgeTransform != base.edgeTransform)
-      '  edgeTransform: ${_edgeTransform(preset.edgeTransform)},',
-  ];
-  final expression = [
-    'LyricPresets.$name',
-    if (fields.isNotEmpty) '.copyWith(\n${fields.join('\n')}\n)',
-    if (options.isNotEmpty) '.withOptions(\n${options.join('\n')}\n)',
-  ].join();
+  final expression = changes.expression;
   final usesFlutterTypes = RegExp(
     r'\b(TextStyle|TextAlign|EdgeInsets|LinearGradient|Color|Alignment|AlignmentDirectional|Curves|FontWeight|FontStyle|TileMode)\b',
   ).hasMatch(expression);
@@ -296,6 +357,14 @@ String _color(Color value) {
   final hex = argb.toRadixString(16).padLeft(8, '0').toUpperCase();
   final exact = Color(argb);
   if (exact == value) return 'const Color(0x$hex)';
+  // Studio swatches use 8-bit RGB. Keep the exact opacity on floating-point
+  // engines while allowing the same snippet to compile on Flutter 3.10.
+  final r = (argb >> 16) & 255;
+  final g = (argb >> 8) & 255;
+  final b = argb & 255;
+  if (Color.fromRGBO(r, g, b, value.a) == value) {
+    return 'const Color.fromRGBO($r, $g, $b, ${value.a})';
+  }
   return 'const Color(0x$hex).withValues('
       'alpha: ${value.a}, red: ${value.r}, green: ${value.g}, blue: ${value.b})';
 }
@@ -441,15 +510,7 @@ String _scroll(LyricScrollAnimation value) {
 String _transition(LyricLineTransition value) {
   for (final entry in _transitions.entries) {
     final base = entry.value;
-    if (base.enabled != value.enabled ||
-        base.legacyScale != value.legacyScale ||
-        base.resolver != value.resolver ||
-        !listEquals(base.effects, value.effects) ||
-        base.maxDisplacement != value.maxDisplacement ||
-        base.maxBlurSigma != value.maxBlurSigma ||
-        base.maxScale != value.maxScale) {
-      continue;
-    }
+    if (!matchesTransition(base, value)) continue;
     final fields = <String>[
       if (value.enterDuration != base.enterDuration)
         'enterDuration: ${_duration(value.enterDuration)}',

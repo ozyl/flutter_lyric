@@ -14,7 +14,7 @@ const _anchorTargetHelp = StudioText(
 /// Each control keeps the same identity and LyricPreset field in both locales.
 enum PresetControl {
   fontSize(
-    'textStyle.fontSize',
+    'text.textStyle.fontSize',
     StudioText('Font size', '正文大小'),
     StudioText(
       'Base font size in Flutter logical pixels. The active line inherits it unless overridden.',
@@ -22,7 +22,7 @@ enum PresetControl {
     ),
   ),
   activeFontSize(
-    'activeTextStyle.fontSize',
+    'text.activeTextStyle.fontSize',
     StudioText('Active font size', '当前句大小'),
     StudioText(
       'Font size of the line currently playing. Defaults to the base size.',
@@ -30,12 +30,12 @@ enum PresetControl {
     ),
   ),
   activeFontWeight(
-    'activeTextStyle.fontWeight',
+    'text.activeTextStyle.fontWeight',
     StudioText('Active font weight', '当前句字重'),
     StudioText('Higher weights make the active line bolder.', '数值越大，当前句的笔画越粗。'),
   ),
   opacity(
-    'textStyle.color',
+    'text.textStyle.color',
     StudioText('Text opacity', '正文透明度'),
     StudioText(
       'Inactive lines range from transparent at 0% to opaque at 100%.',
@@ -43,7 +43,7 @@ enum PresetControl {
     ),
   ),
   activeOpacity(
-    'activeTextStyle.color',
+    'text.activeTextStyle.color',
     StudioText('Active text opacity', '当前句文字透明度'),
     StudioText(
       'Applies to the part of the active line the highlight has yet to reach.',
@@ -51,7 +51,7 @@ enum PresetControl {
     ),
   ),
   activeColor(
-    'activeTextStyle.color',
+    'text.activeTextStyle.color',
     StudioText('Active text color', '当前句文字颜色'),
     StudioText(
       'The highlight covers this base color as each word plays.',
@@ -59,7 +59,7 @@ enum PresetControl {
     ),
   ),
   showTranslation(
-    'showTranslation',
+    'text.showTranslation',
     StudioText('Show translation', '显示译文'),
     StudioText(
       'Show translations when available. Hiding them leaves the lyrics document intact.',
@@ -67,7 +67,7 @@ enum PresetControl {
     ),
   ),
   translationFontSize(
-    'translationTextStyle.fontSize',
+    'text.translationTextStyle.fontSize',
     StudioText('Translation size', '译文大小'),
     StudioText(
       'Font size of the translation below each line, when available.',
@@ -75,7 +75,7 @@ enum PresetControl {
     ),
   ),
   activeTranslationFontSize(
-    'activeTranslationTextStyle.fontSize',
+    'text.activeTranslationTextStyle.fontSize',
     StudioText('Active translation size', '当前译文大小'),
     StudioText(
       'Defaults to the regular translation size.',
@@ -83,7 +83,7 @@ enum PresetControl {
     ),
   ),
   translationSpacing(
-    'translationSpacing',
+    'layout.translationSpacing',
     StudioText('Translation spacing', '译文间距'),
     StudioText(
       'Vertical gap between each line and its translation.',
@@ -108,7 +108,7 @@ enum PresetControl {
     ),
   ),
   layoutMode(
-    'layoutMode',
+    'layout.layoutMode',
     StudioText('Line wrapping', '长句换行方式'),
     StudioText(
       'Choose whether line breaks change when the active font size takes effect.',
@@ -116,7 +116,7 @@ enum PresetControl {
     ),
   ),
   textAlign(
-    'textAlign',
+    'layout.textAlign',
     StudioText('Text alignment', '文字对齐'),
     StudioText(
       'Align each row of wrapped text within the lyric block.',
@@ -124,7 +124,7 @@ enum PresetControl {
     ),
   ),
   contentAlignment(
-    'contentAlignment',
+    'layout.contentAlignment',
     StudioText('Content alignment', '内容对齐'),
     StudioText(
       'Position the entire lyric block within the available width.',
@@ -132,7 +132,7 @@ enum PresetControl {
     ),
   ),
   lineSpacing(
-    'lineSpacing',
+    'layout.lineSpacing',
     StudioText('Line spacing', '行间留白'),
     StudioText(
       'Space between lyric entries. Wrapped rows keep their line height.',
@@ -144,7 +144,7 @@ enum PresetControl {
     ),
   ),
   horizontalPadding(
-    'padding',
+    'layout.padding',
     StudioText('Horizontal padding', '水平边距'),
     StudioText(
       'Padding on both sides reduces the width available for text.',
@@ -152,12 +152,12 @@ enum PresetControl {
     ),
   ),
   activeAnchorUnit(
-    'activeAnchor',
+    'layout.activeAnchor',
     StudioText('Active anchor units', '当前句定位方式'),
     _anchorUnitHelp,
   ),
   activeAnchorPosition(
-    'activeAnchor.position',
+    'layout.activeAnchor.position',
     StudioText('Active line position', '当前句位置'),
     StudioText(
       'Vertical position of the active line while following playback.',
@@ -165,17 +165,17 @@ enum PresetControl {
     ),
   ),
   activeAnchorTarget(
-    'activeAnchor.target',
+    'layout.activeAnchor.target',
     StudioText('Active anchor target', '当前句对齐基准'),
     _anchorTargetHelp,
   ),
   selectionAnchorUnit(
-    'selectionAnchor',
+    'layout.selectionAnchor',
     StudioText('Selection anchor units', '选择句定位方式'),
     _anchorUnitHelp,
   ),
   selectionAnchorPosition(
-    'selectionAnchor.position',
+    'layout.selectionAnchor.position',
     StudioText('Selection position', '选择句位置'),
     StudioText(
       'Vertical position for selecting and snapping lines while browsing.',
@@ -183,13 +183,13 @@ enum PresetControl {
     ),
   ),
   selectionAnchorTarget(
-    'selectionAnchor.target',
+    'layout.selectionAnchor.target',
     StudioText('Selection anchor target', '选择句对齐基准'),
     _anchorTargetHelp,
   ),
 
   lineTransition(
-    'lineTransition',
+    'motion.lineTransition',
     StudioText('Line transition', '切句动画'),
     StudioText(
       'Animate the incoming and outgoing lines as playback advances.',
@@ -197,7 +197,7 @@ enum PresetControl {
     ),
   ),
   spatialLines(
-    'camera.showLines',
+    'effects.camera.showLines',
     StudioText('Spatial lines', '空间线条'),
     StudioText(
       'Hide the lines to see the same camera movement with lyrics alone.',
@@ -205,7 +205,7 @@ enum PresetControl {
     ),
   ),
   lineColor(
-    'camera.lineColor',
+    'effects.camera.lineColor',
     StudioText('Line color', '线条颜色'),
     StudioText(
       'Match the active lyric’s color and opacity or pick a separate color.',
@@ -213,7 +213,7 @@ enum PresetControl {
     ),
   ),
   lineWidthFactor(
-    'camera.lineWidthFactor',
+    'effects.camera.lineWidthFactor',
     StudioText('Line thickness', '线条粗细'),
     StudioText(
       'Scale all strokes together. 100% keeps their original widths.',
@@ -221,7 +221,7 @@ enum PresetControl {
     ),
   ),
   lineOpacity(
-    'camera.lineOpacity',
+    'effects.camera.lineOpacity',
     StudioText('Line opacity', '线条透明度'),
     StudioText(
       'Dim the lines and their lights together. 100% keeps the original brightness.',
@@ -229,7 +229,7 @@ enum PresetControl {
     ),
   ),
   showLineLights(
-    'camera.showLineLights',
+    'effects.camera.showLineLights',
     StudioText('Glowing dots', '线条光点'),
     StudioText(
       'Show a point of light on the nearest stroke.',
@@ -237,7 +237,7 @@ enum PresetControl {
     ),
   ),
   cylinderCurvature(
-    'edgeTransform.cylinderCurvature',
+    'effects.edgeTransform.cylinderCurvature',
     StudioText('Cylinder curvature', '滚筒曲率'),
     StudioText(
       'Lines and gaps compress as they roll out of sight. Set 0% to turn this off. At 100% the cylinder fills the view height. Higher values shrink it.',
@@ -249,7 +249,7 @@ enum PresetControl {
     ),
   ),
   rotateX(
-    'edgeTransform.rotateX',
+    'effects.edgeTransform.rotateX',
     StudioText('X-axis tilt', '上下翻转 X'),
     StudioText(
       'Positive tilts the outer edge back. Negative tilts it forward.',
@@ -257,7 +257,7 @@ enum PresetControl {
     ),
   ),
   rotateY(
-    'edgeTransform.rotateY',
+    'effects.edgeTransform.rotateY',
     StudioText('Y-axis tilt', '左右倾斜 Y'),
     StudioText(
       'All lines share one Y angle. Positive brings the left side closer, negative the right.',
@@ -265,7 +265,7 @@ enum PresetControl {
     ),
   ),
   rotateZ(
-    'edgeTransform.rotateZ',
+    'effects.edgeTransform.rotateZ',
     StudioText('In-plane rotation Z', '平面旋转 Z'),
     StudioText(
       'Positive turns lower lines clockwise and upper lines counterclockwise.',
@@ -273,7 +273,7 @@ enum PresetControl {
     ),
   ),
   offsetX(
-    'edgeTransform.offsetX',
+    'effects.edgeTransform.offsetX',
     StudioText('Horizontal offset', '横向偏移'),
     StudioText(
       'Both ends shift left for negative values and right for positive values.',
@@ -281,7 +281,7 @@ enum PresetControl {
     ),
   ),
   edgeScale(
-    'edgeTransform.scale',
+    'effects.edgeTransform.scale',
     StudioText('Edge scale', '远端缩放'),
     StudioText(
       '100% keeps the original size. 50% halves it.',
@@ -289,7 +289,7 @@ enum PresetControl {
     ),
   ),
   lineMotion(
-    'lineMotion',
+    'motion.lineMotion',
     StudioText('Row motion', '行间运动'),
     StudioText(
       'Move rows together, stagger their starts or add a vertical wave.',
@@ -297,7 +297,7 @@ enum PresetControl {
     ),
   ),
   lineDelay(
-    'lineMotion.delay',
+    'motion.lineMotion.delay',
     StudioText('Row delay', '行间延迟'),
     StudioText(
       'Delay between adjacent rows starting to scroll.',
@@ -305,7 +305,7 @@ enum PresetControl {
     ),
   ),
   maxDelay(
-    'lineMotion.maxDelay',
+    'motion.lineMotion.maxDelay',
     StudioText('Maximum delay', '最大延迟'),
     StudioText(
       'Caps the delay for rows far from the active line.',
@@ -313,7 +313,7 @@ enum PresetControl {
     ),
   ),
   maxLag(
-    'lineMotion.maxLag',
+    'motion.lineMotion.maxLag',
     StudioText('Maximum lag', '行间错位'),
     StudioText(
       'Maximum distance a row can lag behind the scrolling list.',
@@ -321,7 +321,7 @@ enum PresetControl {
     ),
   ),
   waveAmplitude(
-    'lineMotion.waveAmplitude',
+    'motion.lineMotion.waveAmplitude',
     StudioText('Wave amplitude', '波浪幅度'),
     StudioText(
       'Extra vertical movement during scrolling. Set to 0 to disable.',
@@ -329,7 +329,7 @@ enum PresetControl {
     ),
   ),
   waveDuration(
-    'lineMotion.waveDuration',
+    'motion.lineMotion.waveDuration',
     StudioText('Wave duration', '波浪时长'),
     StudioText(
       'Time for each row to settle after a wave.',
@@ -337,7 +337,7 @@ enum PresetControl {
     ),
   ),
   jumpScrollThreshold(
-    'jumpScrollThreshold',
+    'motion.jumpScrollThreshold',
     StudioText('Jump over long gaps', '超过一屏直接定位'),
     StudioText(
       'Skip the scroll animation when the target is more than one view height away.',
@@ -345,7 +345,7 @@ enum PresetControl {
     ),
   ),
   distanceBlur(
-    'distanceBlur.maxSigma',
+    'effects.distanceBlur.maxSigma',
     StudioText('Distance blur', '远处模糊'),
     StudioText(
       'Blur increases with distance from the active line up to this limit. Set to 0 to disable.',
@@ -353,7 +353,7 @@ enum PresetControl {
     ),
   ),
   clearWhenBrowsing(
-    'distanceBlur.whenBrowsing',
+    'effects.distanceBlur.whenBrowsing',
     StudioText('Keep text sharp while browsing', '滑动选择时保持清晰'),
     StudioText(
       'Temporarily disable distance blur while browsing by setting whenBrowsing to false.',
@@ -361,7 +361,7 @@ enum PresetControl {
     ),
   ),
   lift(
-    'wordEffects.lift',
+    'motion.wordEffects.lift',
     StudioText('Word lift', '逐字上弹'),
     StudioText(
       'How far each word rises as it plays. Set to 0 to disable.',
@@ -369,7 +369,7 @@ enum PresetControl {
     ),
   ),
   liftDuration(
-    'wordEffects.liftDuration',
+    'motion.wordEffects.liftDuration',
     StudioText('Lift duration', '上弹时长'),
     StudioText(
       'Time for a word to rise and return to its baseline.',
@@ -377,7 +377,7 @@ enum PresetControl {
     ),
   ),
   floatAmplitude(
-    'wordEffects.floatAmplitude',
+    'motion.wordEffects.floatAmplitude',
     StudioText('Float amplitude', '逐字悬浮'),
     StudioText(
       'How far characters float up and down. Set to 0 to disable.',
@@ -385,7 +385,7 @@ enum PresetControl {
     ),
   ),
   floatMode(
-    'wordEffects.floatMode',
+    'motion.wordEffects.floatMode',
     StudioText('Float mode', '悬浮模式'),
     StudioText(
       'By default only highlighted characters float. Select the entire active line to keep floating with highlights off.',
@@ -393,7 +393,7 @@ enum PresetControl {
     ),
   ),
   floatPeriod(
-    'wordEffects.floatPeriod',
+    'motion.wordEffects.floatPeriod',
     StudioText('Float period', '悬浮周期'),
     StudioText(
       'Time for one full cycle. Longer periods slow the motion.',
@@ -401,7 +401,7 @@ enum PresetControl {
     ),
   ),
   floatStagger(
-    'wordEffects.floatStagger',
+    'motion.wordEffects.floatStagger',
     StudioText('Character delay', '相邻字符延迟'),
     StudioText(
       'Offset the float cycle of each character relative to its neighbor.',
@@ -409,7 +409,7 @@ enum PresetControl {
     ),
   ),
   simulateTiming(
-    'wordEffects.simulateTiming',
+    'motion.wordEffects.simulateTiming',
     StudioText('Estimate word timing for LRC', 'LRC 模拟逐字时间'),
     StudioText(
       'Estimate word timing from the line duration. A final line with no end time highlights all at once.',
@@ -417,7 +417,7 @@ enum PresetControl {
     ),
   ),
   highlight(
-    'highlight',
+    'effects.highlight',
     StudioText('Highlight style', '高亮方式'),
     StudioText(
       'Overlay the played text with a color or gradient. Turn off to keep the base color.',
@@ -425,7 +425,7 @@ enum PresetControl {
     ),
   ),
   highlightColor(
-    'highlight.color',
+    'effects.highlight.color',
     StudioText('Highlight color', '高亮颜色'),
     StudioText(
       'Color of the played text, independent of the active text opacity.',
@@ -433,7 +433,7 @@ enum PresetControl {
     ),
   ),
   gradientStart(
-    'highlight.gradient.colors',
+    'effects.highlight.gradient.colors',
     StudioText('Gradient start', '渐变起点'),
     StudioText(
       'First highlight color. The gradient runs left to right by default.',
@@ -441,12 +441,12 @@ enum PresetControl {
     ),
   ),
   gradientEnd(
-    'highlight.gradient.colors',
+    'effects.highlight.gradient.colors',
     StudioText('Gradient end', '渐变终点'),
     StudioText('Last color in the highlight gradient.', '高亮渐变的结束颜色。'),
   ),
   tailFadeWidth(
-    'highlight.tailFadeWidth',
+    'effects.highlight.tailFadeWidth',
     StudioText('Highlight fade width', '高亮尾部柔化'),
     StudioText(
       'Width of the fade at the highlight boundary. Set to 0 for a sharp edge.',
@@ -454,7 +454,7 @@ enum PresetControl {
     ),
   ),
   scrollDuration(
-    'scrollAnimation',
+    'motion.scrollAnimation',
     StudioText('Scroll time · 100 px', '滚动时长 · 100px'),
     StudioText(
       'Time to scroll 100 logical pixels. Distance-based durations scale proportionally. Set to 0 to jump.',
@@ -462,7 +462,7 @@ enum PresetControl {
     ),
   ),
   scrollCurve(
-    'scrollAnimation.curve',
+    'motion.scrollAnimation.curve',
     StudioText('Scroll curve', '滚动曲线'),
     StudioText(
       'Controls how scrolling accelerates, slows down or bounces.',
@@ -470,7 +470,7 @@ enum PresetControl {
     ),
   ),
   enterDuration(
-    'lineTransition.enterDuration',
+    'motion.lineTransition.enterDuration',
     StudioText('Enter duration', '进入时长'),
     StudioText(
       'Time for the next line to become active, independent of scrolling.',
@@ -478,7 +478,7 @@ enum PresetControl {
     ),
   ),
   exitDuration(
-    'lineTransition.exitDuration',
+    'motion.lineTransition.exitDuration',
     StudioText('Exit duration', '退出时长'),
     StudioText(
       'Time for the previous line to return to its inactive style.',
@@ -490,7 +490,7 @@ enum PresetControl {
     ),
   ),
   edgeFade(
-    'edgeFade',
+    'effects.edgeFade',
     StudioText('Edge fade', '边缘淡出'),
     StudioText(
       'Fade lyrics near the top and bottom of the view.',
@@ -498,7 +498,7 @@ enum PresetControl {
     ),
   ),
   edgeFadeUnit(
-    'edgeFade',
+    'effects.edgeFade',
     StudioText('Fade units', '淡出单位'),
     StudioText(
       'Use a fraction of the view height or a fixed distance in logical pixels.',
@@ -506,7 +506,7 @@ enum PresetControl {
     ),
   ),
   edgeFadeTop(
-    'edgeFade.top',
+    'effects.edgeFade.top',
     StudioText('Top fade', '顶部淡出'),
     StudioText(
       'Distance the fade extends down from the top edge.',
@@ -514,7 +514,7 @@ enum PresetControl {
     ),
   ),
   edgeFadeBottom(
-    'edgeFade.bottom',
+    'effects.edgeFade.bottom',
     StudioText('Bottom fade', '底部淡出'),
     StudioText(
       'Distance the fade extends up from the bottom edge.',
@@ -555,7 +555,7 @@ enum PresetControl {
   ),
 
   interactive(
-    'interactive',
+    'interaction.interactive',
     StudioText('Enable gestures', '允许手势交互'),
     StudioText(
       'Allow dragging to browse and tapping to select lyrics.',
@@ -563,7 +563,7 @@ enum PresetControl {
     ),
   ),
   selectionSnapMode(
-    'selectionSnapMode',
+    'interaction.selectionSnapMode',
     StudioText('Selection snapping', '选句吸附'),
     StudioText(
       'Align the selected line to its anchor without seeking the player.',
@@ -571,7 +571,7 @@ enum PresetControl {
     ),
   ),
   selectionSnapDelay(
-    'selectionSnapDelay',
+    'interaction.selectionSnapDelay',
     StudioText('Snap delay', '吸附等待'),
     StudioText(
       'Wait this long after scrolling stops or dragging pauses before snapping.',
@@ -579,7 +579,7 @@ enum PresetControl {
     ),
   ),
   autoResume(
-    'resumeDelay',
+    'interaction.resumeDelay',
     StudioText('Resume following automatically', '自动恢复跟随'),
     StudioText(
       'Return to the active line after browsing. Set resumeDelay to null for manual return.',
@@ -587,7 +587,7 @@ enum PresetControl {
     ),
   ),
   resumeDelay(
-    'resumeDelay',
+    'interaction.resumeDelay',
     StudioText('Resume delay', '恢复等待'),
     StudioText(
       'Time to wait after browsing before following playback again.',
@@ -595,7 +595,7 @@ enum PresetControl {
     ),
   ),
   resumeOnTap(
-    'resumeOnTap',
+    'interaction.resumeOnTap',
     StudioText('Resume following on tap', '点按后恢复跟随'),
     StudioText(
       'Resume following playback after a tap. Handle seeking in onLineTap.',

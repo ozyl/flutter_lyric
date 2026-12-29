@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../model/lyric_document.dart';
 import '../model/lyric_gap.dart';
 import '../preset/lyric_effects.dart';
-import '../preset/lyric_preset.dart';
 import 'lyric_camera.dart';
 import 'lyric_layout.dart';
 import 'resolved_preset.dart';
@@ -145,7 +144,7 @@ class SpatialScene extends ChangeNotifier {
   void paintLines(
       Canvas canvas, Size size, ResolvedPreset style, Duration position) {
     final current = _frame;
-    final camera = style.preset.camera;
+    final camera = style.preset.effects.camera;
     if (current == null || camera.lineOpacity == 0 || size.isEmpty) return;
     // Manual positions are deterministic, even after seeking backwards.
     final reveal = _manual

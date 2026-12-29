@@ -24,7 +24,9 @@ void main() {
     final controller = LyricController()..load(lyrics);
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
-        preset: mist.copyWith(wordEffects: const LyricWordEffects())));
+        preset: mist.copyWith(
+            motion:
+                mist.motion.copyWith(wordEffects: const LyricWordEffects()))));
     final s = session(tester);
     Future<void> seek(int ms) async {
       controller.setPosition(Duration(milliseconds: ms));
@@ -126,7 +128,7 @@ void main() {
 
     final layout = s.layout;
     const start = Duration(milliseconds: 3140);
-    final period = mist.wordEffects.floatPeriod;
+    final period = mist.motion.wordEffects.floatPeriod;
     controller.setPosition(start);
     await tester.pump();
     expect(s.paintRows.single.ripple, 0);
@@ -183,8 +185,9 @@ void main() {
     expect(s.blurFor(2), 0);
 
     final instant = mist.copyWith(
-        lineTransition: LyricLineTransitions.mist.copyWith(
-            enterDuration: Duration.zero, exitDuration: Duration.zero));
+        motion: mist.motion.copyWith(
+            lineTransition: LyricLineTransitions.mist.copyWith(
+                enterDuration: Duration.zero, exitDuration: Duration.zero)));
     await show(instant);
     controller.setPosition(const Duration(milliseconds: 2300));
     await tester.pump();
@@ -192,10 +195,12 @@ void main() {
     expect(s.paintRows.single.ripple, 0);
     controller.setPosition(const Duration(milliseconds: 2450));
     await show(mist.copyWith(
-        lineTransition: LyricLineTransitions.mist
-            .copyWith(enterDuration: const Duration(milliseconds: 300))));
+        motion: mist.motion.copyWith(
+            lineTransition: LyricLineTransitions.mist
+                .copyWith(enterDuration: const Duration(milliseconds: 300)))));
     expect(s.paintRows.single.ripple, closeTo(.5, .001));
-    await show(mist.withOptions(camera: const LyricCamera.spatial()));
+    await show(mist.copyWith(
+        effects: mist.effects.copyWith(camera: const LyricCamera.spatial())));
     expect(s.cameraFrame, isNotNull);
     expect(s.paintRows.every((row) => row.ripple == 0), isTrue);
     await show(mist.copyWith(displayMode: LyricDisplayMode.scrollable));
@@ -237,7 +242,7 @@ void main() {
 
     controller.setPosition(const Duration(milliseconds: 8875));
     await tester.pumpWidget(
-        host(controller, preset: mist.withOptions(holdLastLine: false)));
+        host(controller, preset: mist.copyWith(holdLastLine: false)));
     expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
     controller.setPosition(const Duration(seconds: 9));
     await tester.pump();
@@ -265,11 +270,13 @@ void main() {
     addTearDown(controller.dispose);
     final semantics = tester.ensureSemantics();
     final preset = mist.copyWith(
-        highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)),
-        wordEffects: const LyricWordEffects());
+      effects: mist.effects
+          .copyWith(highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+      motion: mist.motion.copyWith(wordEffects: const LyricWordEffects()),
+    );
     await tester.pumpWidget(Column(children: [
       host(controller, preset: preset),
-      host(controller, preset: preset.withOptions(holdLastLine: false)),
+      host(controller, preset: preset.copyWith(holdLastLine: false)),
     ]));
     final held = session(tester);
     final normal = session(tester, at: 1);
@@ -337,7 +344,7 @@ void main() {
     controller.setPosition(const Duration(seconds: 12));
     await tester.pump();
     expect(s.paintRows.single.index, 0);
-    await show(mist.withOptions(showTranslation: true));
+    await show(mist.copyWith(text: mist.text.copyWith(showTranslation: true)));
     expect(s.paintRows.single.index, 1);
     controller.clear();
     await tester.pump();
@@ -352,14 +359,19 @@ void main() {
     addTearDown(controller.dispose);
     final semantics = tester.ensureSemantics();
     final original = controller.document;
-    final bilingual = mist.withOptions(showTranslation: true);
+    final bilingual =
+        mist.copyWith(text: mist.text.copyWith(showTranslation: true));
     expect(bilingual, isNot(mist));
-    expect(bilingual.withOptions(showTranslation: false), mist);
-    expect(const LyricPreset().showTranslation, isTrue);
+    expect(
+        bilingual.copyWith(
+            text: bilingual.text.copyWith(showTranslation: false)),
+        mist);
+    expect(const LyricPreset().text.showTranslation, isTrue);
     for (final preset in [
       mist,
       bilingual,
-      LyricPresets.appleMusic.withOptions(showTranslation: false),
+      LyricPresets.appleMusic.copyWith(
+          text: LyricPresets.appleMusic.text.copyWith(showTranslation: false)),
       mist
     ]) {
       await tester.pumpWidget(host(controller, preset: preset));
@@ -367,11 +379,11 @@ void main() {
       final layout = s.layout!;
       final line = layout.metric(0);
       final label = tester.semantics.find(find.byType(LyricViewport)).label;
-      expect(label, preset.showTranslation ? 'A\nHello' : 'A');
-      expect(line.hasTranslation, preset.showTranslation);
-      expect(
-          layout.wordLine(0, true).translation != null, preset.showTranslation);
-      if (preset.showTranslation) {
+      expect(label, preset.text.showTranslation ? 'A\nHello' : 'A');
+      expect(line.hasTranslation, preset.text.showTranslation);
+      expect(layout.wordLine(0, true).translation != null,
+          preset.text.showTranslation);
+      if (preset.text.showTranslation) {
         expect(layout.getLineHeight(true, 0), greaterThan(line.activeHeight));
       } else {
         expect(line.activeTranslationHeight, 0);
@@ -390,8 +402,9 @@ void main() {
       ..load('[1000,3000]Sunrise(1300,1200) over the bay(2500,1500)')
       ..setPosition(const Duration(milliseconds: 1200));
     addTearDown(controller.dispose);
-    final preset =
-        mist.copyWith(highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)));
+    final preset = mist.copyWith(
+        effects: mist.effects.copyWith(
+            highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))));
     await tester.pumpWidget(host(controller, preset: preset));
     final s = session(tester);
     final word = s.layout!.wordLine(0, true).segments.first;
@@ -404,7 +417,9 @@ void main() {
     expect(word.progress(s.positionFor(0)), greaterThan(0));
     expect(s.paintRows.single.ripple, 0);
     await tester.pumpWidget(host(controller,
-        preset: preset.copyWith(wordEffects: const LyricWordEffects())));
+        preset: preset.copyWith(
+            motion: preset.motion
+                .copyWith(wordEffects: const LyricWordEffects()))));
     expect(s.highlightWidth, greaterThan(0));
     expect(s.paintRows.single.ripple, 0);
     await tester.pumpWidget(host(controller, preset: mist));
@@ -417,8 +432,9 @@ void main() {
       ..load(lyrics)
       ..setPosition(const Duration(seconds: 3));
     addTearDown(controller.dispose);
-    final inset =
-        mist.copyWith(padding: const EdgeInsets.fromLTRB(18, 45, 18, 90));
+    final inset = mist.copyWith(
+        layout: mist.layout
+            .copyWith(padding: const EdgeInsets.fromLTRB(18, 45, 18, 90)));
     for (final size in const [Size(360, 510), Size(220, 215), Size(670, 400)]) {
       await tester.pumpWidget(host(controller, preset: inset, size: size));
       final s = session(tester);

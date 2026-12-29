@@ -8,8 +8,9 @@ LyricPainter _painter(WidgetTester tester) => session(tester).painter!;
 
 void main() {
   final timedPreset = quietPreset.copyWith(
-    padding: EdgeInsets.zero,
-    highlight: const LyricHighlight.solid(Colors.white, tailFadeWidth: 0),
+    layout: quietPreset.layout.copyWith(padding: EdgeInsets.zero),
+    effects: quietPreset.effects.copyWith(
+        highlight: const LyricHighlight.solid(Colors.white, tailFadeWidth: 0)),
   );
 
   for (final mode in LyricLayoutMode.values) {
@@ -25,7 +26,9 @@ void main() {
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: timedPreset.copyWith(
-              layoutMode: mode, countdown: const LyricCountdown())));
+            layout: timedPreset.layout.copyWith(layoutMode: mode),
+            countdown: const LyricCountdown(),
+          )));
       final view = session(tester);
       final layout = view.layout!;
       expect(view.hasCountdown, isFalse);
@@ -216,8 +219,8 @@ void main() {
       await tester.pumpAndSettle();
       final view = session(tester);
       final line = view.layout!.metric(0);
-      final full =
-          line.activeMetrics.single.width + view.preset.highlight.tailFadeWidth;
+      final full = line.activeMetrics.single.width +
+          view.preset.effects.highlight.tailFadeWidth;
       expect(view.highlightWidth, lessThan(line.activeMetrics.single.width));
       controller.setPosition(const Duration(seconds: 2));
       expect(view.highlightWidth, closeTo(full, .01));
@@ -256,11 +259,14 @@ void main() {
           home: LyricView(
             controller: controller,
             preset: LyricPresets.aurora.copyWith(
-              activeTextStyle: const TextStyle(
-                  fontFamily: 'Ahem', fontSize: 16, color: Colors.white),
-              highlight:
-                  LyricHighlight.solid(Colors.white, tailFadeWidth: fadeWidth),
-              scrollAnimation: const LyricScrollAnimation.none(),
+              text: LyricPresets.aurora.text.copyWith(
+                  activeTextStyle: const TextStyle(
+                      fontFamily: 'Ahem', fontSize: 16, color: Colors.white)),
+              effects: LyricPresets.aurora.effects.copyWith(
+                  highlight: LyricHighlight.solid(Colors.white,
+                      tailFadeWidth: fadeWidth)),
+              motion: LyricPresets.aurora.motion
+                  .copyWith(scrollAnimation: const LyricScrollAnimation.none()),
             ),
           ),
         ));
@@ -314,8 +320,10 @@ void main() {
         body: LyricView(
           controller: controller,
           preset: LyricPresets.aurora.copyWith(
-            highlight: const LyricHighlight.solid(Colors.white),
-            scrollAnimation: const LyricScrollAnimation.none(),
+            effects: LyricPresets.aurora.effects
+                .copyWith(highlight: const LyricHighlight.solid(Colors.white)),
+            motion: LyricPresets.aurora.motion
+                .copyWith(scrollAnimation: const LyricScrollAnimation.none()),
           ),
         ),
       ),

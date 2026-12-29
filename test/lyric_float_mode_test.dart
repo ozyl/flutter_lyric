@@ -15,17 +15,17 @@ void main() {
         effects,
         isNot(const LyricWordEffects(
             floatAmplitude: 2, floatMode: LyricFloatMode.all)));
-    expect(LyricPresets.appleMusic.wordEffects.floatMode,
+    expect(LyricPresets.appleMusic.motion.wordEffects.floatMode,
         LyricFloatMode.highlighted);
-    expect(
-        LyricPresets.drift.wordEffects.floatMode, LyricFloatMode.highlighted);
+    expect(LyricPresets.drift.motion.wordEffects.floatMode,
+        LyricFloatMode.highlighted);
     const style = AppleMusicLyricStyle();
     expect(style.characterFloatMode, LyricFloatMode.highlighted);
     final all = style.copyWith(characterFloatMode: LyricFloatMode.all);
     expect(all, isNot(style));
     expect(all.copyWith(), all);
     expect(all.copyWith().hashCode, all.hashCode);
-    expect(all.toPreset().wordEffects.floatMode, LyricFloatMode.all);
+    expect(all.toPreset().motion.wordEffects.floatMode, LyricFloatMode.all);
     expect(all.copyWith(characterFloatMode: LyricFloatMode.highlighted), style);
   });
 

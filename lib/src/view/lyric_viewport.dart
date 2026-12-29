@@ -1,6 +1,5 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import '../preset/lyric_preset.dart';
 import 'lyric_view_session.dart';
 
 class LyricViewport extends LeafRenderObjectWidget {
@@ -120,7 +119,7 @@ class RenderLyricViewport extends RenderBox {
         ? ''
         : [
             line.text,
-            if (session.preset.showTranslation && line.translation != null)
+            if (session.preset.text.showTranslation && line.translation != null)
               line.translation!
           ].join('\n');
   }

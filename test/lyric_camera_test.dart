@@ -92,8 +92,9 @@ class _Player implements LyricProgressSource {
 }
 
 void main() {
-  final spatial =
-      LyricPresets.cinema.withOptions(camera: const LyricCamera.spatial());
+  final spatial = LyricPresets.cinema.copyWith(
+      effects: LyricPresets.cinema.effects
+          .copyWith(camera: const LyricCamera.spatial()));
   const lyrics = '[00:00]Here\n[00:03]There\n[00:06]Beyond';
 
   testWidgets('only a camera view owns the scene and its adjacent paragraph',
@@ -176,8 +177,10 @@ void main() {
         tester.pumpWidget(TickerMode(
             enabled: enabled,
             child: host(controller,
-                preset: spatial.withOptions(
-                    camera: spatial.camera.copyWith(showLines: lines)))));
+                preset: spatial.copyWith(
+                    effects: spatial.effects.copyWith(
+                        camera: spatial.effects.camera
+                            .copyWith(showLines: lines))))));
     await show();
     final s = session(tester);
     await tester.pump(const Duration(milliseconds: 710));
@@ -206,8 +209,9 @@ void main() {
           textDirection: TextDirection.ltr,
           child: LyricView(
             controller: controller,
-            preset: spatial.withOptions(
-                camera: spatial.camera.copyWith(showLines: lines)),
+            preset: spatial.copyWith(
+                effects: spatial.effects.copyWith(
+                    camera: spatial.effects.camera.copyWith(showLines: lines))),
             sceneBuilder: (context, child) {
               builds++;
               return child;
@@ -242,7 +246,8 @@ void main() {
     addTearDown(controller.dispose);
     int? tapped;
     await tester.pumpWidget(host(controller,
-        preset: spatial.copyWith(interactive: true),
+        preset: spatial.copyWith(
+            interaction: spatial.interaction.copyWith(interactive: true)),
         onLineTap: (line) => tapped = line.index));
     final s = session(tester);
     controller.setPosition(const Duration(milliseconds: 2200));
@@ -290,8 +295,10 @@ void main() {
       ..load('[00:00]Here\n[00:03]There\n[00:05]')
       ..setPosition(const Duration(milliseconds: 3200));
     addTearDown(controller.dispose);
-    final held =
-        spatial.copyWith(interactive: true).withOptions(holdLastLine: true);
+    final held = spatial.copyWith(
+      interaction: spatial.interaction.copyWith(interactive: true),
+      holdLastLine: true,
+    );
     int? tapped;
     Future<void> show(LyricPreset preset) => tester.pumpWidget(host(controller,
         preset: preset, onLineTap: (line) => tapped = line.index));
@@ -329,7 +336,7 @@ void main() {
       ..setPosition(const Duration(seconds: 6));
     addTearDown(controller.dispose);
     await tester.pumpWidget(
-        host(controller, preset: spatial.withOptions(holdLastLine: true)));
+        host(controller, preset: spatial.copyWith(holdLastLine: true)));
     final s = session(tester);
     expect(s.paintRows.single.index, 0);
     controller.load('[00:00]Here\n[00:10]Skipped\n[00:10]\n[00:15]');
@@ -358,7 +365,9 @@ void main() {
     expect(s.layoutFor(1), same(second));
     await tester.pumpWidget(host(controller,
         preset: spatial.copyWith(
-            activeTextStyle: spatial.activeTextStyle.copyWith(fontSize: 24))));
+            text: spatial.text.copyWith(
+                activeTextStyle:
+                    spatial.text.activeTextStyle.copyWith(fontSize: 24)))));
     expect(s.layoutFor(0), isNot(same(first)));
     expect(s.layoutFor(1), isNot(same(second)));
   });
@@ -387,8 +396,9 @@ void main() {
 
     // The blur layer uses the normal font for padding. Its separate active
     // paragraphs provide a reference for wrapping and timed word gaps.
-    await show(
-        spatial.copyWith(distanceBlur: const LyricDistanceBlur(maxSigma: 2)));
+    await show(spatial.copyWith(
+        effects: spatial.effects
+            .copyWith(distanceBlur: const LyricDistanceBlur(maxSigma: 2))));
     final s = session(tester);
     final width = s.highlightWidth;
     final bounds = [s.cameraTextBounds(0), s.cameraTextBounds(1)];
@@ -405,18 +415,21 @@ void main() {
     }
     const color = Color(0xFF12ABCD);
     final tinted = spatial.copyWith(
-        activeTextStyle: spatial.activeTextStyle.copyWith(color: color),
-        activeTranslationTextStyle: const TextStyle(color: color));
+        text: spatial.text.copyWith(
+      activeTextStyle: spatial.text.activeTextStyle.copyWith(color: color),
+      activeTranslationTextStyle: const TextStyle(color: color),
+    ));
     await show(tinted);
     expect(s.layoutFor(0)!.metric(0), same(current));
     expect(current.activeTextPainter.text!.style!.color, color);
     expect(current.activeTranslationTextPainter.text!.style!.color, color);
     expect(s.highlightWidth, width);
-    await show(tinted.withOptions(camera: const LyricCamera.none()));
+    await show(tinted.copyWith(
+        effects: tinted.effects.copyWith(camera: const LyricCamera.none())));
     final normal = s.layoutFor(0)!.metric(0);
     expect(normal.textPainter, isNot(same(normal.activeTextPainter)));
-    expect(
-        normal.textPainter.text!.style!.fontSize, spatial.textStyle.fontSize);
+    expect(normal.textPainter.text!.style!.fontSize,
+        spatial.text.textStyle.fontSize);
   });
 
   testWidgets('pause holds the line entrance and resume finishes it in place',
@@ -492,12 +505,11 @@ void main() {
     addTearDown(controller.dispose);
     final taps = <int>[];
     await tester.pumpWidget(host(controller,
-        preset: spatial
-            .copyWith(
-              interactive: true,
-            )
-            .withOptions(
-                camera: const LyricCamera.spatial(showLineLights: false)),
+        preset: spatial.copyWith(
+          interaction: spatial.interaction.copyWith(interactive: true),
+          effects: spatial.effects.copyWith(
+              camera: const LyricCamera.spatial(showLineLights: false)),
+        ),
         onLineTap: (details) => taps.add(details.index)));
     final s = session(tester);
     Future<List<PaintedDot>> sample(int ms) async {
@@ -574,12 +586,14 @@ void main() {
         ]),
         initialPosition: const Duration(seconds: 5));
     addTearDown(controller.dispose);
-    final preset = spatial
-        .copyWith(
-          distanceBlur: const LyricDistanceBlur(maxSigma: 3),
-          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-        )
-        .withOptions(camera: const LyricCamera.spatial(showLines: false));
+    final preset = spatial.copyWith(
+      effects: spatial.effects.copyWith(
+        distanceBlur: const LyricDistanceBlur(maxSigma: 3),
+        camera: const LyricCamera.spatial(showLines: false),
+      ),
+      layout: spatial.layout.copyWith(
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16)),
+    );
     Future<void> show(LyricPreset style) => tester.pumpWidget(
         host(controller, preset: style, size: const Size(320, 176)));
     await show(LyricPresets.cinema);
@@ -613,12 +627,14 @@ void main() {
       ..setPosition(const Duration(milliseconds: 4500));
     addTearDown(controller.dispose);
     const padding = EdgeInsets.fromLTRB(20, 52, 16, 60);
-    final preset = spatial
-        .copyWith(
-          contentAlignment: LyricContentAlignment.start,
-          padding: padding,
-        )
-        .withOptions(camera: const LyricCamera.spatial(showLines: false));
+    final preset = spatial.copyWith(
+      layout: spatial.layout.copyWith(
+        contentAlignment: LyricContentAlignment.start,
+        padding: padding,
+      ),
+      effects: spatial.effects
+          .copyWith(camera: const LyricCamera.spatial(showLines: false)),
+    );
     Future<List<PaintedDot>> show(
         {bool reduced = false,
         bool enabled = true,
@@ -667,8 +683,9 @@ void main() {
       ..load('[00:06]Here\n[00:09]There');
     addTearDown(controller.dispose);
     Future<void> show(bool lines) => tester.pumpWidget(host(controller,
-        preset: spatial.withOptions(
-            camera: spatial.camera.copyWith(showLines: lines))));
+        preset: spatial.copyWith(
+            effects: spatial.effects.copyWith(
+                camera: spatial.effects.camera.copyWith(showLines: lines)))));
     await show(true);
     final s = session(tester);
     expect(s.hasCountdown, isTrue);
@@ -708,19 +725,21 @@ void main() {
       ..setPosition(const Duration(milliseconds: 1500));
     addTearDown(controller.dispose);
     Future<_RecordingCanvas> paint(LyricCamera camera) async {
-      await tester.pumpWidget(
-          host(controller, preset: spatial.withOptions(camera: camera)));
+      await tester.pumpWidget(host(controller,
+          preset: spatial.copyWith(
+              effects: spatial.effects.copyWith(camera: camera))));
       final s = session(tester);
       final canvas = _RecordingCanvas();
       s.painter!.paint(canvas, s.size);
       return canvas;
     }
 
-    final original = await paint(spatial.camera);
+    final original = await paint(spatial.effects.camera);
     final bounds = session(tester).cameraTextBounds(0);
-    expect(original.lights.last, colorCloseTo(spatial.activeTextStyle.color!));
+    expect(original.lights.last,
+        colorCloseTo(spatial.text.activeTextStyle.color!));
     const color = Color(0x80FF8800);
-    final camera = spatial.camera
+    final camera = spatial.effects.camera
         .copyWith(lineColor: color, lineWidthFactor: 1.5, lineOpacity: .5);
     final styled = await paint(camera);
     expect(styled.lines, original.lines);
@@ -779,11 +798,11 @@ void main() {
             data: MediaQueryData(disableAnimations: reduced),
             child: LyricView(
               controller: controller,
-              preset: spatial
-                  .copyWith(
-                    interactive: true,
-                  )
-                  .withOptions(camera: LyricCamera.spatial(showLines: lines)),
+              preset: spatial.copyWith(
+                interaction: spatial.interaction.copyWith(interactive: true),
+                effects: spatial.effects
+                    .copyWith(camera: LyricCamera.spatial(showLines: lines)),
+              ),
               onLineTap: (details) => tapped = details.index,
               sceneBuilder: (context, lyrics) {
                 builds++;
@@ -853,7 +872,8 @@ void main() {
     addTearDown(controller.dispose);
     final taps = <int>[];
     await tester.pumpWidget(host(controller,
-        preset: spatial.copyWith(interactive: true),
+        preset: spatial.copyWith(
+            interaction: spatial.interaction.copyWith(interactive: true)),
         onLineTap: (line) => taps.add(line.index)));
     final s = session(tester);
     final screen = Offset.zero & s.size;
@@ -901,12 +921,13 @@ void main() {
       ..load('[00:00]Solo')
       ..setPosition(const Duration(seconds: 1));
     addTearDown(controller.dispose);
-    final preset = spatial
-        .copyWith(
+    final preset = spatial.copyWith(
+      motion: spatial.motion.copyWith(
           wordEffects: const LyricWordEffects(
-              floatAmplitude: 1, floatMode: LyricFloatMode.all),
-        )
-        .withOptions(camera: const LyricCamera.spatial(showLines: false));
+              floatAmplitude: 1, floatMode: LyricFloatMode.all)),
+      effects: spatial.effects
+          .copyWith(camera: const LyricCamera.spatial(showLines: false)),
+    );
     await tester.pumpWidget(host(controller, preset: preset));
     final s = session(tester);
     expect(s.paintRows, hasLength(1));
@@ -946,7 +967,10 @@ void main() {
         data: const MediaQueryData(disableAnimations: true, textScaleFactor: 2),
         child: host(controller,
             size: size,
-            preset: spatial.copyWith(padding: padding, interactive: true),
+            preset: spatial.copyWith(
+              layout: spatial.layout.copyWith(padding: padding),
+              interaction: spatial.interaction.copyWith(interactive: true),
+            ),
             onLineTap: (line) => taps.add(line.index))));
     final s = session(tester);
     expect(s.cameraFrame, isNull);
@@ -975,7 +999,9 @@ void main() {
     final reading =
         Rect.fromLTRB(0, padding.top, size.width, size.height - padding.bottom);
     await tester.pumpWidget(host(controller,
-        size: size, preset: spatial.copyWith(padding: padding)));
+        size: size,
+        preset: spatial.copyWith(
+            layout: spatial.layout.copyWith(padding: padding))));
     final s = session(tester);
     var crossedTop = false, crossedBottom = false;
     for (var ms = 2520; ms < 3500; ms += 20) {
@@ -1128,7 +1154,8 @@ void main() {
     final viewport = Offset.zero & size;
     await tester.pumpWidget(host(controller,
         size: size,
-        preset: spatial.copyWith(interactive: true),
+        preset: spatial.copyWith(
+            interaction: spatial.interaction.copyWith(interactive: true)),
         onLineTap: (details) => taps.add(details.index)));
     final s = session(tester);
     for (var ms = 24120; ms < 24620; ms += 20) {
@@ -1172,8 +1199,9 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
 
     await tester.pumpWidget(host(controller,
-        preset: spatial.withOptions(
-            camera: const LyricCamera.spatial(showLines: false))));
+        preset: spatial.copyWith(
+            effects: spatial.effects.copyWith(
+                camera: const LyricCamera.spatial(showLines: false)))));
     expect(_strokes(s), isEmpty);
     expect(s.contentRect(0), end);
     controller.setPosition(Duration.zero);
@@ -1304,7 +1332,8 @@ void main() {
       (tester) async {
     final controller = LyricController(document: lines(count: 9));
     addTearDown(controller.dispose);
-    final preset = spatial.copyWith(interactive: true);
+    final preset = spatial.copyWith(
+        interaction: spatial.interaction.copyWith(interactive: true));
     int? tapped;
     for (final size in [const Size(320, 540), const Size(640, 175)]) {
       await tester.pumpWidget(host(controller,

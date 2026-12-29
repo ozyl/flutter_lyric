@@ -292,60 +292,71 @@ class AppleMusicLyricStyle extends PresetValue {
         selectionForegroundBuilder,
       ];
 
-  /// Converts the legacy style to the same four effect layers used by LyricView.
+  /// Converts the legacy style to the grouped settings used by LyricView.
   LyricPreset toPreset() => LyricPreset(
-      countdown: LyricPresets.appleMusic.countdown.copyWith(
-          color: highlight.color ?? textStyle.color, spacing: lineSpacing),
-      layoutMode: LyricLayoutMode.fixed,
-      textStyle: textStyle,
-      activeTextStyle: const TextStyle(),
-      translationTextStyle: translationTextStyle,
-      translationInheritsTextStyle: false,
-      textAlign: textAlign,
-      contentAlignment: contentAlignment,
-      padding: padding,
-      lineSpacing: lineSpacing,
-      translationSpacing: translationSpacing,
-      activeAnchor: activeAnchor,
-      selectionAnchor: selectionAnchor,
-      highlight: highlight,
-      edgeFade: edgeFade,
-      scrollAnimation: scrollAnimation,
-      lineTransition: LyricLineTransition.effects([
-        LyricLineEffect.scale(inactiveScale),
-        LyricLineEffect.fade(inactiveOpacity)
-      ],
-          enterDuration: lineAnimation.duration,
-          exitDuration: lineAnimation.duration,
-          enterCurve: lineAnimation.curve,
-          exitCurve: lineAnimation.curve),
-      lineMotion: LyricLineMotion(
-          delay: waveDelay,
-          maxDelay: maxWaveDelay,
-          waveDuration: waveDuration,
-          waveAmplitude: waveAmplitude,
-          maxLag: maxLineLag),
-      wordEffects: LyricWordEffects(
-          lift: wordLift,
-          liftDuration: wordPopDuration,
-          floatAmplitude: characterFloatAmplitude,
-          floatPeriod: characterFloatPeriod,
-          floatStagger: characterFloatStagger,
-          floatMode: characterFloatMode,
-          simulateTiming: simulateWordTiming),
-      distanceBlur: LyricDistanceBlur(
-          maxSigma: maxBlurSigma,
-          sigmaPerLine: blurSigmaPerLine,
-          whenBrowsing: blurWhenBrowsing),
-      jumpScrollThreshold: 1,
-      interactive: interactive,
-      selectionSnapMode: selectionSnapMode,
-      selectionSnapDelay: selectionSnapDelay,
-      resumeDelay: resumeDelay,
-      resumeOnTap: resumeOnTap,
-      emptyBuilder: emptyBuilder,
-      selectionBackgroundBuilder: selectionBackgroundBuilder,
-      selectionForegroundBuilder: selectionForegroundBuilder);
+        countdown: LyricPresets.appleMusic.countdown.copyWith(
+            color: highlight.color ?? textStyle.color, spacing: lineSpacing),
+        emptyBuilder: emptyBuilder,
+        selectionBackgroundBuilder: selectionBackgroundBuilder,
+        selectionForegroundBuilder: selectionForegroundBuilder,
+        layout: LyricLayoutConfig(
+          layoutMode: LyricLayoutMode.fixed,
+          textAlign: textAlign,
+          contentAlignment: contentAlignment,
+          padding: padding,
+          lineSpacing: lineSpacing,
+          translationSpacing: translationSpacing,
+          activeAnchor: activeAnchor,
+          selectionAnchor: selectionAnchor,
+        ),
+        text: LyricTextConfig(
+          textStyle: textStyle,
+          activeTextStyle: const TextStyle(),
+          translationTextStyle: translationTextStyle,
+          translationInheritsTextStyle: false,
+        ),
+        effects: LyricEffectsConfig(
+          highlight: highlight,
+          edgeFade: edgeFade,
+          distanceBlur: LyricDistanceBlur(
+              maxSigma: maxBlurSigma,
+              sigmaPerLine: blurSigmaPerLine,
+              whenBrowsing: blurWhenBrowsing),
+        ),
+        motion: LyricMotionConfig(
+          scrollAnimation: scrollAnimation,
+          lineTransition: LyricLineTransition.effects([
+            LyricLineEffect.scale(inactiveScale),
+            LyricLineEffect.fade(inactiveOpacity)
+          ],
+              enterDuration: lineAnimation.duration,
+              exitDuration: lineAnimation.duration,
+              enterCurve: lineAnimation.curve,
+              exitCurve: lineAnimation.curve),
+          lineMotion: LyricLineMotion(
+              delay: waveDelay,
+              maxDelay: maxWaveDelay,
+              waveDuration: waveDuration,
+              waveAmplitude: waveAmplitude,
+              maxLag: maxLineLag),
+          wordEffects: LyricWordEffects(
+              lift: wordLift,
+              liftDuration: wordPopDuration,
+              floatAmplitude: characterFloatAmplitude,
+              floatPeriod: characterFloatPeriod,
+              floatStagger: characterFloatStagger,
+              floatMode: characterFloatMode,
+              simulateTiming: simulateWordTiming),
+          jumpScrollThreshold: 1,
+        ),
+        interaction: LyricInteractionConfig(
+          interactive: interactive,
+          selectionSnapMode: selectionSnapMode,
+          selectionSnapDelay: selectionSnapDelay,
+          resumeDelay: resumeDelay,
+          resumeOnTap: resumeOnTap,
+        ),
+      );
 
   /// Fixed headroom for both additive effects; never changes during playback.
   double get textMotionExtent => wordLift + characterFloatAmplitude;

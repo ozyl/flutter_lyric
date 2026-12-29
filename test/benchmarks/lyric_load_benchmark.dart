@@ -16,23 +16,28 @@ void main() {
   test('initial layout and first viewport of long word-timed lyrics', () {
     const size = Size(400, 600);
     final style = LyricPresets.moss.copyWith(
-      textStyle:
-          const TextStyle(fontSize: 12, color: Colors.white70, height: 1.2),
-      activeTextStyle: const TextStyle(
-          fontSize: 18,
-          height: 1.2,
-          color: Colors.white,
-          fontWeight: FontWeight.w600),
-      translationTextStyle:
-          const TextStyle(inherit: false, fontSize: 12, color: Colors.white70),
-      activeTranslationTextStyle: const TextStyle(color: Colors.white),
-      textAlign: TextAlign.left,
-      padding: const EdgeInsets.only(top: 100),
-      activeAnchor:
-          const LyricAnchor.pixels(100, target: LyricAnchorTarget.mainText),
-      highlight: const LyricHighlight.gradient(
-          LinearGradient(colors: [Color(0xFF3bb2b8), Color(0xFF42e695)]),
-          tailFadeWidth: 40),
+      text: LyricPresets.moss.text.copyWith(
+        textStyle:
+            const TextStyle(fontSize: 12, color: Colors.white70, height: 1.2),
+        activeTextStyle: const TextStyle(
+            fontSize: 18,
+            height: 1.2,
+            color: Colors.white,
+            fontWeight: FontWeight.w600),
+        translationTextStyle: const TextStyle(
+            inherit: false, fontSize: 12, color: Colors.white70),
+        activeTranslationTextStyle: const TextStyle(color: Colors.white),
+      ),
+      layout: LyricPresets.moss.layout.copyWith(
+        textAlign: TextAlign.left,
+        padding: const EdgeInsets.only(top: 100),
+        activeAnchor:
+            const LyricAnchor.pixels(100, target: LyricAnchorTarget.mainText),
+      ),
+      effects: LyricPresets.moss.effects.copyWith(
+          highlight: const LyricHighlight.gradient(
+              LinearGradient(colors: [Color(0xFF3bb2b8), Color(0xFF42e695)]),
+              tailFadeWidth: 40)),
     );
     for (final count in [100, 1000, 5000]) {
       final model = LyricDocument(
@@ -65,7 +70,7 @@ void main() {
         final layout = LyricLayout.compute(model, ResolvedPreset(style), size);
         // Exercise the same geometry/highlight work as LyricView's first load.
         layout.contentHeight(0);
-        final scrollY = layout.lineOffsetY(0, 0, style.activeAnchor);
+        final scrollY = layout.lineOffsetY(0, 0, style.layout.activeAnchor);
         final width = layout.metrics.first.words!.first.highlightWidth / 2;
         final recorder = ui.PictureRecorder();
         LyricPainter(

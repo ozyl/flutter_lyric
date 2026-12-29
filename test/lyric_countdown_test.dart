@@ -31,9 +31,12 @@ void main() {
       final animate = seek == 'during animation';
       final base = animate ? LyricPresets.aurora : quietPreset;
       final preset = base.copyWith(
-          countdown: config,
+        countdown: config,
+        interaction: base.interaction.copyWith(
           clearResumeDelay: true,
-          selectionSnapMode: LyricSelectionSnapMode.none);
+          selectionSnapMode: LyricSelectionSnapMode.none,
+        ),
+      );
       void endIntro() => controller.setPosition(seconds(10));
       await tester.pumpWidget(
           host(controller, preset: preset, onFollowChanged: (following) {
@@ -424,8 +427,10 @@ void main() {
       final perSecond = config.copyWith(
         breathDuration: seconds(2),
       );
-      final preset =
-          quietPreset.copyWith(countdown: perSecond, displayMode: mode);
+      final preset = quietPreset.copyWith(
+        countdown: perSecond,
+        displayMode: mode,
+      );
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
       final state = session(tester);
@@ -452,9 +457,8 @@ void main() {
       // Edit duration while still in the same gap: anchor and progress update.
       await tester.pumpWidget(host(controller,
           preset: preset.copyWith(
-            countdown: perSecond.copyWith(
-                dotDuration: seconds(10), breathDuration: Duration.zero),
-          )));
+              countdown: perSecond.copyWith(
+                  dotDuration: seconds(10), breathDuration: Duration.zero))));
       await tester.pumpAndSettle();
       expect(state.countdownFrame!.dotProgress, .8);
       expect(state.countdownFrame!.rect.center.dy, closeTo(120, .01));
@@ -473,8 +477,7 @@ void main() {
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: quietPreset.copyWith(
-            countdown: config.copyWith(dotDuration: duration),
-          )));
+              countdown: config.copyWith(dotDuration: duration))));
       expect(tester.takeException(), isArgumentError);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -490,10 +493,12 @@ void main() {
         addTearDown(controller.dispose);
         final preset = quietPreset.copyWith(
           displayMode: mode,
-          layoutMode: layoutMode,
           countdown: const LyricCountdown(),
-          lineTransition: LyricLineTransitions.appleMusic,
-          distanceBlur: const LyricDistanceBlur(maxSigma: 4),
+          layout: quietPreset.layout.copyWith(layoutMode: layoutMode),
+          motion: quietPreset.motion
+              .copyWith(lineTransition: LyricLineTransitions.appleMusic),
+          effects: quietPreset.effects
+              .copyWith(distanceBlur: const LyricDistanceBlur(maxSigma: 4)),
         );
         await tester.pumpWidget(host(controller, preset: preset));
         await tester.pumpAndSettle();
@@ -540,8 +545,7 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
         preset: quietPreset.copyWith(
-          countdown: config.copyWith(breathDuration: seconds(-1)),
-        )));
+            countdown: config.copyWith(breathDuration: seconds(-1)))));
     expect(tester.takeException(), isArgumentError);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -601,9 +605,10 @@ void main() {
       final controller = LyricController(document: song());
       addTearDown(controller.dispose);
       final preset = quietPreset.copyWith(
-          countdown: config,
-          displayMode: mode,
-          emptyBuilder: (_) => const Text('Empty'));
+        countdown: config,
+        displayMode: mode,
+        emptyBuilder: (_) => const Text('Empty'),
+      );
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
       final state = session(tester);
@@ -790,7 +795,8 @@ void main() {
     final controller = LyricController(document: song())
       ..setPosition(seconds(15));
     addTearDown(controller.dispose);
-    final base = quietPreset.copyWith(layoutMode: LyricLayoutMode.fixed);
+    final base = quietPreset.copyWith(
+        layout: quietPreset.layout.copyWith(layoutMode: LyricLayoutMode.fixed));
     await tester.pumpWidget(host(controller, preset: base));
     await tester.pumpAndSettle();
     final metrics = session(tester).layout!.metrics;
@@ -836,7 +842,9 @@ void main() {
       ]));
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
-          preset: LyricPresets.aurora.copyWith(layoutMode: layoutMode)));
+          preset: LyricPresets.aurora.copyWith(
+              layout: LyricPresets.aurora.layout
+                  .copyWith(layoutMode: layoutMode))));
       await tester.pumpAndSettle();
       final state = session(tester);
       final initial = state.scrollY;
@@ -864,7 +872,8 @@ void main() {
         (tester) async {
       final controller = LyricController(document: song());
       addTearDown(controller.dispose);
-      final base = quietPreset.copyWith(layoutMode: layoutMode);
+      final base = quietPreset.copyWith(
+          layout: quietPreset.layout.copyWith(layoutMode: layoutMode));
       final countdown = config.copyWith(breathDuration: Duration.zero);
       await tester.pumpWidget(Column(children: [
         Expanded(
@@ -937,11 +946,13 @@ void main() {
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: quietPreset.copyWith(
-            layoutMode: layoutMode,
+            layout: quietPreset.layout.copyWith(layoutMode: layoutMode),
             countdown: config.copyWith(breathDuration: Duration.zero),
-            lineTransition: LyricLineTransitions.rise,
-            scrollAnimation: const LyricScrollAnimation.fixed(
-                duration: Duration(seconds: 1), curve: Curves.linear),
+            motion: quietPreset.motion.copyWith(
+              lineTransition: LyricLineTransitions.rise,
+              scrollAnimation: const LyricScrollAnimation.fixed(
+                  duration: Duration(seconds: 1), curve: Curves.linear),
+            ),
           )));
       await tester.pumpAndSettle();
       final state = session(tester);
@@ -975,7 +986,10 @@ void main() {
       LyricDisplayMode.scrollable
     ]) {
       await tester.pumpWidget(host(controller,
-          preset: quietPreset.copyWith(countdown: config, displayMode: mode)));
+          preset: quietPreset.copyWith(
+            countdown: config,
+            displayMode: mode,
+          )));
       await tester.pumpAndSettle();
       expect(session(tester).hasCountdown, isTrue);
       expect(tester.takeException(), isNull);

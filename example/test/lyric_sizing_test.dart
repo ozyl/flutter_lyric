@@ -13,8 +13,8 @@ void main() {
         Size(width, 560),
         mist: true,
       );
-      final available = width - fitted.padding.horizontal;
-      expect((available / fitted.activeTextStyle.fontSize!).floor(), 6);
+      final available = width - fitted.layout.padding.horizontal;
+      expect((available / fitted.text.activeTextStyle.fontSize!).floor(), 6);
     }
   });
 
@@ -35,23 +35,25 @@ void main() {
   test('a large pane scales explicit sizes and preserves inheritance', () {
     final fitted = fitLyricText(LyricPresets.cinema, const Size(1200, 700));
     expect(
-      fitted.activeTextStyle,
-      LyricPresets.cinema.activeTextStyle.copyWith(fontSize: 48),
+      fitted.text.activeTextStyle,
+      LyricPresets.cinema.text.activeTextStyle.copyWith(fontSize: 48),
     );
-    expect(fitted.textStyle.fontSize, 21);
-    expect(fitted.translationTextStyle.fontSize, 21);
-    expect(fitted.activeTranslationTextStyle.fontSize, isNull);
-    expect(LyricPresets.cinema.activeTextStyle.fontSize, 32);
+    expect(fitted.text.textStyle.fontSize, 21);
+    expect(fitted.text.translationTextStyle.fontSize, 21);
+    expect(fitted.text.activeTranslationTextStyle.fontSize, isNull);
+    expect(LyricPresets.cinema.text.activeTextStyle.fontSize, 32);
   });
 
   test('both dimensions limit growth and very large panes cap at 1.6×', () {
     const preset = LyricPreset(
-      activeTranslationTextStyle: TextStyle(fontSize: 20),
+      text: LyricTextConfig(
+        activeTranslationTextStyle: TextStyle(fontSize: 20),
+      ),
     );
     double? size(double width, double height) => fitLyricText(
       preset,
       Size(width, height),
-    ).activeTranslationTextStyle.fontSize;
+    ).text.activeTranslationTextStyle.fontSize;
 
     expect(size(860, 900), 25);
     expect(size(1600, 530), 25);

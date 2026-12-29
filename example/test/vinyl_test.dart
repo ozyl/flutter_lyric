@@ -59,7 +59,7 @@ void main() {
             .session;
         final active = session.contentRect(0).shift(bounds.topLeft);
         final next = session.contentRect(1).shift(bounds.topLeft);
-        final gap = vinyl.preset.padding.resolve(TextDirection.ltr).left;
+        final gap = vinyl.preset.layout.padding.resolve(TextDirection.ltr).left;
         expect(active.left - disc.right, closeTo(gap, .01));
         expect(next.left, lessThan(active.left));
         await tester.tapAt(next.center);
@@ -172,7 +172,10 @@ void main() {
 
   test('export keeps the arc and explains how to include the artwork', () {
     final code = exportPreset(vinyl, vinyl.preset);
-    expect(code, contains('offsetX: ${vinyl.preset.edgeTransform.offsetX}'));
+    expect(
+      code,
+      contains('offsetX: ${vinyl.preset.effects.edgeTransform.offsetX}'),
+    );
     expect(code, contains('example/lib/vinyl_record.dart'));
     expect(code, contains('VinylStage('));
   });

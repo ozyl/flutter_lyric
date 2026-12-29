@@ -332,7 +332,7 @@ void main() {
         cache.get(layout.wordLine(i, true), state.devicePixelRatio);
     final current = atlas(1);
     final next = atlas(2);
-    final anchor = preset.activeAnchor;
+    final anchor = preset.layout.activeAnchor;
     final center =
         layout.lineTop(1, 1) + layout.anchorOffsetY(1, true, anchor.target);
     for (final height in [360.5, 205.0, 147.25, 440.0]) {
@@ -487,8 +487,8 @@ void main() {
     line.characters.removeLast();
     final cache = LyricWordRasterCache();
     addTearDown(cache.clear);
-    final atlas =
-        cache.get(line, 2, transition: LyricPresets.appleMusic.lineTransition)!;
+    final atlas = cache.get(line, 2,
+        transition: LyricPresets.appleMusic.motion.lineTransition)!;
     final expected = await _render(tester, (canvas) {
       canvas.clipPath(line.characterCutouts, doAntiAlias: false);
       line.text.paint(canvas, Offset.zero);
@@ -790,7 +790,9 @@ void main() {
     expect(state.layout, isNot(same(resized)));
     final beforeStyle = state.layout!.wordLine(0, true);
     preset = preset.copyWith(
-        textStyle: preset.textStyle.copyWith(color: const Color(0x55336699)));
+        text: preset.text.copyWith(
+            textStyle: preset.text.textStyle
+                .copyWith(color: const Color(0x55336699))));
     await show(2, width: 240);
     expect(state.layout!.wordLine(0, true), isNot(same(beforeStyle)));
     controller.loadDocument(_document('NEW LYRICS'));

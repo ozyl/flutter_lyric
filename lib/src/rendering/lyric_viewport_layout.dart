@@ -92,9 +92,9 @@ class LyricViewportLayout {
   double _countdownOffset(LyricLayout current, int active, int next) {
     final preset = current.style.preset;
     return current.countdownTop(next, active) +
-        preset.lineTransition.state(false).offset.dy +
+        preset.motion.lineTransition.state(false).offset.dy +
         preset.countdown.height / 2 -
-        preset.activeAnchor.resolve(size.height);
+        preset.layout.activeAnchor.resolve(size.height);
   }
 
   double followOffset(int active, double minScrollExtent) {
@@ -106,7 +106,7 @@ class LyricViewportLayout {
     }
     if (!current.contains(active)) return minScrollExtent;
     return current.lineOffsetY(
-        active, active, current.style.preset.activeAnchor);
+        active, active, current.style.preset.layout.activeAnchor);
   }
 
   /// Order matters: correct a shrinking scroll range before Flutter can
@@ -128,12 +128,16 @@ class LyricViewportLayout {
       final last = first + current.metrics.length - 1;
       min = math.min(
           -style.padding.top,
-          math.min(current.lineOffsetY(first, active, preset.activeAnchor),
-              current.lineOffsetY(first, active, preset.selectionAnchor)));
+          math.min(
+              current.lineOffsetY(first, active, preset.layout.activeAnchor),
+              current.lineOffsetY(
+                  first, active, preset.layout.selectionAnchor)));
       max = math.max(
           current.contentHeight(active) - size.height + style.padding.bottom,
-          math.max(current.lineOffsetY(last, active, preset.activeAnchor),
-              current.lineOffsetY(last, active, preset.selectionAnchor)));
+          math.max(
+              current.lineOffsetY(last, active, preset.layout.activeAnchor),
+              current.lineOffsetY(
+                  last, active, preset.layout.selectionAnchor)));
       max = math.max(min, max);
       final countdown = current.countdownIndex;
       if (countdown != null) {
