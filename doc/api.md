@@ -177,6 +177,8 @@ final lyricsOnly = base.copyWith(
 
 当 `text.showTranslation` 为 `false` 时，当前视图把仅有译文的行当作空白时间戳，倒计时指向下一句可见歌词。切换译文立即生效，不改变 Controller 的激活行或其他视图的倒计时。
 
+多行共用一个时间戳时，单句模式与 Controller 一样只选最后一行。若该行没有可见文字，倒计时会跳过这个时间戳。滚动列表仍可显示同一时间戳的其他歌词，倒计时指向其中第一条非空行。两种模式都会保留已知的演唱时段，避免在演唱结束前开始倒计时。
+
 通过 `LyricDocument.vocalStart` 指定首句正文起点后，前奏从 0 算到正文开始，包含署名占用的时间。例如，Studio 将《Beyond the Mirror》的 `startTs` 转为 `Duration(milliseconds: 10615)`，前奏持续 10.615 秒。整个前奏短于 `dotDuration` 时不显示圆点。文本、逐字时间和 Controller 激活行不变，倒计时开始前正常跟随署名。
 
 定位首句时允许开始时间比提示早至多 9 毫秒，以兼容 LRC 导出的厘秒截断；倒计时结束对齐该句实际时间戳。没有后续非空正文行时不生成倒计时，开唱点为 0 时没有前奏。后续间奏按正文结束时间检测；省略 `vocalStart` 时从第一条非空歌词检测。文档 offset 与 Controller.timeOffset 同时生效。

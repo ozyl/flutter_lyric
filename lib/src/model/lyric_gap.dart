@@ -29,56 +29,70 @@ class LyricGap {
 
 class LyricGapTimeline {
   final List<LyricGap> gaps;
-  LyricGapTimeline(LyricDocument? document, {bool showTranslation = true})
-      : gaps = _findGaps(document, showTranslation);
+  LyricGapTimeline(LyricDocument? document,
+      {bool showTranslation = true, bool activeOnly = false})
+      : gaps = _findGaps(document, showTranslation, activeOnly);
 
-  static bool _hasText(LyricLine line, {bool showTranslation = true}) =>
-      hasLyricText(line, showTranslation: showTranslation) ||
-      (line.words?.any((word) => word.text.trim().isNotEmpty) ?? false);
+  static bool _hasWords(LyricLine line) =>
+      line.words?.any((word) => word.text.trim().isNotEmpty) ?? false;
+
+  static bool _hasText(LyricLine line) =>
+      hasLyricText(line, showTranslation: true) || _hasWords(line);
 
   static List<LyricGap> _findGaps(
-      LyricDocument? document, bool showTranslation) {
+      LyricDocument? document, bool showTranslation, bool activeOnly) {
     final lines = document?.lines ?? const <LyricLine>[];
-    var firstIndex = 0;
+    var first = 0;
     final vocalStart = document?.vocalStart;
     if (vocalStart != null) {
       // Match the source before applying view preferences. Hiding an exact
       // match must not make a nearby credit count as the first vocal.
-      firstIndex = lines
+      first = lines
           .indexWhere((line) => line.start == vocalStart && _hasText(line));
       // LRC exports can truncate millisecond starts to centiseconds. Locate
       // that same first sung line without mistaking it for an intro credit.
-      if (firstIndex < 0) {
+      if (first < 0) {
         final earliestStart = vocalStart - const Duration(milliseconds: 9);
-        firstIndex = lines.indexWhere(
+        first = lines.indexWhere(
             (line) => line.start >= earliestStart && _hasText(line));
       }
-      if (firstIndex < 0) return const [];
-    }
-    // Unknown durations last until the next strictly later timestamp. A blank
-    // LRC entry can therefore mark silence without truncating explicit ends.
-    final nextStarts = List<Duration?>.filled(lines.length, null);
-    Duration? next;
-    for (var i = lines.length - 1; i >= 0; i--) {
-      if (i + 1 < lines.length && lines[i + 1].start > lines[i].start) {
-        next = lines[i + 1].start;
-      }
-      nextStarts[i] = next;
+      if (first < 0) return const [];
     }
     final result = <LyricGap>[];
     // Credits describe the intro, not singing. Their starts and ends must not
     // shorten an explicitly identified intro or affect countdown eligibility.
     var occupiedUntil = Duration.zero;
     var hadLyrics = false;
-    for (var i = firstIndex; i < lines.length; i++) {
-      final line = lines[i];
-      if (!_hasText(line, showTranslation: showTranslation)) continue;
-      if (line.start > occupiedUntil) {
-        result.add(LyricGap(occupiedUntil, line.start, i, !hadLyrics));
+    while (first < lines.length) {
+      final start = lines[first].start;
+      var last = first;
+      while (!isLastAtTimestamp(lines, last)) {
+        last++;
       }
-      hadLyrics = true;
-      final end = _vocalEnd(line, nextStarts[i] ?? line.start);
-      if (end > occupiedUntil) occupiedUntil = end;
+      final next = last + 1 < lines.length ? lines[last + 1].start : start;
+      final previousEnd = occupiedUntil;
+      int? target;
+      for (var i = first; i <= last; i++) {
+        final line = lines[i];
+        final visible = hasLyricText(line, showTranslation: showTranslation);
+        if (!visible && !_hasWords(line)) continue;
+        // A list shows all rows. A single-line view only shows the last
+        // entry, even if an earlier entry at this timestamp has text.
+        if (!activeOnly || (i == last && visible)) {
+          target ??= i;
+        } else if ((line.end ?? start) <= start && !_hasWords(line)) {
+          // Do not extend a skipped LRC cue to the next timestamp. Known
+          // line and word ends still constrain the next silent interval.
+          continue;
+        }
+        final end = _vocalEnd(line, next);
+        if (end > occupiedUntil) occupiedUntil = end;
+      }
+      if (target != null && start > previousEnd) {
+        result.add(LyricGap(previousEnd, start, target, !hadLyrics));
+      }
+      if (target != null || occupiedUntil > previousEnd) hadLyrics = true;
+      first = last + 1;
     }
     return result;
   }

@@ -141,6 +141,12 @@ void main() {
     ('scrollable', const LyricPreset()),
     ('cinema', LyricPresets.cinema),
     (
+      'reel',
+      LyricPresets.cinema.copyWith(
+          effects: LyricPresets.cinema.effects.copyWith(
+              edgeTransform: const LyricEdgeTransform(cylinderCurvature: 1)))
+    ),
+    (
       'spatial',
       const LyricPreset(
         displayMode: LyricDisplayMode.activeLine,
@@ -187,7 +193,71 @@ void main() {
       await show(true);
       expect(second.countdownNextIndex, isNull);
     });
+
+    if (preset.displayMode != LyricDisplayMode.activeLine) continue;
+    testWidgets('countdown skips superseded lines at a shared time ($name)',
+        (tester) async {
+      final controller = LyricController()
+        ..load('[00:00]Start\n[00:02]\n[00:08]Skipped\n[00:08]\n[00:16]End',
+            translation: '[00:08]Translated')
+        ..setPosition(seconds(6));
+      addTearDown(controller.dispose);
+      final hidden =
+          preset.copyWith(text: preset.text.copyWith(showTranslation: false));
+      Future<void> show(LyricPreset value) =>
+          tester.pumpWidget(host(controller, preset: value));
+
+      await show(hidden);
+      final view = session(tester);
+      expect(view.countdownNextIndex, isNull);
+      // A list still displays the earlier line at the same timestamp.
+      await show(hidden.copyWith(displayMode: LyricDisplayMode.scrollable));
+      expect(view.countdownNextIndex, 2);
+      await show(hidden);
+      expect(view.countdownNextIndex, isNull);
+      await show(preset);
+      expect(view.countdownNextIndex, 3);
+      await show(hidden);
+      controller.setPosition(seconds(15));
+      await tester.pump();
+      expect(controller.activeLineIndex, 3);
+      expect(view.countdownFrame?.nextIndex, 4);
+      expect(view.countdownFrame?.gapStart, seconds(2));
+    });
   }
+
+  test('skipped duplicates constrain silence only with actual timing', () {
+    for (final skipped in [
+      line(8, end: 12),
+      LyricLine(start: seconds(8), end: seconds(9), text: 'Sung', words: [
+        LyricWord(text: 'Sung', start: seconds(8), end: seconds(12)),
+      ]),
+    ]) {
+      final doc = LyricDocument(lines: [
+        line(0, end: 2),
+        skipped,
+        line(8, text: ''),
+        line(16),
+      ]);
+      final gap = LyricGapTimeline(doc, activeOnly: true).gaps.single;
+      expect(gap.start, seconds(12));
+      expect(gap.nextIndex, 3);
+      expect(gap.isIntro, isFalse);
+    }
+  });
+
+  test('a superseded first cue cannot shorten a hinted intro', () {
+    final doc = LyricDocument(vocalStart: seconds(8), lines: [
+      line(0, text: 'Credit'),
+      line(8),
+      line(8, text: ''),
+      line(16),
+    ]);
+    final gap = LyricGapTimeline(doc, activeOnly: true).gaps.single;
+    expect(gap.start, Duration.zero);
+    expect(gap.nextIndex, 3);
+    expect(gap.isIntro, isTrue);
+  });
 
   test('word ends, overlapping and simultaneous lines are conservative', () {
     final timeline = LyricGapTimeline(LyricDocument(lines: [

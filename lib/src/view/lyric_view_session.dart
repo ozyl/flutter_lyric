@@ -125,7 +125,7 @@ class LyricViewSession extends ChangeNotifier
               _active < 0 &&
               !_transitions.hasOutgoing));
   bool get hasCountdown => _countdownGap != null;
-  int? get countdownNextIndex => _previewIndex ?? _countdownGap?.nextIndex;
+  int? get countdownNextIndex => _countdownGap?.nextIndex;
   // A preview has a paragraph and a camera, but no playback activity.
   int get displayIndex => _previewIndex ?? _active;
 
@@ -202,30 +202,18 @@ class LyricViewSession extends ChangeNotifier
   }
 
   bool _updateCountdown() {
-    var gap = _style == null || !preset.countdown.enabled
+    final gap = _style == null || !preset.countdown.enabled
         ? null
         : (_gaps ??= LyricGapTimeline(controller.document,
-                showTranslation: preset.text.showTranslation))
+                showTranslation: preset.text.showTranslation,
+                activeOnly: activeOnly))
             .at(controller.effectivePosition, preset.countdown);
-    // A held line cannot be followed by a countdown into the outro.
-    if (gap != null && _holdLastLine && gap.nextIndex > _lastLyricIndex) {
-      gap = null;
-    }
-    final preview = gap != null && _scene != null;
-    if (identical(gap, _countdownGap) && preview == (_previewIndex != null)) {
+    final preview = _scene == null ? null : gap?.nextIndex;
+    if (identical(gap, _countdownGap) && preview == _previewIndex) {
       return false;
     }
     _countdownGap = gap;
-    _previewIndex = null;
-    if (gap != null && _scene != null) {
-      // Match the controller's last entry at a shared timestamp.
-      final lines = controller.document!.lines;
-      var index = gap.nextIndex;
-      while (index + 1 < lines.length && lines[index + 1].start == gap.end) {
-        index++;
-      }
-      _previewIndex = index;
-    }
+    _previewIndex = preview;
     return true;
   }
 
