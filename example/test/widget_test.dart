@@ -864,6 +864,44 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Mist palette and a held font slider undo separately', (
+    tester,
+  ) async {
+    final (state, _) = await mount(tester, const Size(1440, 1000));
+    state.select(state.catalog.singleWhere((item) => item.id == 'mist'));
+    await tester.pump();
+    final original = state.preset;
+    final slider = find.byKey(const ValueKey('slider-activeFontSize'));
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(-35, 0));
+    await tester.pump();
+    final resized = state.preset;
+    expect(resized, isNot(original));
+
+    await tester.tap(find.byKey(const ValueKey('mist-palette')));
+    await tester.pump();
+    final recolored = state.preset;
+    expect(recolored.text.activeTextStyle.color, mistJade);
+    await drag.moveBy(const Offset(30, 0));
+    await drag.up();
+    await tester.pump();
+
+    state.undo();
+    expect(
+      state.preset.text.activeTextStyle.fontSize,
+      resized.text.activeTextStyle.fontSize,
+    );
+    expect(state.preset, resized);
+    state.undo();
+    expect(state.preset, original);
+    expect(state.canUndo, isFalse);
+    state.redo();
+    expect(state.preset, resized);
+    state.redo();
+    expect(state.preset, recolored);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a held editor slider cannot edit the next preset', (
     tester,
   ) async {

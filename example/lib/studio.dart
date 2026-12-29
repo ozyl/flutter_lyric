@@ -72,6 +72,7 @@ class _LyricStudioState extends State<LyricStudio> {
   bool get _immersive => _state.selected.supportsImmersive(_state.preset);
 
   void _toggleMist() {
+    _state.endGesture();
     final preset = _state.preset;
     final current = preset.text.activeTextStyle;
     final color = _state.selected.usesJade(preset)
