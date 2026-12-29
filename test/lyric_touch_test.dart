@@ -49,6 +49,52 @@ void main() {
     expect(state.following, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final roll in [false, true]) {
+    testWidgets('single-line taps skip blank rows with roll $roll',
+        (tester) async {
+      final controller = LyricController()
+        ..load('[00:00]First\n[00:02]\n[00:04]   \n[00:06]Last',
+            translation: '[00:02]Subtitle')
+        ..setPosition(const Duration(seconds: 3));
+      addTearDown(controller.dispose);
+      const base = LyricPresets.cinema;
+      final preset = base.copyWith(
+          countdown: const LyricCountdown.none(),
+          interaction: base.interaction.copyWith(interactive: true),
+          effects: base.effects.copyWith(
+              edgeTransform:
+                  LyricEdgeTransform(cylinderCurvature: roll ? 1 : 0)));
+      final taps = <int>[];
+      final view = find.byType(LyricView);
+      Future<void> show(bool translate) => tester.pumpWidget(host(controller,
+          preset: preset.copyWith(
+              text: preset.text.copyWith(showTranslation: translate)),
+          onLineTap: (line) => taps.add(line.index)));
+
+      await show(true);
+      await tester.tap(view);
+      expect(taps, [1]);
+      await show(false);
+      await tester.tap(view);
+      expect(taps, [1]);
+      controller.setPosition(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(view);
+      expect(taps, [1]);
+
+      // A blank incoming row must not intercept the fading lyric behind it.
+      controller.setPosition(Duration.zero);
+      await tester.pumpAndSettle();
+      controller.setPosition(const Duration(seconds: 3));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester
+          .tapAt(tester.getTopLeft(view) + session(tester).lineRect(0).center);
+      expect(taps, [1, 0]);
+    });
+  }
+
   testWidgets('drag browses, emits semantic selections, then resumes',
       (tester) async {
     final controller = LyricController(

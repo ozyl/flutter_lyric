@@ -33,7 +33,8 @@ const LyricView({
 - `onSelectionChanged(null)` 表示清空选择；同一行的滚动、动画、几何更新不会重复触发此回调。拖动或布局期间如果选中行在回调派发前再次变化，回调只报告最新选中行。
 - `onFollowChanged` 仅在跟随状态改变时通知，不发送初始状态。
 - 处于跟随状态的滚动视图回到首句之前时，若没有倒计时，视图会回到初始滚动位置。在这段前奏中浏览歌词后调用 `resumeFollow` 也会回到该位置。
-- 点击只有在 `interactive` 为 true 且绑定 `onLineTap` 时才派发。回调中连接播放器 seek；`resumeOnTap` 决定派发后该视图是否恢复跟随。
+- 点击只有在 `interactive` 为 true 且绑定 `onLineTap` 时才派发。可在回调中调用播放器的 seek 方法。`resumeOnTap` 决定派发后该视图是否恢复跟随。
+- 单句模式下，空白行和隐藏译文后没有可见文字的行不会响应点击，仍在退场的可见歌词可以点击。
 - 切换预设保留播放位置。切换为 activeLine 或关闭 interactive 时清空选择并恢复跟随。
 - 替换 Controller 或 viewId 时重新建立独立视图会话。`clear` / `loadDocument` 清空各视图选择并恢复跟随。
 

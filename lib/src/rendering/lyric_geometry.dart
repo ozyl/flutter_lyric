@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
+import '../model/lyric_document.dart' show hasLyricText;
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
 import 'edge_fade.dart';
@@ -357,7 +358,14 @@ class LyricGeometry {
       final point = projection == null
           ? position
           : MatrixUtils.transformPoint(Matrix4.inverted(projection), position);
-      if (row.bounds.contains(point)) return row.index;
+      if (!row.bounds.contains(point)) continue;
+      // A silent incoming row can overlap a still-visible outgoing lyric.
+      if (preset.displayMode == LyricDisplayMode.activeLine &&
+          !hasLyricText(row.layout.metric(row.index).line,
+              showTranslation: preset.text.showTranslation)) {
+        continue;
+      }
+      return row.index;
     }
     return null;
   }
