@@ -313,7 +313,7 @@ class LyricViewSession extends ChangeNotifier
       if (gap != null) end = gap.displayStart(preset.countdown);
     } else {
       // Scan the final line's words once, including for an untimed ending.
-      final last = _lastLineEnd ??= latestLyricEnd(line);
+      final last = _lastLineEnd ??= lyricEnding(line).end ?? line.start;
       if (last > line.start) end = last;
     }
     final position = controller.effectivePosition;

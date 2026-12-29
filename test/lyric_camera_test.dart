@@ -316,6 +316,39 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('spatial gives the last open word its own reading interval',
+      (tester) async {
+    final document = TtmlParser().parse('<p begin="0s">'
+        '<span begin="0s" end="1s">A</span><span begin="5s">B</span></p>');
+    final controller = LyricController(document: document);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    Future<void> seek(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+    }
+
+    // The last word starts after the four seconds used for plain LRC.
+    for (final ms in [2000, 5000, 9000]) {
+      await seek(ms);
+      expect(s.paintRows.single.index, 0);
+    }
+    await seek(9750);
+    expect(s.paintRows, isEmpty);
+    await seek(5000);
+    expect(s.paintRows.single.index, 0);
+
+    controller.loadDocument(document.copyWith(lines: [
+      ...document.lines,
+      LyricLine(start: const Duration(seconds: 6), text: ''),
+    ]));
+    await seek(6000);
+    expect(s.paintRows.single.index, 0);
+    await seek(6750);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+  });
+
   testWidgets('holding the final lyric skips only the camera exit',
       (tester) async {
     final controller = LyricController()

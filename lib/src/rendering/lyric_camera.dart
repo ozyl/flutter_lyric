@@ -21,24 +21,25 @@ class LyricCameraShot {
       this._exit, this._opening,
       [this._trailingBlank]);
 
+  static Duration lastLineEnd(List<LyricLine> lines, int index) {
+    final (:end, :fallbackStart) = lyricEnding(lines[index]);
+    if (end != null) return end;
+    final fallback = fallbackStart + const Duration(seconds: 4);
+    // An LRC silence marker can end the last line early, but cannot
+    // extend an untimed lyric indefinitely through an instrumental outro.
+    return index + 1 < lines.length && lines[index + 1].start < fallback
+        ? lines[index + 1].start
+        : fallback;
+  }
+
   factory LyricCameraShot(LyricDocument document, int index,
       LyricGapTimeline? gaps, LyricCountdown countdown,
       {int? lastLyricIndex}) {
     final lines = document.lines;
     final lastIndex = lastLyricIndex ?? lines.length - 1;
-
-    int endOf(int i) {
-      if (i < lastIndex) return lines[i + 1].start.inMicroseconds;
-      final last = lines[i];
-      final end = latestLyricEnd(last);
-      if (end > last.start) return end.inMicroseconds;
-      final fallback = last.start + const Duration(seconds: 4);
-      // An LRC silence marker can end the last line early, but cannot
-      // extend an untimed lyric indefinitely through an instrumental outro.
-      return i + 1 < lines.length && lines[i + 1].start < fallback
-          ? lines[i + 1].start.inMicroseconds
-          : fallback.inMicroseconds;
-    }
+    late final lastEnd = lastLineEnd(lines, lastIndex).inMicroseconds;
+    int endOf(int i) =>
+        i < lastIndex ? lines[i + 1].start.inMicroseconds : lastEnd;
 
     if (index > lastIndex) {
       // Keep the final paragraph only while it leaves. After that the

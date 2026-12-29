@@ -325,6 +325,46 @@ void main() {
     expect(session(tester).paintRows.single.visual.opacity, 1);
   });
 
+  testWidgets('Mist waits for an open final word after earlier timed words',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00.00]A<00:02.00>B')
+      ..setPosition(const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller,
+        preset: mist.copyWith(
+          holdLastLine: false,
+          effects: mist.effects.copyWith(
+              highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+        )));
+    final s = session(tester);
+    final last = s.layout!.wordLine(0, true).segments.last;
+    expect(last.progress(s.positionFor(0)), 1);
+    expect(s.paintRows.single.visual.opacity, 1);
+    controller.setPosition(const Duration(seconds: 10));
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, 1);
+
+    // Text order can differ from playback order. A later header or
+    // overlapping word can still end the line.
+    for (final (header, wordEnd, timed) in [
+      (2, 1, false),
+      (6, 1, true),
+      (2, 6, true),
+    ]) {
+      controller.load(
+          '<p begin="0s" end="${header}s"><span begin="3s">A</span>'
+          '<span begin="0s" end="${wordEnd}s">B</span></p>',
+          parser: TtmlParser());
+      controller.setPosition(const Duration(seconds: 5));
+      await tester.pump();
+      expect(s.paintRows.single.visual.opacity, 1);
+      controller.setPosition(const Duration(seconds: 6));
+      await tester.pump();
+      expect(s.paintRows.isEmpty, timed);
+    }
+  });
+
   testWidgets('Holding across blanks is local to the view and keeps word time',
       (tester) async {
     final controller = LyricController(
