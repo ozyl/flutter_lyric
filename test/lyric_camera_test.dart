@@ -1639,6 +1639,53 @@ void main() {
     expect(session(tester).paintRows.single.index, 1);
   });
 
+  testWidgets('a skipped blank keeps the lyric visible on a paused seek',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]A\n[00:02]\n[00:02]B\n[00:04]C');
+    addTearDown(controller.dispose);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(host(controller, preset: spatial));
+    controller.setPosition(const Duration(seconds: 2));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.activeLineIndex, 2);
+    expect(session(tester).paintRows.map((row) => row.index), [2]);
+    expect(tester.semantics.find(find.byType(LyricViewport)).label, 'B');
+    semantics.dispose();
+  });
+
+  testWidgets('skipped lyrics preserve the entrance after a real blank',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]A\n[00:01]Skipped\n[00:01]\n'
+          '[00:02]Skipped\n[00:02]Also skipped\n[00:02]B')
+      ..setPosition(const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    expect(s.cameraFrame!.entrance, 0);
+    controller.setPosition(const Duration(milliseconds: 2500));
+    await tester.pump();
+    expect(s.cameraFrame!.entrance, 1);
+    expect(s.paintRows.single.index, 5);
+  });
+
+  testWidgets('a shared timestamp respects the previous translation visibility',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]\n[00:02]Skipped\n[00:02]B', translation: '[00:00]A')
+      ..setPosition(const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    expect(s.paintRows.single.index, 2);
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(
+            text: spatial.text.copyWith(showTranslation: false))));
+    expect(s.cameraFrame!.entrance, 0);
+  });
+
   testWidgets(
       'short cues, shared timestamps and blanks never expose skipped text',
       (tester) async {

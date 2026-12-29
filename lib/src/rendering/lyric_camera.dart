@@ -73,6 +73,14 @@ class LyricCameraShot {
     bool hasText(int i) =>
         hasLyricText(lines[i], showTranslation: showTranslation);
 
+    // Entries superseded at this timestamp never appeared before this cue.
+    bool previousCueHasText() {
+      for (var i = index - 1; i >= 0; i--) {
+        if (isLastAtTimestamp(lines, i)) return hasText(i);
+      }
+      return false;
+    }
+
     // Only the last cue at a timestamp can be played. A blank or a hidden
     // translation must not turn one short opening lyric into a credit roll.
     bool hasOpeningCredits() {
@@ -131,7 +139,7 @@ class LyricCameraShot {
     final opening = !current.intro &&
         enter == 0 &&
         !previewed &&
-        (start == lines.first.start || credits || !hasText(index - 1));
+        (credits || !previousCueHasText());
     return LyricCameraShot._(
         current,
         neighbor(index - 1, enter),
