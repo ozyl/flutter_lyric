@@ -1513,6 +1513,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('spatial turns include a visible translation-only cue',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]One\n[00:02]\n[00:04]End', translation: '[00:02]Two');
+    addTearDown(controller.dispose);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    Future<String> seek(int seconds) async {
+      controller.setPosition(Duration(seconds: seconds));
+      await tester.pump();
+      return tester.semantics.find(find.byType(LyricViewport)).label.trim();
+    }
+
+    expect(await seek(2), 'Two');
+    expect(s.paintRows.map((row) => row.index), [1, 0]);
+    expect(await seek(4), 'End');
+    expect(s.paintRows.map((row) => row.index), [2, 1]);
+
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(
+            text: spatial.text.copyWith(showTranslation: false))));
+    expect(await seek(2), isEmpty);
+    expect(s.cameraFrame!.second, isNull);
+    await seek(4);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('a brief translation cuts directly to the next lyric',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:01.80]\n[00:02]End', translation: '[00:01.80]Two')
+      ..setPosition(const Duration(seconds: 2));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    // 200 ms is too short for a turn, but the preceding cue was visible.
+    expect(session(tester).paintRows.single.index, 1);
+  });
+
   testWidgets(
       'short cues, shared timestamps and blanks never expose skipped text',
       (tester) async {

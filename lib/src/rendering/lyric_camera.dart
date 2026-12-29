@@ -61,6 +61,9 @@ class LyricCameraShot {
     bool followsCountdown(Duration boundary) =>
         gaps?.at(boundary - const Duration(microseconds: 1), countdown) != null;
 
+    bool hasText(int i) =>
+        hasLyricText(lines[i], showTranslation: showTranslation);
+
     bool connected(int next) {
       if (next <= 0 || next > lastIndex) return false;
       final boundary = lines[next].start;
@@ -68,8 +71,8 @@ class LyricCameraShot {
       // not fly through skipped duplicates, blanks or the end of a countdown.
       if (lines[next - 1].start == boundary ||
           (next + 1 < lines.length && lines[next + 1].start == boundary) ||
-          lines[next - 1].text.trim().isEmpty ||
-          lines[next].text.trim().isEmpty) {
+          !hasText(next - 1) ||
+          !hasText(next)) {
         return false;
       }
       return !followsCountdown(boundary);
@@ -115,7 +118,7 @@ class LyricCameraShot {
         !previewed &&
         (start == lines.first.start ||
             (credits && current.start < _minShot) ||
-            lines[index - 1].text.trim().isEmpty);
+            !hasText(index - 1));
     return LyricCameraShot._(
         current,
         neighbor(index - 1, enter),
