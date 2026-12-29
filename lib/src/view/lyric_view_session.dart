@@ -162,10 +162,6 @@ class LyricViewSession extends ChangeNotifier
   // at each timestamp can become active, even when that entry is blank.
   int get _lastLyricIndex => _lastLyric ??= _findLastLyric();
 
-  static bool _isBlank(LyricLine line, bool includeTranslation) =>
-      line.text.trim().isEmpty &&
-      (!includeTranslation || line.translation?.trim().isNotEmpty != true);
-
   int _findLastLyric() {
     final lines = controller.document!.lines;
     // A camera exit follows the source timestamps. A hold instead looks
@@ -174,7 +170,7 @@ class LyricViewSession extends ChangeNotifier
         !preset.holdLastLine || preset.text.showTranslation;
     for (var i = lines.length - 1; i >= 0; i--) {
       final line = lines[i];
-      if (_isBlank(line, includeTranslation)) continue;
+      if (!hasLyricText(line, showTranslation: includeTranslation)) continue;
       if (i + 1 == lines.length || line.start != lines[i + 1].start) return i;
       if (!preset.holdLastLine) break;
     }
@@ -210,9 +206,10 @@ class LyricViewSession extends ChangeNotifier
   bool _updateCountdown() {
     var gap = _style == null || !preset.countdown.enabled
         ? null
-        : (_gaps ??= LyricGapTimeline(controller.document))
+        : (_gaps ??= LyricGapTimeline(controller.document,
+                showTranslation: preset.text.showTranslation))
             .at(controller.effectivePosition, preset.countdown);
-    // A hidden translation at the end cannot introduce another lyric.
+    // A held line cannot be followed by a countdown into the outro.
     if (gap != null && _holdLastLine && gap.nextIndex > _lastLyricIndex) {
       gap = null;
     }
@@ -334,7 +331,7 @@ class LyricViewSession extends ChangeNotifier
     final lines = controller.document!.lines;
     final line = lines[_active];
     // Silence markers advance playback but must not leave a tappable row.
-    if (_isBlank(line, preset.text.showTranslation)) {
+    if (!hasLyricText(line, showTranslation: preset.text.showTranslation)) {
       return MistFrame.hidden;
     }
     Duration? end;
@@ -375,8 +372,10 @@ class LyricViewSession extends ChangeNotifier
         style.devicePixelRatio != old.devicePixelRatio) {
       _words.invalidate(clearCache: true);
     }
-    if (value.text.showTranslation != old?.preset.text.showTranslation ||
-        value.holdLastLine != old?.preset.holdLastLine) {
+    final translationChanged =
+        value.text.showTranslation != old?.preset.text.showTranslation;
+    if (translationChanged) _gaps = null;
+    if (translationChanged || value.holdLastLine != old?.preset.holdLastLine) {
       _lastLyric = null;
     }
     _style = style;

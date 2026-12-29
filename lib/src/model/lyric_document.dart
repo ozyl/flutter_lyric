@@ -98,6 +98,12 @@ class LyricLine {
   String toString() => 'LyricLine(start: $start, text: $text)';
 }
 
+// A view can hide a translation without removing its timestamp or changing
+// which line the shared controller selects.
+bool hasLyricText(LyricLine line, {required bool showTranslation}) =>
+    line.text.trim().isNotEmpty ||
+    (showTranslation && line.translation?.trim().isNotEmpty == true);
+
 /// A timed word or syllable. Both times are relative to the complete document.
 class LyricWord {
   final String text;

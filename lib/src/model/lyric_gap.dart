@@ -29,20 +29,21 @@ class LyricGap {
 
 class LyricGapTimeline {
   final List<LyricGap> gaps;
-  LyricGapTimeline(LyricDocument? document) : gaps = _findGaps(document);
+  LyricGapTimeline(LyricDocument? document, {bool showTranslation = true})
+      : gaps = _findGaps(document, showTranslation);
 
-  static bool _hasText(LyricLine line) =>
-      line.text.trim().isNotEmpty ||
-      (line.translation?.trim().isNotEmpty ?? false) ||
+  static bool _hasText(LyricLine line, {bool showTranslation = true}) =>
+      hasLyricText(line, showTranslation: showTranslation) ||
       (line.words?.any((word) => word.text.trim().isNotEmpty) ?? false);
 
-  static List<LyricGap> _findGaps(LyricDocument? document) {
+  static List<LyricGap> _findGaps(
+      LyricDocument? document, bool showTranslation) {
     final lines = document?.lines ?? const <LyricLine>[];
     var firstIndex = 0;
     final vocalStart = document?.vocalStart;
     if (vocalStart != null) {
-      // Prefer an exact match so a credit immediately before the vocal is
-      // never mistaken for it by the compatibility tolerance below.
+      // Match the source before applying view preferences. Hiding an exact
+      // match must not make a nearby credit count as the first vocal.
       firstIndex = lines
           .indexWhere((line) => line.start == vocalStart && _hasText(line));
       // LRC exports can truncate millisecond starts to centiseconds. Locate
@@ -71,7 +72,7 @@ class LyricGapTimeline {
     var hadLyrics = false;
     for (var i = firstIndex; i < lines.length; i++) {
       final line = lines[i];
-      if (!_hasText(line)) continue;
+      if (!_hasText(line, showTranslation: showTranslation)) continue;
       if (line.start > occupiedUntil) {
         result.add(LyricGap(occupiedUntil, line.start, i, !hadLyrics));
       }

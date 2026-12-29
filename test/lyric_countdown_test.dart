@@ -111,6 +111,84 @@ void main() {
     expect(lrc.at(seconds(45), config), isNull);
   });
 
+  test('hidden translations mark silence without starting a new lyric', () {
+    final document = LyricDocument.parse(
+        '[00:00]Start\n[00:08]\n[00:16]End\n[00:18]\n[00:24]',
+        translation: '[00:08]Middle\n[00:24]Outro');
+    final visible = LyricGapTimeline(document).gaps.single;
+    expect(visible.nextIndex, 4);
+    final hidden =
+        LyricGapTimeline(document, showTranslation: false).gaps.single;
+    expect(hidden.start, seconds(8));
+    expect(hidden.end, seconds(16));
+    expect(hidden.nextIndex, 2);
+  });
+
+  test('hiding a hinted first lyric keeps nearby credits in the intro', () {
+    final document = LyricDocument(vocalStart: seconds(8), lines: [
+      LyricLine(start: const Duration(milliseconds: 7999), text: 'Credit'),
+      LyricLine(start: seconds(8), text: '', translation: 'Translated'),
+      line(16),
+    ]);
+    final intro =
+        LyricGapTimeline(document, showTranslation: false).gaps.single;
+    expect(intro.isIntro, isTrue);
+    expect(intro.start, Duration.zero);
+    expect(intro.nextIndex, 2);
+  });
+
+  for (final (name, preset) in [
+    ('scrollable', const LyricPreset()),
+    ('cinema', LyricPresets.cinema),
+    (
+      'spatial',
+      const LyricPreset(
+        displayMode: LyricDisplayMode.activeLine,
+        effects: LyricEffectsConfig(camera: LyricCamera.spatial()),
+      )
+    ),
+    (
+      'mist',
+      const LyricPreset(
+        displayMode: LyricDisplayMode.activeLine,
+        holdLastLine: true,
+        motion: LyricMotionConfig(lineTransition: LyricLineTransitions.mist),
+      )
+    ),
+  ]) {
+    testWidgets('countdown respects translation visibility per view ($name)',
+        (tester) async {
+      final controller = LyricController()
+        ..load('[00:00]Start\n[00:02]\n[00:08]\n[00:16]End',
+            translation: '[00:08]Translated')
+        ..setPosition(seconds(6));
+      addTearDown(controller.dispose);
+      Future<void> show(bool translate) => tester.pumpWidget(Column(children: [
+            host(controller, preset: preset),
+            host(controller,
+                preset: preset.copyWith(
+                    text: preset.text.copyWith(showTranslation: translate))),
+          ]));
+
+      await show(true);
+      final first = session(tester);
+      final second = session(tester, at: 1);
+      expect(second.countdownNextIndex, 2);
+      await show(false);
+      expect(first.countdownNextIndex, 2);
+      expect(second.countdownNextIndex, isNull);
+
+      controller.setPosition(seconds(15));
+      await tester.pump();
+      expect(controller.activeLineIndex, 2);
+      expect(first.countdownNextIndex, isNull);
+      expect(second.countdownFrame?.nextIndex, 3);
+      expect(second.countdownFrame?.gapStart, seconds(2));
+      await show(true);
+      expect(second.countdownNextIndex, isNull);
+    });
+  }
+
   test('word ends, overlapping and simultaneous lines are conservative', () {
     final timeline = LyricGapTimeline(LyricDocument(lines: [
       LyricLine(start: seconds(0), text: 'Timed', words: [
