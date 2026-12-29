@@ -23,6 +23,7 @@ abstract class LyricTransitionHost {
   int? get countdownNextIndex;
   bool get activeOnly;
   bool get animateTransitions;
+  bool get uniformActivity;
 }
 
 /// Tracks playback transitions separately from browsing focus. Owns an
@@ -65,14 +66,23 @@ class LyricTransitions {
   bool get isAnimating =>
       _transition.isAnimating || _focusAnimation.isAnimating;
   bool get isComplete => _transition.value == 1;
+  bool get _rollsLine =>
+      _host.activeOnly && _host.preset.edgeTransform.cylinderCurvature > 0;
   bool get retainsOutgoing =>
-      _spec.resolver != null || _spec.state(false).opacity < 1;
+      _rollsLine || _spec.resolver != null || _spec.state(false).opacity < 1;
   bool get hasOutgoing => _outgoing.isNotEmpty;
   Iterable<int> get outgoingIndices => _outgoing.keys;
   LyricLayout? get firstOutgoingLayout =>
       hasOutgoing ? _outgoing.values.first.layout : null;
   LyricLayout? outgoingLayout(int index) => _outgoing[index]?.layout;
   LyricLayout? takeOutgoing(int index) => _outgoing.remove(index)?.layout;
+
+  // Keep the direction even if the shorter exit has already finished.
+  int? rollPeer(int index) {
+    if (isComplete || !_rollsLine || !_enabled) return null;
+    if (index != _active) return _active;
+    return _previousActive;
+  }
 
   Duration positionFor(int index, Duration current) =>
       index == _active ? current : _exitPositions[index] ?? current;
@@ -108,6 +118,37 @@ class LyricTransitions {
     }
     _outgoing[_active] = _OutgoingLine(current, visualState(_active), next);
     return true;
+  }
+
+  // A roll only has two faces. Reclaim the destination during layout on
+  // reversal. If a seek skips past both, keep the more visible face so
+  // seeking again before the entrance is visible can't leave a blank frame.
+  int _rollOrigin(int next, Map<int, LyricLineVisualState> states) {
+    int? origin;
+    for (final index in _outgoing.keys) {
+      if (index == next) continue;
+      if (origin == null ||
+          visualState(index).activity > visualState(origin).activity) {
+        origin = index;
+      }
+    }
+    _outgoing.removeWhere((index, line) {
+      if (index == next || index == origin) return false;
+      line.layout.dispose();
+      _exitPositions.remove(index);
+      return true;
+    });
+    if (origin != null && origin != _active) {
+      // Retarget the incoming face in place instead of restarting the old
+      // lyric at full brightness on every seek.
+      final line = _outgoing[origin]!;
+      _outgoing[origin] = _OutgoingLine(line.layout, visualState(origin), next);
+      final incoming = states[_active];
+      if (incoming != null && next >= 0) {
+        states.putIfAbsent(next, () => incoming);
+      }
+    }
+    return origin ?? _active;
   }
 
   void clearFrame() => _frameStates.clear();
@@ -170,6 +211,9 @@ class LyricTransitions {
       _frameStates.putIfAbsent(index, () {
         final state = _resolveVisualState(index);
         if (!_host.hasCountdown) return state;
+        // Preview the next spatial paragraph at reading size without
+        // triggering highlighting, word motion or the preset's exit fade.
+        if (_host.preset.hasCamera) return const LyricLineVisualState();
         // Dots take focus immediately; preserve offsets for continuous reflow.
         final inactive = _spec.state(false);
         return LyricLineVisualState(
@@ -182,6 +226,7 @@ class LyricTransitions {
       });
 
   LyricLineVisualState _resolveVisualState(int index) {
+    if (_host.uniformActivity) return const LyricLineVisualState(activity: 1);
     final transition = _spec;
     final entering = index == _active;
     final exit = entering ? null : _outgoing[index];
@@ -270,7 +315,7 @@ class LyricTransitions {
         if (i >= 0 && _host.layoutFor(i) != null) i: visualState(i)
     };
     if (active != null) {
-      _previousActive = _active;
+      _previousActive = _rollsLine ? _rollOrigin(active, values) : _active;
       _active = active;
       final current = _host.layout;
       if (!activeOnly && current != null) {
@@ -316,6 +361,7 @@ class LyricTransitions {
 
   double get _playbackFocus {
     final next = _host.countdownNextIndex;
+    if (next != null && _host.preset.hasCamera) return next.toDouble();
     return next == null ? math.max(0, _active).toDouble() : next - .5;
   }
 

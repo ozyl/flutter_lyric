@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import '../preset/lyric_preset.dart';
 import 'lyric_view_session.dart';
 
 class LyricViewport extends LeafRenderObjectWidget {
@@ -45,8 +46,8 @@ class RenderLyricViewport extends RenderBox {
 
   void _changed() {
     if (_layingOut) return;
-    if (_semanticIndex != session.activeIndex) {
-      _semanticIndex = session.activeIndex;
+    if (_semanticIndex != session.displayIndex) {
+      _semanticIndex = session.displayIndex;
       markNeedsSemanticsUpdate();
     }
     if (session.needsLayout) {
@@ -106,7 +107,7 @@ class RenderLyricViewport extends RenderBox {
       painter.paint(canvas, size);
     } else {
       // Active-line intros have a countdown before the first lyric paragraph.
-      session.countdownPainter?.paint(canvas, size);
+      session.countdownPainter?.paint(canvas, Offset.zero & size);
     }
     canvas.restore();
   }
@@ -116,10 +117,13 @@ class RenderLyricViewport extends RenderBox {
     super.describeSemanticsConfiguration(config);
     config.isSemanticBoundary = true;
     config.textDirection = session.layout?.style.direction ?? TextDirection.ltr;
-    final line = session.controller.activeLine;
+    final line = session.displayLine;
     config.label = line == null
         ? ''
-        : [line.text, if (line.translation != null) line.translation!]
-            .join('\n');
+        : [
+            line.text,
+            if (session.preset.showTranslation && line.translation != null)
+              line.translation!
+          ].join('\n');
   }
 }

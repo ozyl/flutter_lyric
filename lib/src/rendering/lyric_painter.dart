@@ -72,6 +72,9 @@ class LyricPainter {
   }
 
   void _paintFrame(Canvas canvas, LyricPaintSource source, Size size) {
+    final projection = source.listProjection;
+    if (projection != null) canvas.transform(projection.storage);
+    source.paintBackground(canvas, size);
     final countdown = source.countdownPainter;
     var paintedCountdown = false;
     final pivot = layout.style.contentOffsetX(0, layout.contentWidth);
@@ -79,38 +82,64 @@ class LyricPainter {
       if (!paintedCountdown &&
           countdown != null &&
           row.index >= countdown.frame.nextIndex) {
-        countdown.paint(canvas, size);
+        countdown.paint(canvas, source.flatViewport,
+            projection:
+                countdown.spatialBounds == null ? null : row.projection);
         paintedCountdown = true;
       }
       debugPaintedLines++;
-      final visual = row.visual;
-      final current = row.layout;
-      final metric = current.metric(row.index);
+      final transform = row.projection;
       canvas.save();
-      canvas.translate(current.style.padding.left + visual.offset.dx,
-          row.top + visual.offset.dy);
-      canvas.translate(pivot, 0);
-      canvas.scale(visual.scale);
-      canvas.translate(-pivot, 0);
-      final layered = visual.opacity < 1 || row.sigma > 0;
-      if (layered) _saveRowLayer(canvas, row, metric);
-      canvas.translate(0, current.headroom);
-      _text.paint(canvas, metric, current.contentWidth, row.index,
-          selectedIndex == row.index,
-          row: row, source: source);
-      if (layered) canvas.restore();
+      if (transform != null) canvas.transform(transform.storage);
+      final cylinder = row.cylinder;
+      if (cylinder == null) {
+        _paintRow(canvas, source, row, pivot);
+      } else {
+        cylinder.paintStrips(
+            canvas,
+            row.bounds,
+            _overhang(row) * row.visual.scale,
+            () => _paintRow(canvas, source, row, pivot));
+      }
       canvas.restore();
     }
-    if (!paintedCountdown) countdown?.paint(canvas, size);
+    if (!paintedCountdown) countdown?.paint(canvas, source.flatViewport);
   }
 
-  void _saveRowLayer(Canvas canvas, LyricPaintRow row, LineMetrics metric) {
+  void _paintRow(
+      Canvas canvas, LyricPaintSource source, LyricPaintRow row, double pivot) {
+    final visual = row.visual;
+    final current = row.layout;
+    final metric = current.metric(row.index);
+    canvas.translate(current.style.padding.left + visual.offset.dx,
+        row.top + visual.offset.dy);
+    canvas.translate(pivot, 0);
+    canvas.scale(visual.scale);
+    canvas.translate(-pivot, 0);
+    final fade = row.fade;
+    final layered = visual.opacity < 1 || row.sigma > 0 || fade != null;
+    final layerBounds = layered ? _saveRowLayer(canvas, row) : null;
+    canvas.translate(0, current.headroom);
+    _text.paint(canvas, metric, current.contentWidth, row.index,
+        selectedIndex == row.index,
+        row: row, source: source, isolated: layered && row.stableHighlight);
+    if (fade != null) {
+      canvas.translate(0, -current.headroom);
+      canvas.drawRect(layerBounds!, fade);
+    }
+    if (layered) canvas.restore();
+  }
+
+  double _overhang(LyricPaintRow row) =>
+      row.layout.metric(row.index).textPainter.preferredLineHeight +
+      row.sigma * 3 +
+      row.layout.headroom;
+
+  Rect _saveRowLayer(Canvas canvas, LyricPaintRow row) {
     final current = row.layout;
     final bounds = Rect.fromLTWH(0, 0, current.contentWidth,
             current.getLineHeight(row.active, row.index))
-        .inflate(metric.textPainter.preferredLineHeight +
-            row.sigma * 3 +
-            current.headroom);
+        .inflate(_overhang(row));
     final paint = Paint()
       ..color = colorWithOpacity(const Color(0xFFFFFFFF), row.visual.opacity);
     if (row.sigma > 0) {
@@ -118,6 +147,7 @@ class LyricPainter {
           ui.ImageFilter.blur(sigmaX: row.sigma, sigmaY: row.sigma);
     }
     canvas.saveLayer(bounds, paint);
+    return bounds;
   }
 
   void drawLine(Canvas canvas, LineMetrics metric, Size size, int index,
@@ -295,7 +325,17 @@ class _ParagraphPainter {
               baseColor: targetColor,
               rasterCache: source.wordRasterCache,
               pixelRatio: source.devicePixelRatio)
-          .paint(canvas, line, index, highlightOpacity);
+          .paint(canvas, line, index, highlightOpacity, ripple: row.ripple);
+    } else if (drawHighlighted &&
+        row?.stableHighlight == true &&
+        highlightOpacity == 1 &&
+        highlightWidth == double.infinity &&
+        style.preset.highlight.color != null &&
+        baseStyle.foreground == null) {
+      // Reuse a single colored paragraph across frames.
+      _applyColor(painter, baseStyle,
+          Color.alphaBlend(style.preset.highlight.color!, targetColor));
+      painter.paint(canvas, Offset.zero);
     } else if (drawHighlighted) {
       _drawHighlightedText(
         style.preset.highlight,
@@ -307,13 +347,15 @@ class _ParagraphPainter {
         animationOpacity: highlightOpacity,
         isolated: isolated,
       );
+    } else if (row != null && row.ripple > 0) {
+      _paintRipple(canvas, painter, metric.activeMetrics, row.ripple);
     } else {
       painter.paint(canvas, Offset.zero);
     }
     // Keep the last painted color. Restoring the span here invalidates Flutter's
     // paragraph cache, even when the next frame uses exactly the same color.
     canvas.restore();
-    if (metric.line.translation?.isNotEmpty == true) {
+    if (metric.hasTranslation) {
       final mainHeight = isActive ? metric.activeHeight : metric.height;
       final tPainter = isActive
           ? metric.activeTranslationTextPainter
@@ -340,6 +382,29 @@ class _ParagraphPainter {
               mainHeight +
                   effects.floatAmplitude +
                   style.preset.translationSpacing));
+      canvas.restore();
+    }
+  }
+
+  // Reuse the shaped paragraph. Shearing each visual line preserves kerning,
+  // ligatures and the original wrap points throughout the entrance.
+  void _paintRipple(Canvas canvas, TextPainter text, List<ui.LineMetrics> lines,
+      double amount) {
+    if (lines.isEmpty) return;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final top = line.baseline - line.ascent;
+      canvas.save();
+      applyLyricRipple(canvas, text.width, lines, i, amount);
+      if (lines.length > 1) {
+        final margin = line.height;
+        canvas.clipRect(Rect.fromLTRB(
+            -margin,
+            i == 0 ? -margin : top,
+            text.width + margin,
+            i == lines.length - 1 ? text.height + margin : top + line.height));
+      }
+      text.paint(canvas, Offset.zero);
       canvas.restore();
     }
   }

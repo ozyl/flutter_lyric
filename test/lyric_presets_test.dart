@@ -24,10 +24,62 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  const spatial = LyricPreset.configured(
+      LyricPreset(
+        displayMode: LyricDisplayMode.activeLine,
+      ),
+      camera: LyricCamera.spatial());
+
+  test('background lines can be hidden without disabling the camera', () {
+    expect(spatial.hasCamera, isTrue);
+    expect(spatial.camera.showLines, isTrue);
+    expect(spatial.hasPerspective, isFalse);
+
+    final plain =
+        spatial.withOptions(camera: spatial.camera.copyWith(showLines: false));
+    expect(plain, isNot(spatial));
+    expect(plain.hasCamera, isTrue);
+    expect(plain.camera, const LyricCamera.spatial(showLines: false));
+    expect(plain.copyWith(), plain);
+    expect(plain.copyWith().hashCode, plain.hashCode);
+    expect(plain.withOptions(camera: plain.camera.copyWith(showLines: true)),
+        spatial);
+    const color = Color(0xFF90E9EE);
+    final camera = spatial.camera;
+    for (final styled in [
+      camera.copyWith(lineColor: color),
+      camera.copyWith(lineWidthFactor: .5),
+      camera.copyWith(lineOpacity: .6),
+      camera.copyWith(showLineLights: false),
+    ]) {
+      expect(styled, isNot(camera));
+      expect(
+          styled.copyWith(showLines: false).copyWith(showLines: true), styled);
+    }
+    expect(camera.copyWith(lineColor: color).copyWith(clearLineColor: true),
+        camera);
+    expect(() => camera.copyWith(lineColor: color, clearLineColor: true),
+        throwsArgumentError);
+    expect(() => camera.copyWith(lineWidthFactor: 0), throwsAssertionError);
+    expect(() => camera.copyWith(lineOpacity: 1.1), throwsAssertionError);
+  });
+
+  test('Camera motion is opt-in and only applies to single-line display', () {
+    const off = LyricCamera.none();
+    expect(const LyricPreset().camera, off);
+    expect(LyricPresets.cinema.hasCamera, isFalse);
+    expect(off.copyWith(showLines: true), off);
+    expect(spatial.withOptions(camera: off).hasCamera, isFalse);
+    final list = spatial.copyWith(displayMode: LyricDisplayMode.scrollable);
+    expect(list.hasCamera, isFalse);
+    expect(list.camera, const LyricCamera.spatial());
+  });
+
   for (final entry in const {
     'Moss': LyricPresets.moss,
     'Aurora': LyricPresets.aurora,
     'Cinema': LyricPresets.cinema,
+    'Mist': LyricPresets.mist,
     'Apple Music': LyricPresets.appleMusic,
     'Cascade': LyricPresets.cascade,
     'Pulse': LyricPresets.pulse,

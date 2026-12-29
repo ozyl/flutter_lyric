@@ -106,6 +106,8 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
   set progressSource(LyricProgressSource? source) {
     _checkAlive();
     if (identical(source, _source)) return;
+    final manualChanged = _source == null || source == null;
+    final previous = value;
     _subscription?.cancel();
     _subscription = null;
     _source = source;
@@ -115,6 +117,13 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
       });
     }
     _sample();
+    // The source mode is a view dependency, separate from playback state.
+    // If sampling already published a snapshot, views have received it.
+    if (manualChanged && identical(previous, value)) {
+      for (final view in _views.values.toList()) {
+        if (view._attached) view.onSourceModeChanged?.call();
+      }
+    }
   }
 
   void _sample() {
@@ -254,6 +263,7 @@ class LyricViewConnection {
   final Object id;
   final Future<void> Function(bool animate) resume;
   final Future<void> Function(int index, bool animate) scroll;
+  final VoidCallback? onSourceModeChanged;
   bool _enabled = false;
   bool _attached = true;
   Object? _command;
@@ -263,6 +273,7 @@ class LyricViewConnection {
       {required this.controller,
       required this.id,
       required this.resume,
+      this.onSourceModeChanged,
       required this.scroll}) {
     controller._checkAlive();
     if (controller._views.containsKey(id)) {

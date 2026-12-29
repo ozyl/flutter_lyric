@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'lyric_effects.dart';
+import 'mist_transition.dart';
 
 /// Reusable line changes, independent of scrolling, word effects and colors.
 ///
@@ -8,6 +9,10 @@ import 'lyric_effects.dart';
 /// out completely and is intended for [LyricDisplayMode.activeLine]. Retiming
 /// with [LyricLineTransition.copyWith] preserves each path and its bounds.
 abstract class LyricLineTransitions {
+  /// Fade out before the next timestamp, then focus and straighten the
+  /// incoming paragraph. In a scrolling list, use a gentler fade and blur.
+  static const LyricLineTransition mist = MistTransition();
+
   static const none = LyricLineTransition.none();
   static const classic = LyricLineTransition();
   static const fade = LyricLineTransition.effects([LyricLineEffect.fade(.5)]);

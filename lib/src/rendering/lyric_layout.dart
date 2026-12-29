@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import '../model/lyric_document.dart';
 import '../preset/lyric_effects.dart';
+import '../preset/lyric_preset.dart';
 import 'line_metrics.dart';
 import 'resolved_preset.dart';
 import 'lyric_word_layout.dart';
@@ -33,7 +34,9 @@ class LyricLayout {
     final lines =
         onlyIndex == null ? document.lines : [document.lines[onlyIndex]];
     final width = math.max(0.0, viewSize.width - style.padding.horizontal);
-    final fixed = style.preset.layoutMode == LyricLayoutMode.fixed;
+    final activeOnly = onlyIndex != null && style.singleStyle;
+    final useActive =
+        activeOnly || style.preset.layoutMode == LyricLayoutMode.fixed;
     TextPainter painter(String? text, TextStyle textStyle) {
       final result = TextPainter(
         text: text == null ? null : TextSpan(text: text, style: textStyle),
@@ -76,13 +79,15 @@ class LyricLayout {
         lines
             .map((line) => LineMetrics.lazy(
                   line: line,
+                  activeOnly: activeOnly,
                   textPainter: painter(line.text,
-                      fixed ? style.activeTextStyle : style.textStyle),
+                      useActive ? style.activeTextStyle : style.textStyle),
                   translationTextPainter: painter(
-                      line.translation?.isEmpty == true
+                      !style.preset.showTranslation ||
+                              line.translation?.isEmpty == true
                           ? null
                           : line.translation,
-                      fixed
+                      useActive
                           ? style.activeTranslationTextStyle
                           : style.translationTextStyle),
                   activeStyle: style.activeTextStyle,
@@ -266,10 +271,11 @@ class LyricLayout {
   LyricLayout restyle(ResolvedPreset next, Size size) {
     if (!next.sameTextPaint(style)) {
       for (final line in metrics) {
+        final useActive = fixed || line.activeOnly;
         line.updatePaintStyles(
-            textStyle: fixed ? next.activeTextStyle : next.textStyle,
+            textStyle: useActive ? next.activeTextStyle : next.textStyle,
             activeStyle: next.activeTextStyle,
-            translationStyle: fixed
+            translationStyle: useActive
                 ? next.activeTranslationTextStyle
                 : next.translationTextStyle,
             activeTranslationStyle: next.activeTranslationTextStyle);

@@ -62,6 +62,13 @@ class LyricWordLine {
   List<LyricWordSegment>? _segments;
   List<LyricWordCharacter>? _characters;
   late final _LyricWordClips _clipGeometry = _LyricWordClips(text, source.text);
+  // A row shares one clip edge across all its runs, including bidi text.
+  // Resolve it once, without scanning the paragraph for every floating glyph.
+  List<ui.LineMetrics> get rows => _clipGeometry.rows;
+  late final Map<double, int> _rowByTop = {
+    for (var i = 0; i < rows.length; i++) _clipGeometry._rowClips[i].top: i
+  };
+  int rowForClip(Rect clip) => _rowByTop[clip.top] ?? 0;
   late final Rect paintBounds =
       (Offset.zero & text.size).inflate(text.preferredLineHeight);
   late final Path wordCutouts = _cutouts(segments.map((s) => s.clips));
@@ -73,9 +80,13 @@ class LyricWordLine {
       {TextPainter? paragraph, TextPainter? translationParagraph})
       : _ownsParagraphs = paragraph == null {
     text = paragraph ?? _painter(source.text, style.text);
-    if (source.translation?.isNotEmpty == true) {
+    // A borrowed paragraph may belong to a main-text-only view, even when
+    // the source document also contains a translation.
+    if (_ownsParagraphs && source.translation?.isNotEmpty == true) {
       translation = translationParagraph ??
           _painter(source.translation!, style.translation);
+    } else if (translationParagraph?.text != null) {
+      translation = translationParagraph;
     }
     translationY = style.effects.extent +
         text.height +

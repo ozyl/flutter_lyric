@@ -5,9 +5,10 @@ import '../preset/lyric_effects.dart';
 import 'lyric_layout.dart';
 import 'lyric_transitions.dart';
 import 'resolved_preset.dart';
+import 'spatial_scene.dart';
 
 /// Owns the primary paragraph set, either the entire scrollable list or
-/// a single active row. Only a transition can take it over.
+/// a single active row. Only a transition or spatial scene can take it over.
 class LyricViewportLayout {
   LyricLayout? _current;
   LyricLayout? get current => _current;
@@ -36,11 +37,25 @@ class LyricViewportLayout {
   }
 
   void layout(LyricDocument? document, ResolvedPreset style, Size viewport,
-      LyricTransitions transitions, int? countdown) {
+      LyricTransitions transitions, SpatialScene? scene, int? countdown) {
     final changedSize = size != viewport;
-    final active = transitions.activeIndex;
+    // A spatial countdown already owns the upcoming paragraph. Keep its
+    // layout when the controller reaches the lyric's actual timestamp.
+    final active = scene != null && countdown != null
+        ? countdown
+        : transitions.activeIndex;
     final preset = style.preset;
     final activeOnly = preset.displayMode == LyricDisplayMode.activeLine;
+    if (scene != null) {
+      final incoming = !_replace && !changedSize
+          ? scene.takePeer(active, _current, style)
+          : null;
+      if (incoming != null) {
+        _current = incoming;
+      } else {
+        scene.clear();
+      }
+    }
     final old = _current;
     final rebuild = _replace ||
         old == null ||

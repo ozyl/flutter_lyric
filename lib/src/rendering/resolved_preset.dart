@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
+import '../preset/mist_transition.dart';
 
 /// Ambient values are resolved once per dependency change, never per frame.
 class ResolvedPreset {
@@ -80,6 +81,23 @@ class ResolvedPreset {
     if (value.countdown.dotDuration <= Duration.zero) {
       throw ArgumentError('Countdown dotDuration must be positive.');
     }
+    final edge = value.edgeTransform;
+    _checkRange(edge.cylinderCurvature, 'cylinderCurvature', 0, 2);
+    _checkRange(edge.rotateX, 'rotateX', -75, 75);
+    _checkRange(edge.rotateY, 'rotateY', -60, 60);
+    _checkRange(edge.rotateZ, 'rotateZ', -30, 30);
+    _checkRange(edge.offsetX, 'offsetX', -double.maxFinite, double.maxFinite);
+    _checkRange(edge.scale, 'scale', .5, 1);
+    final camera = value.camera;
+    if (!camera.lineWidthFactor.isFinite || camera.lineWidthFactor <= 0) {
+      throw ArgumentError(
+          'camera.lineWidthFactor must be finite and positive.');
+    }
+    if (!camera.lineOpacity.isFinite ||
+        camera.lineOpacity < 0 ||
+        camera.lineOpacity > 1) {
+      throw ArgumentError('camera.lineOpacity must be between 0 and 1.');
+    }
     final inactive = value.lineTransition.state(false);
     if (!inactive.offset.dx.isFinite ||
         !inactive.offset.dy.isFinite ||
@@ -96,8 +114,30 @@ class ResolvedPreset {
     }
   }
 
+  static void _checkRange(double value, String name, double min, double max) {
+    if (!value.isFinite || value < min || value > max) {
+      throw ArgumentError.value(value, 'edgeTransform.$name',
+          'Expected a finite value in [$min, $max].');
+    }
+  }
+
+  MistTransition? get mist {
+    final transition = preset.lineTransition;
+    return preset.displayMode == LyricDisplayMode.activeLine &&
+            !preset.hasCamera &&
+            transition is MistTransition
+        ? transition
+        : null;
+  }
+
+  // No outgoing paragraph changes style in these playback-driven views.
+  bool get singleStyle =>
+      mist != null || (preset.hasCamera && preset.distanceBlur.maxSigma == 0);
+
   bool needsTextLayout(ResolvedPreset old) {
-    if (preset.layoutMode != old.preset.layoutMode ||
+    if (singleStyle != old.singleStyle ||
+        preset.showTranslation != old.preset.showTranslation ||
+        preset.layoutMode != old.preset.layoutMode ||
         preset.wordEffects.lift != old.preset.wordEffects.lift ||
         preset.wordEffects.floatAmplitude !=
             old.preset.wordEffects.floatAmplitude ||

@@ -180,7 +180,12 @@ class _PeerFrame implements LyricPaintSource {
   _PeerFrame(this.paintRows);
 
   @override
+  Matrix4? get listProjection => null;
+  @override
   Null get countdownPainter => null;
+  @override
+  void paintBackground(Canvas canvas, Size size) =>
+      canvas.drawRect(Offset.zero & size, Paint()..color = Colors.blue);
   @override
   Duration positionFor(int index) => const Duration(milliseconds: 500);
 
@@ -191,7 +196,8 @@ class _PeerFrame implements LyricPaintSource {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('prepared rows use their own layout, offset and word clock', () async {
+  test('prepared rows use their own layout, projection and word clock',
+      () async {
     final style = _style();
     final primary = _layout(style, text: 'B');
     final peer = _layout(style, words: true);
@@ -201,9 +207,10 @@ void main() {
         layout: peer,
         active: true,
         top: 20,
-        visual: const LyricLineVisualState(activity: 1, offset: Offset(10, 5)),
+        visual: const LyricLineVisualState(activity: 1, offset: Offset(3, 2)),
         sigma: 0,
-        bounds: const Rect.fromLTWH(10, 25, 96, 24),
+        bounds: const Rect.fromLTWH(3, 22, 96, 24),
+        projection: Matrix4.translationValues(7, 3, 0),
       ),
     ]);
     final painter = LyricPainter(
@@ -216,6 +223,7 @@ void main() {
     final actual = await _render((canvas) => painter.paint(canvas, _size));
     final expected = await _render((canvas) {
       canvas.clipRect(Offset.zero & _size);
+      source.paintBackground(canvas, _size);
       canvas.translate(10, 25);
       _paintLyric(canvas, peer, progress: 48);
     });

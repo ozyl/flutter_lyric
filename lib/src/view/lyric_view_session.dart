@@ -5,9 +5,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import '../controller/lyric_controller.dart';
+import '../model/lyric_document.dart';
 import '../model/lyric_gap.dart';
 import '../preset/lyric_effects.dart';
 import '../preset/lyric_preset.dart';
+import '../preset/mist_transition.dart';
+import '../rendering/lyric_camera.dart';
 import '../rendering/lyric_countdown_painter.dart';
 import '../rendering/lyric_geometry.dart';
 import '../rendering/lyric_layout.dart';
@@ -21,6 +24,7 @@ import '../rendering/lyric_word_layout.dart';
 import '../rendering/lyric_word_motion.dart';
 import '../rendering/lyric_word_raster.dart';
 import '../rendering/resolved_preset.dart';
+import '../rendering/spatial_scene.dart';
 import 'lyric_details.dart';
 
 /// Coordinates a single attached view. Playback and gestures invalidate the
@@ -30,12 +34,18 @@ class LyricViewSession extends ChangeNotifier
     implements LyricPaintSource, LyricTransitionHost {
   final LyricController controller;
   final Object viewId;
+  final TickerProvider _vsync;
   final _viewport = LyricViewportLayout();
   late final LyricTransitions _transitions;
   late final LyricScrollMotion _scroll;
   late final LyricWordAnimation _words;
   late LyricGeometry _geometry;
   List<LyricPaintRow>? _settledRows;
+  SpatialScene? _scene;
+  MistFrame? _mist;
+  SpatialScene? get spatialScene => _scene;
+  LyricCameraFrame? get cameraFrame => _scene?.frame;
+  bool paintLinesInScene = false;
   final ValueNotifier<int> presentation = _PresentationNotifier();
   late final LyricViewConnection connection;
   ScrollController get scrollController => _scroll.controller;
@@ -43,6 +53,8 @@ class LyricViewSession extends ChangeNotifier
   LyricLayout? get layout => _viewport.current;
   Size get size => _viewport.size;
   bool get needsLayout => _viewport.dirty;
+  Matrix4? get listProjection => _geometry.listProjection;
+  Rect get flatViewport => _geometry.flatViewport(following);
   ViewportOffset? _offset;
   bool reduceMotion = false;
   bool _enabled = true;
@@ -65,6 +77,8 @@ class LyricViewSession extends ChangeNotifier
   Duration _lastPosition = Duration.zero;
   LyricGapTimeline? _gaps;
   LyricGap? _countdownGap;
+  int? _previewIndex;
+  int? _lastLyric;
   ValueChanged<LyricLineDetails>? onLineTap;
   ValueChanged<LyricLineDetails?>? onSelectionChanged;
   ValueChanged<bool>? onFollowChanged;
@@ -72,7 +86,8 @@ class LyricViewSession extends ChangeNotifier
   LyricViewSession(
       {required this.controller,
       required this.viewId,
-      required TickerProvider vsync}) {
+      required TickerProvider vsync})
+      : _vsync = vsync {
     _transitions = LyricTransitions(this,
         vsync: vsync,
         initialActive: controller.activeLineIndex ?? -1,
@@ -85,7 +100,10 @@ class LyricViewSession extends ChangeNotifier
         controller: controller,
         id: viewId,
         resume: resumeFollow,
-        scroll: scrollToLine);
+        scroll: scrollToLine,
+        onSourceModeChanged: () {
+          if (_scene != null) _playbackChanged();
+        });
     _documentRevision = connection.documentRevision;
     _timeOffset = controller.timeOffset;
     _lastPosition = controller.effectivePosition;
@@ -106,21 +124,85 @@ class LyricViewSession extends ChangeNotifier
               _active < 0 &&
               !_transitions.hasOutgoing));
   bool get hasCountdown => _countdownGap != null;
-  int? get countdownNextIndex => _countdownGap?.nextIndex;
+  int? get countdownNextIndex => _previewIndex ?? _countdownGap?.nextIndex;
+  // A preview has a paragraph and a camera, but no playback activity.
+  int get displayIndex => _previewIndex ?? _active;
+  LyricLine? get displayLine {
+    // Semantics can be queried while the previous document's animations
+    // are finishing. Resolve the index against the new document.
+    final index = _previewIndex ?? _playbackIndex;
+    return index < 0
+        ? controller.activeLine
+        : controller.document!.lines[index];
+  }
+
   bool get activeOnly => preset.displayMode == LyricDisplayMode.activeLine;
-  bool get animateTransitions => _enabled && !reduceMotion;
+  bool get animateTransitions =>
+      _enabled && !reduceMotion && _scene == null && _style!.mist == null;
+  bool get uniformActivity => cameraFrame != null;
+
+  // Share the same outro boundary with the camera. Only the last entry
+  // at each timestamp can become active, even when that entry is blank.
+  int get _lastLyricIndex => _lastLyric ??= _findLastLyric();
+
+  int _findLastLyric() {
+    final lines = controller.document!.lines;
+    // A camera exit follows the source timestamps. A hold instead looks
+    // back for the last entry that this particular view could display.
+    final includeTranslation = !preset.holdLastLine || preset.showTranslation;
+    for (var i = lines.length - 1; i >= 0; i--) {
+      final line = lines[i];
+      final translated =
+          includeTranslation && line.translation?.trim().isNotEmpty == true;
+      if (line.text.trim().isEmpty && !translated) continue;
+      if (i + 1 == lines.length || line.start != lines[i + 1].start) return i;
+      if (!preset.holdLastLine) break;
+    }
+    return lines.length - 1;
+  }
+
+  bool get _holdLastLine => _style != null && activeOnly && preset.holdLastLine;
+
+  int get _playbackIndex {
+    if (hasCountdown) return -1;
+    final index = controller.activeLineIndex ?? -1;
+    if (index < 0 || !_holdLastLine) return index;
+    return math.min(index, _lastLyricIndex);
+  }
 
   LyricLayout? layoutFor(int index) {
     final current = layout;
     if (current != null && current.contains(index)) return current;
+    final peer = _scene?.peer;
+    if (peer != null && peer.contains(index)) return peer;
     return _transitions.outgoingLayout(index);
   }
 
-  LyricGap? _countdownAtPosition() {
-    if (_style == null || !preset.countdown.enabled) return null;
-    // Preserve the existing load path for views that do not opt in.
-    return (_gaps ??= LyricGapTimeline(controller.document))
-        .at(controller.effectivePosition, preset.countdown);
+  bool _updateCountdown() {
+    var gap = _style == null || !preset.countdown.enabled
+        ? null
+        : (_gaps ??= LyricGapTimeline(controller.document))
+            .at(controller.effectivePosition, preset.countdown);
+    // A hidden translation at the end cannot introduce another lyric.
+    if (gap != null && _holdLastLine && gap.nextIndex > _lastLyricIndex) {
+      gap = null;
+    }
+    final preview = gap != null && _scene != null;
+    if (identical(gap, _countdownGap) && preview == (_previewIndex != null)) {
+      return false;
+    }
+    _countdownGap = gap;
+    _previewIndex = null;
+    if (gap != null && _scene != null) {
+      // Match the controller's last entry at a shared timestamp.
+      final lines = controller.document!.lines;
+      var index = gap.nextIndex;
+      while (index + 1 < lines.length && lines[index + 1].start == gap.end) {
+        index++;
+      }
+      _previewIndex = index;
+    }
+    return true;
   }
 
   LyricCountdownFrame? get countdownFrame {
@@ -128,18 +210,20 @@ class LyricViewSession extends ChangeNotifier
     if (gap == null || size.isEmpty) return null;
     final config = preset.countdown;
     final current = layout;
-    // A countdown is the row immediately before the next lyric. Share that
-    // row's travel, wave and reflow offsets during both following and browsing.
-    final y = activeOnly
-        ? _geometry.activeAnchorY - config.height / 2
-        : current == null
-            ? null
-            : lineTop(gap.nextIndex) +
-                visualState(gap.nextIndex).offset.dy -
-                current.countdownExtent;
-    if (y == null) return null;
+    final next = countdownNextIndex!;
+    final double y;
+    if (_previewIndex != null) {
+      if (current == null || !current.contains(next)) return null;
+      y = _lineTop(next, current) - config.spacing - config.height;
+    } else if (activeOnly) {
+      y = _geometry.activeAnchorY - config.height / 2;
+    } else {
+      if (current == null) return null;
+      // Share the next row's travel, wave and reflow while browsing.
+      y = lineTop(next) + visualState(next).offset.dy - current.countdownExtent;
+    }
     return LyricCountdownFrame(
-      nextIndex: gap.nextIndex,
+      nextIndex: next,
       gapStart: gap.start,
       gapEnd: gap.end,
       displayStart: gap.displayStart(config),
@@ -153,10 +237,76 @@ class LyricViewSession extends ChangeNotifier
 
   LyricCountdownPainter? get countdownPainter {
     final frame = countdownFrame;
-    return frame == null
-        ? null
-        : LyricCountdownPainter(_style!, frame,
-            animate: !reduceMotion && _enabled);
+    if (frame == null) return null;
+    final cylinder = _geometry.cylinder(following);
+    final edges = _geometry.rowFade;
+    Paint? fade;
+    if (edges != null) {
+      // Dots share the cylinder and list perspective, but never the tilt
+      // of the lyric that follows them.
+      final rect = frame.rect;
+      final projection = cylinder?.projection(cylinder.front(rect));
+      final mask =
+          edges.resolve(rect, _geometry.combine(projection), rect.height);
+      if (mask == null) return null;
+      fade = mask.paint;
+    }
+    return LyricCountdownPainter(_style!, frame,
+        cylinder: cylinder,
+        fade: fade,
+        spatialBounds: _scene == null ? null : _geometry.readingBounds,
+        animate: !reduceMotion && _enabled);
+  }
+
+  void _syncScene({bool newDocument = false}) {
+    _scene?.sync(
+        camera: preset.camera,
+        enabled: _enabled && !reduceMotion,
+        hasActive: displayIndex >= 0,
+        manual: controller.progressSource == null,
+        advancing: controller.isAdvancing,
+        newDocument: newDocument);
+  }
+
+  void _sampleCamera() {
+    final scene = _scene;
+    if (scene == null ||
+        !_enabled ||
+        reduceMotion ||
+        displayIndex < 0 ||
+        size.isEmpty ||
+        layout == null) {
+      return;
+    }
+    scene.sample(controller.document!, displayIndex, _lastLyricIndex, _gaps,
+        _style!, size, controller.effectivePosition);
+    _transitions.clearFrame();
+  }
+
+  MistFrame? _sampleMist() {
+    final mist = _style?.mist;
+    if (mist == null || _active < 0 || !_enabled) return null;
+    final lines = controller.document!.lines;
+    final line = lines[_active];
+    Duration? end = line.end;
+    if (preset.holdLastLine && _active == _lastLyricIndex) {
+      end = null;
+    } else if (_active + 1 < lines.length) {
+      end = lines[_active + 1].start;
+      // An interlude replaces the current paragraph before the next lyric.
+      final gap =
+          _gaps?.at(end - const Duration(microseconds: 1), preset.countdown);
+      if (gap != null) end = gap.displayStart(preset.countdown);
+    } else if (end != null && end <= line.start) {
+      end = null;
+    }
+    final position = controller.effectivePosition;
+    if (reduceMotion) {
+      return end != null && position >= end
+          ? MistFrame.hidden
+          : MistFrame.still;
+    }
+    return mist.sample(position, line.start, end);
   }
 
   void configure(ResolvedPreset style,
@@ -174,6 +324,10 @@ class LyricViewSession extends ChangeNotifier
         style.devicePixelRatio != old.devicePixelRatio) {
       _words.invalidate(clearCache: true);
     }
+    if (value.showTranslation != old?.preset.showTranslation ||
+        value.holdLastLine != old?.preset.holdLastLine) {
+      _lastLyric = null;
+    }
     _style = style;
     _transitions.clearFrame();
     reduceMotion = disableAnimations;
@@ -181,24 +335,33 @@ class LyricViewSession extends ChangeNotifier
     connection.enabled = enabled;
     _scroll.configure(value, animate: enabled && !reduceMotion);
     _words.configure(style, animate: enabled && !reduceMotion);
+    if (value.hasCamera) {
+      _scene ??= SpatialScene(vsync: _vsync, repaint: _repaint);
+    } else {
+      _scene?.dispose();
+      _scene = null;
+    }
     if (changed || motionChanged) {
       _settledRows = null;
-      _geometry = LyricGeometry(style, size);
+      _geometry = LyricGeometry(style, size, reduceMotion);
     }
-    final gap = _countdownAtPosition();
-    if (!identical(gap, _countdownGap)) {
-      _countdownGap = gap;
+    if (_updateCountdown()) {
       _viewport.invalidate();
       _pendingFollow = following;
     }
-    final next = hasCountdown ? -1 : controller.activeLineIndex ?? -1;
+    final next = _playbackIndex;
     if (old == null) {
       _transitions.resetActive(next);
     } else if (_active != next) {
       _transitions.retarget(active: next);
       _viewport.invalidate(replace: activeOnly);
       _pendingFollow = following;
+    } else if (changed && hasCountdown) {
+      _transitions.retargetFocus();
     }
+    _syncScene();
+    _mist = _sampleMist();
+    if (motionChanged && value.hasCamera) _viewport.invalidate();
     if (changed || (motionChanged && (!enabled || reduceMotion))) {
       _finishAnimations();
       if (following) {
@@ -266,7 +429,9 @@ class LyricViewSession extends ChangeNotifier
     if (_disposed) return;
     _words.sync(_offset != null &&
         characterFloatEnabled &&
+        _style!.mist == null &&
         !isEmpty &&
+        cameraFrame?.textOffscreen != true &&
         visibleIndices.any(_hasFloatingCharacters));
   }
 
@@ -291,12 +456,25 @@ class LyricViewSession extends ChangeNotifier
   double activity(int index) => visualState(index).activity;
   double get focus => _transitions.focus;
   LyricLineVisualState visualState(int index) =>
-      _transitions.visualState(index);
-  double blurFor(int index) => _transitions.blurFor(index);
+      index == _active && _mist != null
+          ? _mist!.visual
+          : _transitions.visualState(index);
+  double blurFor(int index) => index == _active && _mist != null
+      ? _mist!.visual.blurSigma
+      : _transitions.blurFor(index);
 
   Iterable<int> get visibleIndices sync* {
     if (activeOnly) {
-      if (hasCountdown) return;
+      if (hasCountdown) {
+        if (layout?.contains(displayIndex) == true) yield displayIndex;
+        return;
+      }
+      final camera = cameraFrame;
+      if (camera != null) {
+        if (camera.second != null) yield camera.second!;
+        yield camera.first;
+        return;
+      }
       yield* _transitions.outgoingIndices;
       if (layout?.contains(_active) == true) yield _active;
       return;
@@ -304,10 +482,12 @@ class LyricViewSession extends ChangeNotifier
     final current = layout;
     if (current == null || current.metrics.isEmpty) return;
     final margin = _transitions.paintMargin;
-    for (var i = current.lineAtOffset(scrollY - margin, _active);
+    for (var i =
+            current.lineAtOffset(scrollY + flatViewport.top - margin, _active);
         i < current.firstIndex + current.metrics.length;
         i++) {
-      if (current.lineTop(i, _active) - scrollY > size.height + margin) {
+      if (current.lineTop(i, _active) - scrollY >
+          flatViewport.bottom + margin) {
         break;
       }
       yield i;
@@ -360,10 +540,11 @@ class LyricViewSession extends ChangeNotifier
     }
     if (changedSize) {
       _finishAnimations();
-      _geometry = LyricGeometry(_style!, viewportSize);
+      _geometry = LyricGeometry(_style!, viewportSize, reduceMotion);
     }
     _viewport.layout(controller.document, _style!, viewportSize, _transitions,
-        countdownNextIndex);
+        _scene, countdownNextIndex);
+    _sampleCamera();
     // A countdown row can appear or disappear while the host seeks from
     // a selection callback. Recompute the requested row's offset after layout.
     final target = _browseTarget;
@@ -417,11 +598,12 @@ class LyricViewSession extends ChangeNotifier
     final previousPosition = _lastPosition;
     _lastPosition = controller.effectivePosition;
     final documentChanged = _documentRevision != connection.documentRevision;
-    if (documentChanged) _gaps = null;
-    final gap = _countdownAtPosition();
-    final countdownChanged = !identical(gap, _countdownGap);
-    _countdownGap = gap;
-    final next = hasCountdown ? -1 : controller.activeLineIndex ?? -1;
+    if (documentChanged) {
+      _gaps = null;
+      _lastLyric = null;
+    }
+    final countdownChanged = _updateCountdown();
+    final next = _playbackIndex;
     final activeChanged = next != _active;
     if (countdownChanged) _viewport.invalidate();
     if (_timeOffset != controller.timeOffset) {
@@ -429,6 +611,7 @@ class LyricViewSession extends ChangeNotifier
       _present();
     }
     if (documentChanged) {
+      _scene?.clear();
       _words.invalidate(clearCache: true);
       _documentRevision = connection.documentRevision;
       _scrollRevision++;
@@ -462,18 +645,23 @@ class LyricViewSession extends ChangeNotifier
       _pendingFollow = following;
       _animateFollow = !activeOnly;
     }
+    _syncScene(newDocument: documentChanged);
+    final previousMist = _mist;
+    _mist = _sampleMist();
     if (documentChanged || activeChanged || countdownChanged) {
       _settledRows = null;
       _present();
     } else if (!needsLayout &&
         !hasCountdown &&
+        cameraFrame == null &&
+        identical(previousMist, _mist) &&
         !preset.wordEffects.enabled &&
-        (!preset.highlight.enabled ||
-            controller.activeLine?.words?.isNotEmpty != true)) {
+        (!preset.highlight.enabled || displayLine?.words?.isNotEmpty != true)) {
       // Timed words only need progress paints when this view uses them.
       // Scroll and transition animations still schedule their own frames.
       return;
     }
+    if (!needsLayout) _sampleCamera();
     _syncFloatTicker();
     _paintProgress();
   }
@@ -494,9 +682,16 @@ class LyricViewSession extends ChangeNotifier
         source: this);
   }
 
+  void paintCameraLines(Canvas canvas, Size bounds) =>
+      _scene?.paintLines(canvas, bounds, _style!, controller.position);
+
+  void paintBackground(Canvas canvas, Size size) {
+    if (!paintLinesInScene) paintCameraLines(canvas, size);
+  }
+
   double scaleFor(int index) => visualState(index).scale;
   bool paintsActive(int index) =>
-      !hasCountdown && (index == _active || activeOnly);
+      hasCountdown ? index == _previewIndex : index == _active || activeOnly;
   double lineTop(int index) => _lineTop(index, layoutFor(index)!);
 
   double _lineTop(int index, LyricLayout current) {
@@ -514,6 +709,20 @@ class LyricViewSession extends ChangeNotifier
             current, index, paintsActive(index), _lineTop(index, current));
   }
 
+  Matrix4? _lineRoll(int index) {
+    final peer = _transitions.rollPeer(index);
+    if (peer == null) return null;
+    final value = activity(index);
+    final rect = baseRect(index);
+    // From silence, turn in from below. With no next lyric, turn out above.
+    if (peer < 0) {
+      return _geometry.lineRoll(rect, value, index == _active, rect, 1 - value);
+    }
+    final other = baseRect(peer);
+    return _geometry.lineRoll(
+        rect, value, index > peer, other, other.isEmpty ? 0 : activity(peer));
+  }
+
   LyricPaintRow? _row(int index, {bool cull = false, bool content = false}) {
     final current = layoutFor(index);
     if (current == null) return null;
@@ -523,6 +732,18 @@ class LyricViewSession extends ChangeNotifier
         active: paintsActive(index),
         top: _lineTop(index, current),
         state: visual,
+        following: following,
+        lineRoll: _lineRoll(index),
+        countdown:
+            index == _previewIndex ? countdownPainter?.spatialExtent : null,
+        camera: cameraFrame,
+        // The float follows the tilting row. Timed highlights and pop keep
+        // level baselines, even before the first word.
+        ripple: _mist != null &&
+                !preset.highlight.enabled &&
+                preset.wordEffects.lift == 0
+            ? _mist!.ripple
+            : 0,
         sigma: cull ? blurFor(index) : 0,
         cull: cull,
         content: content);
@@ -531,6 +752,7 @@ class LyricViewSession extends ChangeNotifier
   Iterable<LyricPaintRow> get paintRows {
     // Once list motion settles, only the word clock changes. Retain the
     // visible geometry until the next layout, scroll, or visual state change.
+    // A camera or a fading active-only layout owns short-lived paragraphs.
     if (activeOnly ||
         !following ||
         needsLayout ||
@@ -549,8 +771,26 @@ class LyricViewSession extends ChangeNotifier
   }
 
   Rect contentRect(int index) =>
-      _row(index, content: true)?.bounds ?? Rect.zero;
-  Rect lineRect(int index) => _row(index)?.bounds ?? Rect.zero;
+      _geometry.projected(_row(index, content: true));
+  Rect lineRect(int index) => _geometry.projected(_row(index));
+  Rect flatLineRect(int index) => _row(index)?.bounds ?? Rect.zero;
+  Rect cameraTextBounds(int index) => contentRect(index);
+
+  Matrix4? lineProjection(int index, Rect rect) =>
+      _geometry.combine(localLineProjection(index, rect));
+
+  Matrix4? localLineProjection(int index, Rect rect) {
+    final current = layoutFor(index);
+    if (current == null) return null;
+    return _geometry.localProjection(index, rect, current,
+        active: paintsActive(index),
+        state: visualState(index),
+        following: following,
+        lineRoll: _lineRoll(index),
+        countdown:
+            index == _previewIndex ? countdownPainter?.spatialExtent : null,
+        camera: cameraFrame);
+  }
 
   void _scrolled() {
     if (_disposed) return;
@@ -921,6 +1161,7 @@ class LyricViewSession extends ChangeNotifier
     connection.dispose();
     _scroll.dispose();
     _words.dispose();
+    _scene?.dispose();
     _transitions.dispose();
     _viewport.dispose();
     presentation.dispose();

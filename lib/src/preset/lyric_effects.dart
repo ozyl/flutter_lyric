@@ -4,6 +4,165 @@ import 'value.dart';
 
 enum LyricDisplayMode { scrollable, activeLine }
 
+/// Camera motion for [LyricDisplayMode.activeLine]. The lyrics and optional
+/// spatial lines share a viewpoint that follows the playback position.
+class LyricCamera extends PresetValue {
+  final bool enabled;
+  final bool showLines;
+
+  /// Defaults to the active lyric color, including its alpha.
+  final Color? lineColor;
+
+  /// Positive multiplier applied after perspective and viewport scaling.
+  final double lineWidthFactor;
+
+  /// Multiplies the opacity of both strokes and lights, from 0 to 1.
+  final double lineOpacity;
+
+  /// Draw a point of light on the nearest stroke of each shot.
+  final bool showLineLights;
+
+  const LyricCamera.none()
+      : enabled = false,
+        showLines = false,
+        lineColor = null,
+        lineWidthFactor = 1,
+        lineOpacity = 1,
+        showLineLights = true;
+
+  const LyricCamera.spatial({
+    this.showLines = true,
+    this.lineColor,
+    this.lineWidthFactor = 1,
+    this.lineOpacity = 1,
+    this.showLineLights = true,
+  })  : enabled = true,
+        assert(lineWidthFactor > 0 && lineWidthFactor < double.infinity),
+        assert(lineOpacity >= 0 && lineOpacity <= 1);
+
+  /// Keeps a disabled camera off. Set [clearLineColor] to follow the
+  /// active lyric color again.
+  LyricCamera copyWith({
+    bool? showLines,
+    Color? lineColor,
+    bool clearLineColor = false,
+    double? lineWidthFactor,
+    double? lineOpacity,
+    bool? showLineLights,
+  }) {
+    if (clearLineColor && lineColor != null) {
+      throw ArgumentError('Cannot set and clear lineColor together.');
+    }
+    if (!enabled) return this;
+    return LyricCamera.spatial(
+      showLines: showLines ?? this.showLines,
+      lineColor: clearLineColor ? null : (lineColor ?? this.lineColor),
+      lineWidthFactor: lineWidthFactor ?? this.lineWidthFactor,
+      lineOpacity: lineOpacity ?? this.lineOpacity,
+      showLineLights: showLineLights ?? this.showLineLights,
+    );
+  }
+
+  @override
+  List<Object?> get values => [
+        enabled,
+        showLines,
+        lineColor,
+        lineWidthFactor,
+        lineOpacity,
+        showLineLights
+      ];
+}
+
+/// The cylinder and Y rotation affect the entire scrolling view. The other
+/// values reach their full effect half a viewport from the anchor.
+class LyricEdgeTransform extends PresetValue {
+  /// Roll lyrics around a horizontal axis. Zero is flat. Values up to 2
+  /// increase the foreshortening. In a list, 1 matches the cylinder diameter
+  /// to the viewport height. In [LyricDisplayMode.activeLine], each paragraph
+  /// turns as one flat face during a line transition. Camera motion and the
+  /// Mist transition take precedence.
+  final double cylinderCurvature;
+
+  /// Pitch in degrees. Positive angles tip the outer edge away from the viewer.
+  final double rotateX;
+
+  /// Constant yaw about the view's vertical centerline, in degrees.
+  /// Positive angles bring the left side closer to the viewer.
+  final double rotateY;
+
+  /// In-plane rotation in degrees, clockwise below the anchor when positive.
+  final double rotateZ;
+
+  /// Align the top and bottom fades with each tilted baseline. This has no
+  /// effect when [rotateZ] is zero or when edge fading is disabled.
+  final bool rotateFade;
+
+  /// Horizontal shift in logical pixels, positive to the right on both sides
+  /// of the anchor. It grows with squared distance to form an arc.
+  final double offsetX;
+
+  /// Uniform scale at the outer rows, interpolated linearly from 1.
+  final double scale;
+
+  const LyricEdgeTransform({
+    this.cylinderCurvature = 0,
+    this.rotateX = 0,
+    this.rotateY = 0,
+    this.rotateZ = 0,
+    this.rotateFade = false,
+    this.offsetX = 0,
+    this.scale = 1,
+  })  : assert(cylinderCurvature >= 0 && cylinderCurvature <= 2),
+        assert(rotateX >= -75 && rotateX <= 75),
+        assert(rotateY >= -60 && rotateY <= 60),
+        assert(rotateZ >= -30 && rotateZ <= 30),
+        assert(offsetX > double.negativeInfinity && offsetX < double.infinity),
+        assert(scale >= .5 && scale <= 1);
+
+  bool get isIdentity =>
+      cylinderCurvature == 0 &&
+      rotateX == 0 &&
+      rotateY == 0 &&
+      rotateZ == 0 &&
+      offsetX == 0 &&
+      scale == 1;
+
+  /// Reverse the horizontal direction without flipping the glyphs.
+  LyricEdgeTransform mirrored() =>
+      copyWith(rotateY: -rotateY, rotateZ: -rotateZ, offsetX: -offsetX);
+
+  LyricEdgeTransform copyWith({
+    double? cylinderCurvature,
+    double? rotateX,
+    double? rotateY,
+    double? rotateZ,
+    bool? rotateFade,
+    double? offsetX,
+    double? scale,
+  }) =>
+      LyricEdgeTransform(
+        cylinderCurvature: cylinderCurvature ?? this.cylinderCurvature,
+        rotateX: rotateX ?? this.rotateX,
+        rotateY: rotateY ?? this.rotateY,
+        rotateZ: rotateZ ?? this.rotateZ,
+        rotateFade: rotateFade ?? this.rotateFade,
+        offsetX: offsetX ?? this.offsetX,
+        scale: scale ?? this.scale,
+      );
+
+  @override
+  List<Object?> get values => [
+        cylinderCurvature,
+        rotateX,
+        rotateY,
+        rotateZ,
+        rotateFade,
+        offsetX,
+        scale
+      ];
+}
+
 enum LyricContentAlignment { start, center, end }
 
 enum LyricSelectionSnapMode { none, afterScroll, onDragPause }

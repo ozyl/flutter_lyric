@@ -1,0 +1,1327 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' show ClipOp;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
+import 'package:flutter_lyric/src/view/lyric_viewport.dart';
+import 'package:flutter_lyric/src/view/lyric_view_session.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'test_support.dart';
+
+class _RecordingCanvas implements Canvas {
+  final lines = <Offset>[];
+  final widths = <double>[];
+  final colors = <Color>[];
+  final lights = <Color>[];
+  final glows = <Color>[];
+  final dots = <PaintedDot>[];
+  Matrix4? _projection;
+  final clips = <Rect>[];
+  int layers = 0;
+
+  @override
+  void clipRect(Rect rect,
+      {ClipOp clipOp = ClipOp.intersect, bool doAntiAlias = true}) {
+    expect(clipOp, ClipOp.intersect, reason: 'No cutout behind the text');
+    clips.add(rect);
+  }
+
+  @override
+  void saveLayer(Rect? bounds, Paint paint) {
+    expect(paint.imageFilter, isNull);
+    layers++;
+  }
+
+  @override
+  void drawLine(Offset a, Offset b, Paint paint) {
+    expect(a.isFinite && b.isFinite, isTrue);
+    lines.addAll([a, b]);
+    widths.add(paint.strokeWidth);
+    colors.add(paint.color);
+  }
+
+  @override
+  void transform(Float64List matrix4) =>
+      _projection = Matrix4.fromFloat64List(matrix4);
+
+  @override
+  void drawCircle(Offset center, double radius, Paint paint) {
+    lights.add(paint.color);
+    final projection = _projection;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final bounds =
+        projection == null ? rect : MatrixUtils.transformRect(projection, rect);
+    dots.add(PaintedDot(bounds.center, bounds.height / 2, paint.color));
+  }
+
+  @override
+  void drawRect(Rect rect, Paint paint) {
+    if (paint.shader != null) glows.add(paint.color);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+List<Offset> _strokes(LyricViewSession state) {
+  final canvas = _RecordingCanvas();
+  state.painter!.paint(canvas, state.size);
+  return canvas.lines;
+}
+
+// These previews switch off stroke lights so only countdown circles remain.
+List<PaintedDot> _dots(LyricViewSession state) {
+  final canvas = _RecordingCanvas();
+  state.painter!.paint(canvas, state.size);
+  return canvas.dots;
+}
+
+class _Player implements LyricProgressSource {
+  final events = StreamController<void>.broadcast(sync: true);
+  @override
+  Stream<void> get changes => events.stream;
+  @override
+  Duration position = Duration.zero;
+  @override
+  bool isAdvancing = false;
+
+  void play(bool value) {
+    isAdvancing = value;
+    events.add(null);
+  }
+}
+
+void main() {
+  final spatial =
+      LyricPresets.cinema.withOptions(camera: const LyricCamera.spatial());
+  const lyrics = '[00:00]Here\n[00:03]There\n[00:06]Beyond';
+
+  testWidgets('only a camera view owns the scene and its adjacent paragraph',
+      (tester) async {
+    final controller = LyricController()
+      ..load(lyrics)
+      ..setPosition(const Duration(milliseconds: 2800));
+    addTearDown(controller.dispose);
+    Future<void> show(LyricPreset preset) =>
+        tester.pumpWidget(host(controller, preset: preset));
+    await show(LyricPresets.aurora);
+    final s = session(tester);
+    expect(s.spatialScene, isNull);
+    await show(LyricPresets.cinema);
+    expect(s.spatialScene, isNull);
+    await show(spatial);
+    final scene = s.spatialScene!;
+    expect(scene.peer!.firstIndex, 1);
+    await show(LyricPresets.cinema);
+    expect(session(tester), same(s));
+    expect(s.spatialScene, isNull);
+    expect(scene.peer, isNull);
+    expect(scene.frame, isNull);
+    expect(s.visibleIndices, [0]);
+    await show(spatial);
+    expect(s.spatialScene, isNot(same(scene)));
+    expect(s.visibleIndices, [1, 0]);
+  });
+
+  testWidgets('paused entrance survives hidden routes and countdown seeks',
+      (tester) async {
+    final source = _Player()
+      ..position = const Duration(seconds: 7)
+      ..isAdvancing = true;
+    addTearDown(source.events.close);
+    final controller = LyricController(progressSource: source)
+      ..load('[00:06]Here\n[00:09]There');
+    addTearDown(controller.dispose);
+    Future<void> show(bool enabled) => tester.pumpWidget(
+        TickerMode(enabled: enabled, child: host(controller, preset: spatial)));
+    await show(true);
+    final s = session(tester);
+    await tester.pump(const Duration(milliseconds: 280));
+    source.play(false);
+    await tester.pump();
+    final paused = _strokes(s);
+    expect(paused, isNotEmpty);
+    await show(false);
+    await tester.pump(const Duration(seconds: 3));
+    await show(true);
+    expect(_strokes(s), paused);
+    source.position = const Duration(seconds: 5);
+    source.play(false);
+    await tester.pump();
+    expect(s.hasCountdown, isTrue);
+    expect(s.cameraFrame!.first, 0);
+    expect(_strokes(s), isNotEmpty);
+    source.position = const Duration(seconds: 7);
+    source.play(false);
+    await tester.pump();
+    expect(_strokes(s), paused);
+    expect(tester.binding.transientCallbackCount, 0);
+    source.play(true);
+    await tester.pump();
+    expect(_strokes(s), paused);
+    await tester.pump(const Duration(milliseconds: 420));
+    expect(_strokes(s), isNot(paused));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a paused line toggle takes effect while the route is hidden',
+      (tester) async {
+    final source = _Player()
+      ..position = const Duration(seconds: 1)
+      ..isAdvancing = true;
+    addTearDown(source.events.close);
+    final controller = LyricController(progressSource: source)..load(lyrics);
+    addTearDown(controller.dispose);
+    Future<void> show({bool enabled = true, bool lines = true}) =>
+        tester.pumpWidget(TickerMode(
+            enabled: enabled,
+            child: host(controller,
+                preset: spatial.withOptions(
+                    camera: spatial.camera.copyWith(showLines: lines)))));
+    await show();
+    final s = session(tester);
+    await tester.pump(const Duration(milliseconds: 710));
+    source.play(false);
+    final visible = _strokes(s);
+    expect(visible, isNotEmpty);
+    await show(lines: false);
+    await tester.pump(const Duration(milliseconds: 510));
+    expect(_strokes(s), isEmpty);
+    await show(enabled: false);
+    await show();
+    expect(_strokes(s), visible);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('completed line retraction detaches only the scene painter',
+      (tester) async {
+    final source = _Player()
+      ..position = const Duration(seconds: 1)
+      ..isAdvancing = true;
+    addTearDown(source.events.close);
+    final controller = LyricController(progressSource: source)..load(lyrics);
+    addTearDown(controller.dispose);
+    var builds = 0;
+    Future<void> show(bool lines) => tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: LyricView(
+            controller: controller,
+            preset: spatial.withOptions(
+                camera: spatial.camera.copyWith(showLines: lines)),
+            sceneBuilder: (context, child) {
+              builds++;
+              return child;
+            },
+          ),
+        ));
+    final layer =
+        find.byWidgetPredicate((w) => w is CustomPaint && w.painter != null);
+    await show(true);
+    final s = session(tester);
+    await tester.pump(const Duration(milliseconds: 700));
+    await show(false);
+    final before = builds;
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(layer, findsOneWidget);
+    // Dismissal is reported on the first tick past the 500ms endpoint.
+    await tester.pump(const Duration(milliseconds: 266));
+    expect(layer, findsNothing);
+    source.position = const Duration(seconds: 2);
+    await tester.pump();
+    expect(layer, findsNothing);
+    expect(builds, before);
+    expect(session(tester), same(s));
+    await show(true);
+    expect(layer, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('trailing silence lets the final lyric finish its flight',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]Here\n[00:02]\n[00:08]');
+    addTearDown(controller.dispose);
+    int? tapped;
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(interactive: true),
+        onLineTap: (line) => tapped = line.index));
+    final s = session(tester);
+    controller.setPosition(const Duration(milliseconds: 2200));
+    await tester.pump();
+    expect(controller.activeLineIndex, 1);
+    expect(s.visibleIndices, [0]);
+    s.tapAt(s.cameraTextBounds(0).center);
+    expect(tapped, 0);
+    controller.setPosition(const Duration(milliseconds: 2750));
+    await tester.pump();
+    expect(s.layoutFor(0), isNull);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+    expect(_strokes(s), isNotEmpty);
+    controller.load('[00:00]One\n[00:01]Two\n[00:12]');
+    controller.setPosition(const Duration(seconds: 6));
+    await tester.pump();
+    expect(controller.activeLineIndex, 1);
+    expect(s.cameraTextBounds(1).right, lessThanOrEqualTo(0));
+    controller.setPosition(const Duration(milliseconds: 12000));
+    await tester.pump();
+    expect(s.layoutFor(1), isNull);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+
+    // A custom document can preserve whitespace and give the silent row
+    // a nonzero text width. It has no plane during the previous row's exit.
+    controller.loadDocument(LyricDocument(lines: [
+      LyricLine(start: Duration.zero, text: 'Here'),
+      LyricLine(start: const Duration(seconds: 2), text: '   '),
+    ]));
+    controller.setPosition(const Duration(milliseconds: 2200));
+    await tester.pump();
+    expect(s.activeIndex, 1);
+    expect(s.visibleIndices, [0]);
+    expect(s.lineRect(1), Rect.zero);
+    expect(s.contentRect(1), Rect.zero);
+    expect(s.lineProjection(1, s.baseRect(1)), isNull);
+    tapped = null;
+    s.tapAt(s.cameraTextBounds(0).center);
+    expect(tapped, 0);
+  });
+
+  testWidgets('holding the final lyric skips only the camera exit',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]Here\n[00:03]There\n[00:05]')
+      ..setPosition(const Duration(milliseconds: 3200));
+    addTearDown(controller.dispose);
+    final held =
+        spatial.copyWith(interactive: true).withOptions(holdLastLine: true);
+    int? tapped;
+    Future<void> show(LyricPreset preset) => tester.pumpWidget(host(controller,
+        preset: preset, onLineTap: (line) => tapped = line.index));
+    await show(spatial);
+    final s = session(tester);
+    final entering = s.cameraTextBounds(1);
+    await show(held);
+    expect(s.cameraTextBounds(1), entering);
+    controller.setPosition(const Duration(seconds: 7));
+    await tester.pump();
+    expect(controller.activeLineIndex, 2);
+    expect(s.visibleIndices, [1]);
+    final bounds = s.cameraTextBounds(1);
+    expect(bounds.intersect(Offset.zero & s.size), bounds);
+    s.tapAt(bounds.center);
+    expect(tapped, 1);
+    final strokes = _strokes(s);
+    controller.setPosition(const Duration(seconds: 10));
+    await tester.pump();
+    expect(_strokes(s), isNot(strokes));
+    expect(s.cameraFrame!.textOffscreen, isFalse);
+    await show(spatial);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+    await show(held);
+    expect(s.paintRows.single.index, 1);
+    controller.setPosition(const Duration(milliseconds: 3200));
+    await tester.pump();
+    expect(s.cameraTextBounds(1), entering);
+  });
+
+  testWidgets('blank timestamps cannot turn a held lyric into opening credits',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]Solo\n[00:00.10]\n[00:00.20]')
+      ..setPosition(const Duration(seconds: 6));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+        host(controller, preset: spatial.withOptions(holdLastLine: true)));
+    final s = session(tester);
+    expect(s.paintRows.single.index, 0);
+    controller.load('[00:00]Here\n[00:10]Skipped\n[00:10]\n[00:15]');
+    await tester.pump();
+    expect(s.paintRows.single.index, 0);
+    // With hold off, the original ten-second interval still applies.
+    await tester.pumpWidget(host(controller, preset: spatial));
+    expect(s.paintRows.single.index, 0);
+  });
+
+  testWidgets('same-style rebuild on a timestamp keeps both paragraphs',
+      (tester) async {
+    final controller = LyricController()
+      ..load(lyrics)
+      ..setPosition(const Duration(milliseconds: 2800));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    final first = s.layoutFor(0);
+    final second = s.layoutFor(1);
+    expect(first, isNotNull);
+    expect(second, isNotNull);
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pumpWidget(host(controller, preset: spatial.copyWith()));
+    expect(s.layoutFor(0), same(first));
+    expect(s.layoutFor(1), same(second));
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(
+            activeTextStyle: spatial.activeTextStyle.copyWith(fontSize: 24))));
+    expect(s.layoutFor(0), isNot(same(first)));
+    expect(s.layoutFor(1), isNot(same(second)));
+  });
+
+  testWidgets('spatial turns measure only the painted text and translation',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+          for (var i = 0; i < 2; i++)
+            LyricLine(
+                start: Duration(seconds: 3 * i),
+                text: 'one two three',
+                translation: 'Translation $i',
+                words: [
+                  for (var j = 0; j < 3; j++)
+                    LyricWord(
+                        text: const ['one', 'two', 'three'][j],
+                        start: Duration(seconds: 3 * i + j),
+                        end: Duration(seconds: 3 * i + j + 1)),
+                ]),
+        ]),
+        initialPosition: const Duration(milliseconds: 2900));
+    addTearDown(controller.dispose);
+    Future<void> show(LyricPreset preset) => tester.pumpWidget(
+        host(controller, preset: preset, size: const Size(300, 400)));
+
+    // The blur layer uses the normal font for padding. Its separate active
+    // paragraphs provide a reference for wrapping and timed word gaps.
+    await show(
+        spatial.copyWith(distanceBlur: const LyricDistanceBlur(maxSigma: 2)));
+    final s = session(tester);
+    final width = s.highlightWidth;
+    final bounds = [s.cameraTextBounds(0), s.cameraTextBounds(1)];
+    await show(spatial);
+    expect(s.highlightWidth, width);
+    expect([s.cameraTextBounds(0), s.cameraTextBounds(1)], bounds);
+    final current = s.layoutFor(0)!.metric(0);
+    final peer = s.layoutFor(1)!.metric(1);
+    for (final row in [current, peer]) {
+      expect(row.activeTextPainter, same(row.textPainter));
+      expect(
+          row.activeTranslationTextPainter, same(row.translationTextPainter));
+      expect(row.debugPainterCount, lessThanOrEqualTo(3)); // Includes the mask.
+    }
+    const color = Color(0xFF12ABCD);
+    final tinted = spatial.copyWith(
+        activeTextStyle: spatial.activeTextStyle.copyWith(color: color),
+        activeTranslationTextStyle: const TextStyle(color: color));
+    await show(tinted);
+    expect(s.layoutFor(0)!.metric(0), same(current));
+    expect(current.activeTextPainter.text!.style!.color, color);
+    expect(current.activeTranslationTextPainter.text!.style!.color, color);
+    expect(s.highlightWidth, width);
+    await show(tinted.withOptions(camera: const LyricCamera.none()));
+    final normal = s.layoutFor(0)!.metric(0);
+    expect(normal.textPainter, isNot(same(normal.activeTextPainter)));
+    expect(
+        normal.textPainter.text!.style!.fontSize, spatial.textStyle.fontSize);
+  });
+
+  testWidgets('pause holds the line entrance and resume finishes it in place',
+      (tester) async {
+    final source = _Player();
+    addTearDown(source.events.close);
+    final controller = LyricController(progressSource: source)..load(lyrics);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    _RecordingCanvas paint() {
+      final canvas = _RecordingCanvas();
+      s.paintCameraLines(canvas, s.size);
+      return canvas;
+    }
+
+    expect(paint().lines, isEmpty);
+    source.position = const Duration(seconds: 1);
+    source.play(false);
+    await tester.pump();
+    expect(paint().lights, isEmpty);
+    expect(paint().lines, isEmpty, reason: 'Seeking before the first play');
+    final bounds = s.cameraTextBounds(0);
+    final layout = s.layout;
+    source.play(true);
+    await tester.pump();
+    expect(paint().lines, isEmpty);
+    await tester.pump(const Duration(milliseconds: 280));
+    final entering = paint();
+    source.play(false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(paint().lines, entering.lines);
+    expect(paint().lights, entering.lights);
+    expect(tester.binding.transientCallbackCount, 0);
+    source.play(true);
+    await tester.pump();
+    expect(paint().lines, entering.lines);
+    await tester.pump(const Duration(milliseconds: 420));
+    final visible = paint();
+    double length(_RecordingCanvas c) => (c.lines[1] - c.lines[0]).distance;
+    expect(length(entering), inExclusiveRange(0, length(visible)));
+    expect(channel(entering.lights.last, 'a'),
+        inExclusiveRange(0, channel(visible.lights.last, 'a')));
+    expect(visible.lines, hasLength(6));
+    source.play(false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(paint().lines, visible.lines);
+    expect(paint().lights, visible.lights);
+    expect(s.cameraTextBounds(0), bounds);
+    expect(s.layout, same(layout));
+    expect(tester.binding.transientCallbackCount, 0);
+    source.position = const Duration(seconds: 2);
+    source.play(false);
+    await tester.pump();
+    expect(paint().lines, isNotEmpty);
+    expect(paint().lines, isNot(visible.lines));
+    source.position = const Duration(seconds: 1);
+    source.play(false);
+    await tester.pump();
+    expect(paint().lines, visible.lines);
+    controller.progressSource = null;
+    await tester.pump();
+    expect(paint().lines, visible.lines);
+    controller.progressSource = source;
+    await tester.pump();
+    expect(paint().lines, isEmpty);
+  });
+
+  testWidgets('spatial dots share the next lyric and lines through each gap',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:06]Here\n[00:08]\n[00:14]There');
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    await tester.pumpWidget(host(controller,
+        preset: spatial
+            .copyWith(
+              interactive: true,
+            )
+            .withOptions(
+                camera: const LyricCamera.spatial(showLineLights: false)),
+        onLineTap: (details) => taps.add(details.index)));
+    final s = session(tester);
+    Future<List<PaintedDot>> sample(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      final next = s.countdownNextIndex!;
+      expect(s.activeIndex, -1);
+      expect(s.visibleIndices, [next]);
+      expect(s.cameraFrame!.first, next);
+      expect(s.paintRows.single.visual.activity, 0);
+      expect(_strokes(s), isNotEmpty);
+      final dots = _dots(s);
+      expect(dots, hasLength(3));
+      expect(dots[1].center.dy, lessThan(s.cameraTextBounds(next).top));
+      return dots;
+    }
+
+    for (final start in [6000, 14000]) {
+      final full = await sample(start - 3000);
+      final half = await sample(start - 1500);
+      final next = s.countdownNextIndex!;
+      final layout = s.layout;
+      s.tapAt(half[1].center);
+      s.tapAt(s.cameraTextBounds(next).center);
+      expect(taps, [next]);
+      taps.clear();
+      expect(half[1].center, isNot(full[1].center));
+      expect(half[1].radius, isNot(full[1].radius));
+      expect(channel(half.first.color, 'a'), closeTo(.2, .005));
+      expect(channel(half[1].color, 'a'), closeTo(.6, .005));
+      expect(half.last.color, colorCloseTo(spatial.countdown.color!));
+      final canvas = _RecordingCanvas();
+      s.painter!.paint(canvas, s.size);
+      expect(canvas.glows, hasLength(2));
+      expect(channel(canvas.glows.first, 'a'), closeTo(.5, .005));
+      expect(channel(canvas.glows.last, 'a'), 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_dots(s)[1].center, half[1].center);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      final leaving = await sample(start - 10);
+      for (final dot in leaving) {
+        expect(channel(dot.color, 'a'), lessThan(.03));
+      }
+      final before = s.cameraTextBounds(next);
+      controller.setPosition(Duration(milliseconds: start));
+      await tester.pump();
+      expect(s.hasCountdown, isFalse);
+      expect(s.layout, same(layout));
+      expect(s.activeIndex, next);
+      expect(s.activity(next), 1);
+      expect(_dots(s), isEmpty);
+      expect((s.cameraTextBounds(next).center - before.center).distance,
+          lessThan(1));
+      controller.timeOffset = const Duration(milliseconds: -1500);
+      await tester.pump();
+      final replay = _dots(s);
+      expect(replay[1].center, half[1].center);
+      expect(replay[1].radius, half[1].radius);
+      expect(replay[1].color, half[1].color);
+      controller.timeOffset = Duration.zero;
+    }
+  });
+
+  testWidgets(
+      'the preview uses the same wrapped lyric and translation as playback',
+      (tester) async {
+    const start = Duration(seconds: 6);
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+          LyricLine(start: start, text: 'Skipped'),
+          LyricLine(
+              start: start, text: 'First\nSecond', translation: 'Caption'),
+        ]),
+        initialPosition: const Duration(seconds: 5));
+    addTearDown(controller.dispose);
+    final preset = spatial
+        .copyWith(
+          distanceBlur: const LyricDistanceBlur(maxSigma: 3),
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+        )
+        .withOptions(camera: const LyricCamera.spatial(showLines: false));
+    Future<void> show(LyricPreset style) => tester.pumpWidget(
+        host(controller, preset: style, size: const Size(320, 176)));
+    await show(LyricPresets.cinema);
+    final s = session(tester);
+    expect(s.visibleIndices, isEmpty);
+    await show(preset);
+    expect(controller.activeLineIndex, isNull);
+    expect(s.visibleIndices, [1]);
+    expect(s.blurFor(1), 0);
+    expect(s.layout!.metric(1).hasTranslation, isTrue);
+    final preview = s.cameraTextBounds(1);
+    final dots = _dots(s);
+    expect(dots[1].center.dy, inInclusiveRange(28, preview.top));
+    expect(preview.bottom, lessThanOrEqualTo(148));
+    expect(_strokes(s), isEmpty);
+    controller.setPosition(start - const Duration(microseconds: 1));
+    await tester.pump();
+    final atCue = s.cameraTextBounds(1);
+    controller.setPosition(start);
+    await tester.pump();
+    expect(controller.activeLineIndex, 1);
+    expect(s.cameraTextBounds(1).height, closeTo(atCue.height, .01));
+    expect(s.activity(1), 1);
+    expect(s.blurFor(1), 0);
+  });
+
+  testWidgets('spatial dots respect padding, direction and motion settings',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:06]Here')
+      ..setPosition(const Duration(milliseconds: 4500));
+    addTearDown(controller.dispose);
+    const padding = EdgeInsets.fromLTRB(20, 52, 16, 60);
+    final preset = spatial
+        .copyWith(
+          contentAlignment: LyricContentAlignment.start,
+          padding: padding,
+        )
+        .withOptions(camera: const LyricCamera.spatial(showLines: false));
+    Future<List<PaintedDot>> show(
+        {bool reduced = false,
+        bool enabled = true,
+        Size size = const Size(400, 240)}) async {
+      await tester.pumpWidget(TickerMode(
+          enabled: enabled,
+          child: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: host(controller,
+                  preset: preset, size: size, direction: TextDirection.rtl))));
+      return _dots(session(tester));
+    }
+
+    final moving = await show();
+    expect(moving.first.center.dx, greaterThan(300));
+    expect(moving.first.center.dx, greaterThan(moving.last.center.dx));
+    expect(channel(moving.first.color, 'a'), closeTo(.2, .005));
+    for (final dots in [
+      await show(reduced: true),
+      await show(enabled: false)
+    ]) {
+      expect(dots.first.center, const Offset(381, 76));
+      expect(dots.first.radius, 3);
+      expect(dots.first.center, isNot(moving.first.center));
+      expect(dots.first.color, moving.first.color);
+    }
+    const small = Size(68, 116);
+    final reading = padding.deflateRect(Offset.zero & small);
+    for (final reduced in [false, true]) {
+      final dots = await show(size: small, reduced: reduced);
+      expect(dots, hasLength(3));
+      for (final dot in dots) {
+        final bounds = Rect.fromCircle(center: dot.center, radius: dot.radius);
+        expect(bounds.intersect(reading.inflate(.001)), bounds);
+      }
+    }
+  });
+
+  testWidgets('lines open during countdown and stay open at the lyric cue',
+      (tester) async {
+    final source = _Player()
+      ..position = const Duration(milliseconds: 5900)
+      ..isAdvancing = true;
+    addTearDown(source.events.close);
+    final controller = LyricController(progressSource: source)
+      ..load('[00:06]Here\n[00:09]There');
+    addTearDown(controller.dispose);
+    Future<void> show(bool lines) => tester.pumpWidget(host(controller,
+        preset: spatial.withOptions(
+            camera: spatial.camera.copyWith(showLines: lines))));
+    await show(true);
+    final s = session(tester);
+    expect(s.hasCountdown, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_strokes(s), isNotEmpty);
+    source.position = const Duration(seconds: 6);
+    await tester.pump();
+    expect(s.hasCountdown, isFalse);
+    final atCue = _strokes(s);
+    expect(atCue, isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 700));
+    final full = _strokes(s);
+    expect(full, atCue);
+    await show(false);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(_strokes(s), isNotEmpty);
+    expect(_strokes(s), isNot(full));
+    await show(true);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(_strokes(s), full);
+    source.play(false);
+    await show(false);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(_strokes(s), isEmpty);
+    await show(true);
+    expect(_strokes(s), full, reason: 'An explicit toggle works while paused');
+    controller.load('[00:00]Other track');
+    await tester.pump();
+    expect(_strokes(s), isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('line styling changes strokes and lights without moving lyrics',
+      (tester) async {
+    final controller = LyricController()
+      ..load(lyrics)
+      ..setPosition(const Duration(milliseconds: 1500));
+    addTearDown(controller.dispose);
+    Future<_RecordingCanvas> paint(LyricCamera camera) async {
+      await tester.pumpWidget(
+          host(controller, preset: spatial.withOptions(camera: camera)));
+      final s = session(tester);
+      final canvas = _RecordingCanvas();
+      s.painter!.paint(canvas, s.size);
+      return canvas;
+    }
+
+    final original = await paint(spatial.camera);
+    final bounds = session(tester).cameraTextBounds(0);
+    expect(original.lights.last, colorCloseTo(spatial.activeTextStyle.color!));
+    const color = Color(0x80FF8800);
+    final camera = spatial.camera
+        .copyWith(lineColor: color, lineWidthFactor: 1.5, lineOpacity: .5);
+    final styled = await paint(camera);
+    expect(styled.lines, original.lines);
+    for (var i = 0; i < styled.widths.length; i++) {
+      expect(styled.widths[i], closeTo(original.widths[i] * 1.5, .001));
+    }
+    expect(styled.colors.first, colorCloseTo(withAlphaValue(color, .25 * .46)));
+    expect(styled.lights.last, colorCloseTo(withAlphaValue(color, .25)));
+    final plain = await paint(camera.copyWith(showLineLights: false));
+    expect(plain.colors, styled.colors);
+    expect(plain.lights, isEmpty);
+    final hidden = await paint(camera.copyWith(lineOpacity: 0));
+    expect(hidden.lines, isEmpty);
+    expect(hidden.lights, isEmpty);
+    expect(session(tester).cameraTextBounds(0), bounds);
+  });
+
+  testWidgets('spatial text leaves the line background intact', (tester) async {
+    final controller =
+        LyricController(initialPosition: const Duration(seconds: 1))
+          ..load(lyrics);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    final canvas = _RecordingCanvas();
+    s.painter!.paint(canvas, s.size);
+    expect(canvas.lines, isNotEmpty);
+    expect(canvas.clips, [Offset.zero & s.size]);
+    expect(canvas.layers, 0);
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pump();
+    s.painter!.paint(canvas, s.size);
+    expect(canvas.layers, 0, reason: 'No opacity layers for plain lyrics');
+
+    controller.loadDocument(lines(count: 4));
+    controller.setPosition(const Duration(milliseconds: 1040));
+    await tester.pump();
+    final timed = _RecordingCanvas();
+    expect(s.visibleIndices, [1, 0]);
+    s.painter!.paint(timed, s.size);
+    expect(timed.layers, 2, reason: 'Only the two timed word masks');
+  });
+
+  testWidgets('a single camera fills the scene outside the lyric viewport',
+      (tester) async {
+    final controller =
+        LyricController(initialPosition: const Duration(milliseconds: 500))
+          ..load(lyrics);
+    addTearDown(controller.dispose);
+    var builds = 0;
+    int? tapped;
+    Future<void> show({bool lines = true, bool reduced = false}) =>
+        tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: LyricView(
+              controller: controller,
+              preset: spatial
+                  .copyWith(
+                    interactive: true,
+                  )
+                  .withOptions(camera: LyricCamera.spatial(showLines: lines)),
+              onLineTap: (details) => tapped = details.index,
+              sceneBuilder: (context, lyrics) {
+                builds++;
+                return Padding(
+                    padding: const EdgeInsets.fromLTRB(60, 100, 120, 200),
+                    child: lyrics);
+              },
+            ),
+          ),
+        ));
+
+    await show();
+    final s = session(tester);
+    final scene = tester.getSize(find.byType(LyricView));
+    expect(controller.attachedViewIds, hasLength(1));
+    expect(s.size, Size(scene.width - 180, scene.height - 300));
+    expect(_strokes(s), isEmpty, reason: 'No duplicate strokes inside lyrics');
+    final background =
+        find.byWidgetPredicate((w) => w is CustomPaint && w.painter != null);
+    List<Offset> lines() {
+      final canvas = _RecordingCanvas();
+      final painter = tester.widget<CustomPaint>(background).painter!;
+      painter.paint(canvas, tester.getSize(background));
+      expect(canvas.clips, [Offset.zero & scene]);
+      return canvas.lines;
+    }
+
+    final before = lines();
+    expect(before, isNotEmpty);
+    final initialBuilds = builds;
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    expect(lines(), isNot(before));
+    expect(builds, initialBuilds);
+    final viewport = tester.getRect(find.byType(LyricViewport));
+    await tester.tapAt(const Offset(10, 10));
+    expect(tapped, isNull);
+    await tester.tapAt(viewport.topLeft + s.cameraTextBounds(0).center);
+    expect(tapped, 0);
+    await show(reduced: true);
+    expect(lines(), isEmpty);
+    await show(lines: false);
+    expect(background, findsNothing);
+    expect(session(tester).cameraFrame, isNotNull);
+  });
+
+  testWidgets('credits a few frames apart keep one viewpoint', (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]A\n[00:00.04]B\n[00:00.08]C\n[00:00.12]Song');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    final start = _strokes(s);
+    for (final ms in [39, 40, 60, 80, 119]) {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      expect(s.visibleIndices, [ms ~/ 40]);
+      expect(_strokes(s), start);
+      expect(s.cameraTextBounds(s.activeIndex).left,
+          greaterThanOrEqualTo(s.size.width));
+    }
+  });
+
+  testWidgets('a single lyric enters, exits and leaves a moving backdrop',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]Solo');
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(interactive: true),
+        onLineTap: (line) => taps.add(line.index)));
+    final s = session(tester);
+    final screen = Offset.zero & s.size;
+    Future<Rect> at(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      return s.cameraTextBounds(0);
+    }
+
+    final start = await at(0);
+    expect(start.left, greaterThanOrEqualTo(screen.right));
+    final entering = await at(50);
+    expect(entering.overlaps(screen), isTrue);
+    expect(entering.right, greaterThan(screen.right));
+    final settled = await at(500);
+    expect(settled.intersect(screen), settled);
+    s.tapAt(settled.center);
+    // Plain LRC has no final end. Keep the four-second reading interval.
+    final held = await at(4000);
+    expect(held.intersect(screen), held);
+    final leaving = await at(4500);
+    expect(leaving.left, lessThan(screen.left));
+    expect(leaving.overlaps(screen), isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(s.cameraTextBounds(0), leaving, reason: 'Pause freezes the exit');
+    expect((await at(4750)).right, lessThanOrEqualTo(screen.left));
+    final canvas = _RecordingCanvas();
+    final painter = s.painter!;
+    painter.paint(canvas, s.size);
+    expect(painter.debugPaintedLines, 0);
+    s.tapAt(held.center);
+    expect(taps, [0]);
+    expect(canvas.lines, isNotEmpty);
+    await at(7000);
+    expect(_strokes(s), isNot(canvas.lines));
+    expect(await at(4500), leaving);
+    expect(await at(50), entering);
+    expect(await at(0), start);
+    expect(controller.activeLineIndex, 0);
+  });
+
+  testWidgets('character float sleeps after the outro and resumes on seek',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]Solo')
+      ..setPosition(const Duration(seconds: 1));
+    addTearDown(controller.dispose);
+    final preset = spatial
+        .copyWith(
+          wordEffects: const LyricWordEffects(
+              floatAmplitude: 1, floatMode: LyricFloatMode.all),
+        )
+        .withOptions(camera: const LyricCamera.spatial(showLines: false));
+    await tester.pumpWidget(host(controller, preset: preset));
+    final s = session(tester);
+    expect(s.paintRows, hasLength(1));
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    controller.setPosition(const Duration(seconds: 6));
+    await tester.pump();
+    expect(s.paintRows, isEmpty);
+    expect(tester.binding.transientCallbackCount, 0);
+    var repaints = 0;
+    s.addListener(() => repaints++);
+    await tester.pump(const Duration(seconds: 2));
+    expect(repaints, 0);
+    controller.setPosition(const Duration(seconds: 2));
+    await tester.pump();
+    expect(s.paintRows, hasLength(1));
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('reduced motion fits large text and taps between the controls',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+          LyricLine(
+              start: Duration.zero,
+              text: 'One\nTwo\nThree',
+              translation: 'First\nSecond'),
+        ]),
+        initialPosition: const Duration(seconds: 1));
+    addTearDown(controller.dispose);
+    const size = Size(640, 320);
+    const padding = EdgeInsets.fromLTRB(28, 60, 28, 98);
+    final reading = padding.deflateRect(Offset.zero & size);
+    final taps = <int>[];
+    await tester.pumpWidget(MediaQuery(
+        // ignore: deprecated_member_use
+        data: const MediaQueryData(disableAnimations: true, textScaleFactor: 2),
+        child: host(controller,
+            size: size,
+            preset: spatial.copyWith(padding: padding, interactive: true),
+            onLineTap: (line) => taps.add(line.index))));
+    final s = session(tester);
+    expect(s.cameraFrame, isNull);
+    expect(s.baseRect(0).height, greaterThan(reading.height));
+    expect(s.paintRows.single.projection, isNotNull);
+    final bounds = s.contentRect(0);
+    expect(bounds.height, closeTo(reading.height, .001));
+    expect(bounds.intersect(reading.inflate(.001)), bounds);
+    expect(s.lineRect(0), bounds);
+    s.tapAt(bounds.center);
+    s.tapAt(bounds.bottomCenter + const Offset(0, 1));
+    expect(taps, [0]);
+    controller.setPosition(const Duration(seconds: 2));
+    await tester.pump();
+    expect(s.contentRect(0), bounds);
+    expect(tester.binding.transientCallbackCount, 0);
+  });
+
+  testWidgets('vertical padding reserves reading space without clipping travel',
+      (tester) async {
+    final controller = LyricController()..load(lyrics);
+    addTearDown(controller.dispose);
+    const size = Size(320, 560);
+    const padding = EdgeInsets.fromLTRB(28, 72, 28, 204);
+    final screen = Offset.zero & size;
+    final reading =
+        Rect.fromLTRB(0, padding.top, size.width, size.height - padding.bottom);
+    await tester.pumpWidget(host(controller,
+        size: size, preset: spatial.copyWith(padding: padding)));
+    final s = session(tester);
+    var crossedTop = false, crossedBottom = false;
+    for (var ms = 2520; ms < 3500; ms += 20) {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      final active = s.cameraTextBounds(s.activeIndex);
+      expect(active.intersect(reading), active, reason: '$ms ms');
+      final peer = s.cameraTextBounds(1 - s.activeIndex);
+      if (peer.overlaps(screen) && !peer.overlaps(reading)) {
+        final painter = s.painter!;
+        painter.paint(_RecordingCanvas(), size);
+        expect(painter.debugPaintedLines, 2);
+        if (peer.bottom <= reading.top) crossedTop = true;
+        if (peer.top >= reading.bottom) crossedBottom = true;
+      }
+    }
+    expect(crossedTop && crossedBottom, isTrue);
+  });
+
+  testWidgets('the camera can pull back and drift in either direction',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(
+            lines: List.generate(
+                14,
+                (i) =>
+                    LyricLine(start: Duration(seconds: 3 * i), text: 'Here'))));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    Future<Rect> sample(int i, int ms) async {
+      controller.setPosition(Duration(milliseconds: 3000 * i + ms));
+      await tester.pump();
+      return s.cameraTextBounds(i);
+    }
+
+    final sizes = <double>[], horizontal = <double>[], vertical = <double>[];
+    for (var i = 0; i < 13; i++) {
+      final start = await sample(i, 700);
+      final end = await sample(i, 2400);
+      sizes.add(end.width / start.width);
+      horizontal.add(end.center.dx - start.center.dx);
+      vertical.add(end.center.dy - start.center.dy);
+    }
+    expect(sizes, contains(lessThan(.95)));
+    expect(sizes, contains(greaterThan(1.05)));
+    for (final axis in [horizontal, vertical]) {
+      expect(axis, contains(lessThan(-5)));
+      expect(axis, contains(greaterThan(5)));
+    }
+    final first = await sample(0, 1500);
+    final lines = _strokes(s);
+    expect(await sample(6, 1500), isNot(first));
+    expect(_strokes(s), isNot(lines));
+    expect(await sample(0, 1500), first);
+    expect(_strokes(s), lines);
+  });
+
+  testWidgets('fast syllables limit travel without restarting the orbit',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]A\n[00:03]A\n[00:03.40]A\n[00:04.50]A\n[00:04.70]A');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    for (final ms in [3000, 3400, 4500, 4700]) {
+      final boundary = Duration(milliseconds: ms);
+      controller.setPosition(boundary - const Duration(microseconds: 1));
+      await tester.pump();
+      final outgoing = s.cameraTextBounds(s.activeIndex);
+      controller.setPosition(boundary);
+      await tester.pump();
+      final incoming = s.cameraTextBounds(s.activeIndex);
+      final distance = (outgoing.center - incoming.center).distance;
+      if (ms < 4500) {
+        expect(s.visibleIndices, hasLength(2));
+        // Allow room for both syllables without a full camera swing.
+        expect(outgoing.overlaps(incoming), isFalse);
+        final gap = distance - (outgoing.height + incoming.height) / 2;
+        expect(gap, lessThan(s.size.height * .1));
+        expect(
+            (s.cameraTextBounds(s.activeIndex - 1).center - outgoing.center)
+                .distance,
+            lessThan(.01));
+      } else {
+        expect(s.visibleIndices, hasLength(1));
+        expect(distance, lessThan(.01));
+        expect(incoming.width, closeTo(outgoing.width, .01));
+      }
+    }
+  });
+
+  testWidgets(
+      'the active lyric fits while its neighbor crosses the viewport edge',
+      (tester) async {
+    final controller = LyricController(
+        document: LyricDocument(lines: [
+      for (final ms in [58000, 62411, 65099, 68100, 71500])
+        LyricLine(
+          start: Duration(milliseconds: ms),
+          text: 'A long line that wraps across the viewport',
+          translation: 'A second line underneath',
+        ),
+    ]));
+    addTearDown(controller.dispose);
+    for (final size in [const Size(390, 460), const Size(640, 175)]) {
+      await tester.pumpWidget(host(controller, size: size, preset: spatial));
+      final s = session(tester);
+      for (final boundary in [62411, 65099, 68100]) {
+        final viewport = Offset.zero & size;
+        var entered = false, exited = false;
+        for (var offset = -475; offset <= 475; offset += 25) {
+          controller.setPosition(Duration(milliseconds: boundary + offset));
+          await tester.pump();
+          final active = s.cameraTextBounds(s.activeIndex);
+          final other = s.visibleIndices.singleWhere((i) => i != s.activeIndex);
+          final peer = s.cameraTextBounds(other);
+          final reason = '${boundary + offset}ms in $size';
+          expect(active.intersect(viewport), active, reason: reason);
+          expect(peer.overlaps(active), isFalse, reason: reason);
+          expect(s.visualState(other).opacity, 1);
+          if (offset.abs() == 475) {
+            expect(peer.overlaps(viewport), isFalse, reason: reason);
+            final painter = s.painter!;
+            painter.paint(_RecordingCanvas(), size);
+            expect(painter.debugPaintedLines, 1, reason: reason);
+          } else if (offset == 0) {
+            expect(peer.intersect(viewport), peer, reason: reason);
+          } else if (peer.overlaps(viewport) &&
+              peer.intersect(viewport) != peer) {
+            if (offset < 0) {
+              entered = true;
+            } else {
+              exited = true;
+            }
+          }
+        }
+        expect(entered && exited, isTrue, reason: 'Turn at $boundary in $size');
+      }
+    }
+  });
+
+  testWidgets('taps follow only the visible text through a sideways turn',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:21]Here\n[00:24.12]There\n[00:27]Beyond');
+    addTearDown(controller.dispose);
+    final taps = <int>[];
+    const size = Size(640, 240);
+    final viewport = Offset.zero & size;
+    await tester.pumpWidget(host(controller,
+        size: size,
+        preset: spatial.copyWith(interactive: true),
+        onLineTap: (details) => taps.add(details.index)));
+    final s = session(tester);
+    for (var ms = 24120; ms < 24620; ms += 20) {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      final old = s.cameraTextBounds(0);
+      if (old.center.dx < size.width || old.left >= size.width) continue;
+      final current = s.cameraTextBounds(1);
+      s.tapAt(old.intersect(viewport).center);
+      s.tapAt(old.center);
+      s.tapAt(Offset((old.left + current.right) / 2, old.center.dy));
+      s.tapAt(current.center);
+      break;
+    }
+    expect(taps, [0, 1]);
+  });
+
+  testWidgets(
+      'plain LRC drives camera paint without relayout or a second clock',
+      (tester) async {
+    final controller = LyricController()..load(lyrics);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    final layout = s.layout;
+    final start = s.contentRect(0);
+    final startLines = _strokes(s);
+    expect(startLines, isEmpty, reason: 'No lines before manual playback');
+    var repaints = 0;
+    s.addListener(() => repaints++);
+    controller.setPosition(const Duration(seconds: 2));
+    await tester.pump();
+    expect(repaints, greaterThan(0));
+    expect(s.layout, same(layout));
+    final end = s.contentRect(0);
+    expect(end.width, greaterThan(start.width));
+    expect(end.center, isNot(start.center));
+    expect(_strokes(s), isNotEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(s.contentRect(0), end);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    await tester.pumpWidget(host(controller,
+        preset: spatial.withOptions(
+            camera: const LyricCamera.spatial(showLines: false))));
+    expect(_strokes(s), isEmpty);
+    expect(s.contentRect(0), end);
+    controller.setPosition(Duration.zero);
+    await tester.pump();
+    expect(s.contentRect(0), start);
+    expect(_strokes(s), isEmpty);
+  });
+
+  testWidgets(
+      'both planes share a continuous camera across timestamps and seeks',
+      (tester) async {
+    final controller = LyricController()..load(lyrics);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    controller.setPosition(const Duration(microseconds: 2999999));
+    await tester.pump();
+    expect(s.visibleIndices, [1, 0]);
+    final incoming = s.contentRect(1);
+    final outgoing = s.contentRect(0);
+    final oldLayout = s.layoutFor(0);
+    final newLayout = s.layoutFor(1);
+    expect(s.visualState(1).opacity, 1);
+    expect(s.visualState(0).opacity, 1);
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pump();
+    expect(s.activeIndex, 1);
+    expect(s.layoutFor(0), same(oldLayout));
+    expect(s.layoutFor(1), same(newLayout));
+    expect(s.visibleIndices, [1, 0]);
+    expect((s.contentRect(1).center - incoming.center).distance, lessThan(.02));
+    expect((s.contentRect(0).center - outgoing.center).distance, lessThan(.02));
+    final linesAtBoundary = _strokes(s);
+    controller.setPosition(const Duration(seconds: 7));
+    await tester.pump();
+    expect(s.visibleIndices, [2]);
+    expect(s.layoutFor(0), isNull);
+    expect(s.layoutFor(1), isNull);
+    controller.timeOffset = const Duration(seconds: -4);
+    await tester.pump();
+    expect(_strokes(s), linesAtBoundary);
+    controller.load('[00:00]Replacement');
+    await tester.pump();
+    expect(s.visibleIndices, [0]);
+    expect(s.layoutFor(1), isNull);
+    controller.clear();
+    await tester.pump();
+    expect(s.painter, isNull);
+    expect(s.cameraFrame, isNull);
+  });
+
+  testWidgets('countdowns preview the next cue after motion is reenabled',
+      (tester) async {
+    final controller = LyricController()..load(lyrics);
+    addTearDown(controller.dispose);
+    controller.setPosition(const Duration(seconds: 3));
+    Future<void> show({bool reduced = false, bool enabled = true}) async {
+      await tester.pumpWidget(TickerMode(
+          enabled: enabled,
+          child: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: host(controller, preset: spatial))));
+    }
+
+    await show();
+    final s = session(tester);
+    expect(s.visibleIndices, [1, 0]);
+    await show(reduced: true);
+    expect(s.visibleIndices, [1]);
+    expect(_strokes(s), isEmpty);
+    expect(s.lineRect(1), s.flatLineRect(1));
+    await show(enabled: false);
+    expect(s.cameraFrame, isNull);
+    await show();
+    expect(_strokes(s), isNotEmpty);
+    controller.load('[0,1000]A(0,1000)\n[6000,1000]B(6000,1000)');
+    controller.setPosition(const Duration(milliseconds: 5900));
+    await tester.pump();
+    expect(s.hasCountdown, isTrue);
+    expect(s.cameraFrame!.first, 1);
+    expect(s.visibleIndices, [1]);
+    expect(s.activity(1), 0);
+    expect(_strokes(s), isNotEmpty);
+    controller.setPosition(const Duration(seconds: 6));
+    await tester.pump();
+    expect(s.visibleIndices, [1]);
+    expect(s.visualState(1).opacity, 1);
+  });
+
+  testWidgets('switching to a scrolling countdown drops the adjacent paragraph',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[0,1000]A(0,1000)\n[6000,1000]B(6000,1000)')
+      ..setPosition(const Duration(milliseconds: 5900));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(countdown: const LyricCountdown.none())));
+    expect(session(tester).visibleIndices, [1, 0]);
+    await tester.pumpWidget(host(controller, preset: const LyricPreset()));
+    await tester.pumpAndSettle();
+    expect(session(tester).hasCountdown, isTrue);
+    expect(session(tester).cameraFrame, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'short cues, shared timestamps and blanks never expose skipped text',
+      (tester) async {
+    final controller = LyricController()
+      ..load(
+          '[00:00]A\n[00:01]Skipped\n[00:01]B\n[00:01.45]C\n[00:01.90]\n[00:02.3]D');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    for (final ms in [990, 1000, 1250, 1450, 1690, 1899, 2000, 2300]) {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      expect(s.visibleIndices, isNot(contains(1)));
+      if (ms == 1450) {
+        expect(s.visibleIndices, [3, 2]);
+      } else {
+        expect(s.visibleIndices, [s.activeIndex]);
+      }
+    }
+  });
+
+  testWidgets('taps, wrapping and translations follow the projected paragraph',
+      (tester) async {
+    final controller = LyricController(document: lines(count: 9));
+    addTearDown(controller.dispose);
+    final preset = spatial.copyWith(interactive: true);
+    int? tapped;
+    for (final size in [const Size(320, 540), const Size(640, 175)]) {
+      await tester.pumpWidget(host(controller,
+          size: size,
+          preset: preset,
+          onLineTap: (details) => tapped = details.index));
+      final s = session(tester);
+      for (var i = 0; i < 8; i++) {
+        controller.setPosition(Duration(milliseconds: i * 1000 + 450));
+        await tester.pump();
+        final box = s.cameraTextBounds(i);
+        expect(box.isFinite, isTrue);
+        expect(box.intersect(Offset.zero & size), box);
+        expect(_strokes(s), isNotEmpty);
+        s.tapAt(box.center);
+        expect(tapped, i);
+      }
+    }
+  });
+}

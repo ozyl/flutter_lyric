@@ -7,6 +7,8 @@ import 'lyric_word_layout.dart';
 // 单行测量结果
 class LineMetrics {
   final LyricLine line;
+  // Single-style rows reuse their paragraph for both states.
+  final bool activeOnly;
   // A continuous left-to-right sweep cannot follow overlapping words,
   // untimed text or a right-to-left run inside a paragraph.
   late final bool _hasGapsOrOverlap = _checkWordCoverage();
@@ -78,9 +80,8 @@ class LineMetrics {
       return _activeWordLine ??= LyricWordLine(
           line, style, _maxWidth, nextStart,
           paragraph: activeTextPainter,
-          translationParagraph: line.translation?.isNotEmpty == true
-              ? activeTranslationTextPainter
-              : null);
+          translationParagraph:
+              hasTranslation ? activeTranslationTextPainter : null);
     }
     return _normalWordLine ??= LyricWordLine(line, style, _maxWidth, nextStart,
         paragraph: textPainter, translationParagraph: translationTextPainter);
@@ -98,12 +99,12 @@ class LineMetrics {
   double get width => _width ??= textPainter.width;
   double get activeWidth => _activeWidth ??= activeTextPainter.width;
   double get activeHeight => _activeHeight ??= activeTextPainter.height;
+  bool get hasTranslation => translationTextPainter.text != null;
   TextPainter get activeTranslationTextPainter {
     assert(!_disposed);
+    if (activeOnly || !hasTranslation) return translationTextPainter;
     return _activeTranslationTextPainter ??= (TextPainter(
-      text: line.translation == null
-          ? null
-          : TextSpan(text: line.translation, style: _activeTranslationStyle),
+      text: TextSpan(text: line.translation, style: _activeTranslationStyle),
       textAlign: textPainter.textAlign,
       textDirection: textPainter.textDirection,
       // ignore: deprecated_member_use
@@ -111,18 +112,21 @@ class LineMetrics {
     )..layout(maxWidth: _maxWidth));
   }
 
-  double get activeTranslationHeight => line.translation?.isNotEmpty == true
-      ? activeTranslationTextPainter.height
-      : 0;
+  double get activeTranslationHeight =>
+      hasTranslation ? activeTranslationTextPainter.height : 0;
+  double get translationWidth =>
+      hasTranslation ? translationTextPainter.width : 0;
   double get translationHeight => _translationHeight ??=
       translationTextPainter.text == null ? 0 : translationTextPainter.height;
   List<ui.LineMetrics> get metrics =>
       _metrics ??= textPainter.computeLineMetrics();
-  List<ui.LineMetrics> get activeMetrics =>
-      _activeMetrics ??= activeTextPainter.computeLineMetrics();
+  List<ui.LineMetrics> get activeMetrics => activeOnly
+      ? metrics
+      : _activeMetrics ??= activeTextPainter.computeLineMetrics();
 
   TextPainter get activeTextPainter {
     assert(!_disposed);
+    if (activeOnly) return textPainter;
     return _activeTextPainter ??= (TextPainter(
       text: TextSpan(text: line.text, style: _activeStyle),
       textAlign: textPainter.textAlign,
@@ -179,6 +183,7 @@ class LineMetrics {
   /// first access, so offscreen lines need no active/mask paragraphs or boxes.
   LineMetrics.lazy({
     required this.line,
+    this.activeOnly = false,
     required this.textPainter,
     required this.translationTextPainter,
     required TextStyle activeStyle,
@@ -207,7 +212,7 @@ class LineMetrics {
         buildHighlightMaskTextSpan(TextSpan(text: line.text, style: textStyle));
     _activeMaskPainter?.text = buildHighlightMaskTextSpan(
         TextSpan(text: line.text, style: activeStyle));
-    if (line.translation != null) {
+    if (hasTranslation) {
       translationTextPainter.text =
           TextSpan(text: line.translation, style: translationStyle);
     }
@@ -291,14 +296,16 @@ class LineMetrics {
       final clip = _whitespace.hasMatch(word.text);
       final normal =
           _selectionWidth(textPainter, selection, clip ? metrics : null);
-      final active = _selectionWidth(
-          activeTextPainter, selection, clip ? activeMetrics : null);
+      final active = activeOnly
+          ? normal
+          : _selectionWidth(
+              activeTextPainter, selection, clip ? activeMetrics : null);
       final gapWidth =
           gap == null ? 0.0 : _selectionWidth(textPainter, gap, metrics);
       return WordMetrics(
         word: word,
         gapWidth: gapWidth,
-        highlightGapWidth: gap == null
+        highlightGapWidth: gap == null || activeOnly
             ? gapWidth
             : _selectionWidth(activeTextPainter, gap, activeMetrics),
         width: normal,

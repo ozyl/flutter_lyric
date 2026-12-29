@@ -5,6 +5,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_support.dart';
 
 void main() {
+  for (final browsing in [false, true]) {
+    testWidgets(
+        'adding and removing a scene preserves the ${browsing ? 'browsing' : 'following'} position',
+        (tester) async {
+      final controller = LyricController(
+          document: lines(), initialPosition: const Duration(seconds: 10));
+      addTearDown(controller.dispose);
+      Future<void> show(bool scene) async {
+        await tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: LyricView(
+            controller: controller,
+            preset: quietPreset,
+            sceneBuilder: scene ? (_, lyrics) => lyrics : null,
+          ),
+        ));
+        await tester.pumpAndSettle();
+      }
+
+      await show(false);
+      final state = session(tester);
+      if (browsing) {
+        await controller.scrollToLine(18, animate: false);
+        state.scrollController.jumpTo(state.scrollY + 7);
+        await tester.pumpAndSettle();
+      }
+      final before = state.scrollY;
+      expect(before, greaterThan(0));
+      for (final scene in [true, false]) {
+        await show(scene);
+        expect(session(tester), same(state));
+        expect(state.scrollY, closeTo(before, .001));
+        expect(state.following, !browsing);
+        expect(state.selectedIndex, browsing ? 18 : null);
+        if (!browsing) {
+          expect(state.lineRect(10).center.dy,
+              closeTo(state.size.height / 2, .001));
+        }
+      }
+    });
+  }
+
   testWidgets('settled rows reuse geometry while word progress stays live',
       (tester) async {
     final controller = LyricController(
@@ -36,6 +78,25 @@ void main() {
     expect(state.paintRows, isNot(same(resized)));
     controller.clear();
     expect(state.paintRows, isEmpty);
+  });
+
+  testWidgets('restoring motion replaces the cached flat row geometry',
+      (tester) async {
+    final controller = LyricController(
+        document: lines(), initialPosition: const Duration(seconds: 3));
+    addTearDown(controller.dispose);
+    const preset = LyricPreset.configured(LyricPreset(),
+        edgeTransform: LyricEdgeTransform(rotateZ: 15));
+    Future<void> show(bool reduced) => tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: host(controller, preset: preset)));
+    await show(true);
+    final state = session(tester);
+    final flat = state.paintRows;
+    expect(flat.every((row) => row.projection == null), isTrue);
+    await show(false);
+    expect(state.paintRows, isNot(same(flat)));
+    expect(state.paintRows.any((row) => row.projection != null), isTrue);
   });
 
   testWidgets('plain LRC skips progress paints but keeps line transitions',

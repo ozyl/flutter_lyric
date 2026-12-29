@@ -1,5 +1,40 @@
 # Migrating to 4.x
 
+## Spatial presets after 4.2.0 (unreleased)
+
+Existing 4.2 applications can keep their code. This includes classes that
+implement `LyricPreset` or `LyricView` and subclasses overriding
+`LyricPreset.copyWith`. The seven original presets keep their defaults.
+The new `LyricPresets.mist` hides translations and holds the last lyric.
+
+Use `withOptions` for `camera`, `edgeTransform`, `showTranslation` and
+`holdLastLine`. Use `copyWith` for the existing fields. Either order keeps
+the other settings. For a constant, pass the base preset as the first
+argument to `LyricPreset.configured`.
+
+```dart
+const spatial = LyricPreset.configured(
+  LyricPresets.cinema,
+  camera: LyricCamera.spatial(),
+);
+final edited = spatial.copyWith(lineSpacing: 12).withOptions(
+  showTranslation: false,
+  holdLastLine: true,
+);
+```
+
+If you tested the development branch, move those four arguments out of
+`LyricPreset(...)` or `copyWith(...)` into the calls above. Keep passing
+`sceneBuilder` to the `LyricView` constructor. Apps that need to access the
+callback later should keep their own reference.
+
+The standard import exports the `LyricPresetOptions` extension. Include
+that name if you use an import with `show`. Dart resolves extensions using
+the static type, so use a `LyricPreset` variable instead of `dynamic`.
+For custom implementations, apply any custom copying logic before adding
+options. The configured value copies the library's public preset fields.
+It does not copy additional application state.
+
 ## Upgrading to 4.2.0
 
 All seven built-in presets remain available. `LyricPreset` and `LyricView`

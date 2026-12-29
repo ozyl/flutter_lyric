@@ -15,8 +15,10 @@ abstract class PresetValue {
           listEquals(values, other.values);
 
   @override
-  int get hashCode {
-    var result = runtimeType.hashCode;
+  int get hashCode => hashValues(runtimeType, values);
+
+  static int hashValues(Type type, List<Object?> values) {
+    var result = type.hashCode;
     for (final value in values) {
       result = 0x1fffffff & (result * 31 + value.hashCode);
     }
