@@ -662,6 +662,35 @@ void main() {
     });
   }
 
+  testWidgets('Mist keeps intro and interlude dots inside a shrinking viewport',
+      (tester) async {
+    final controller = LyricController(document: song());
+    addTearDown(controller.dispose);
+    const padding = EdgeInsets.only(top: 12, bottom: 16);
+    const preset = LyricPreset(
+      displayMode: LyricDisplayMode.activeLine,
+      motion: LyricMotionConfig(lineTransition: LyricLineTransitions.mist),
+      layout: LyricLayoutConfig(
+          activeAnchor: LyricAnchor.pixels(200), padding: padding),
+    );
+    for (final (position, reduced) in [(8, false), (20, true)]) {
+      controller.setPosition(seconds(position));
+      for (final height in [320.0, 100.0, 34.0, 320.0]) {
+        await tester.pumpWidget(MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: host(controller, preset: preset, size: Size(320, height))));
+        final dots = countdownDots(tester);
+        expect(dots, hasLength(3));
+        for (final dot in dots) {
+          expect(dot.center.dy - dot.radius, greaterThanOrEqualTo(padding.top));
+          expect(dot.center.dy + dot.radius,
+              lessThanOrEqualTo(height - padding.bottom));
+          if (height == 320) expect(dot.center.dy, padding.top + 200);
+        }
+      }
+    }
+  });
+
   testWidgets('canvas countdown uses corrected time and only repaints progress',
       (tester) async {
     final controller =

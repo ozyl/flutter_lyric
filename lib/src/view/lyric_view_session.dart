@@ -225,12 +225,20 @@ class LyricViewSession extends ChangeNotifier
     final config = preset.countdown;
     final current = layout;
     final next = countdownNextIndex!;
+    var height = config.height;
     final double y;
     if (_previewIndex != null) {
       if (current == null || !current.contains(next)) return null;
-      y = _lineTop(next, current) - config.spacing - config.height;
+      y = _lineTop(next, current) - config.spacing - height;
+    } else if (_style!.mist != null) {
+      // Mist has no preview paragraph to carry the dots into the reading area.
+      final bounds = _geometry.readingBounds;
+      height = math.min(height, bounds.height);
+      y = (_geometry.activeAnchorY - height / 2)
+          .clamp(bounds.top, math.max(bounds.top, bounds.bottom - height))
+          .toDouble();
     } else if (activeOnly) {
-      y = _geometry.activeAnchorY - config.height / 2;
+      y = _geometry.activeAnchorY - height / 2;
     } else {
       if (current == null) return null;
       // Share the next row's travel, wave and reflow while browsing.
@@ -245,7 +253,7 @@ class LyricViewSession extends ChangeNotifier
       position: controller.effectivePosition,
       isIntro: gap.isIntro,
       rect: Rect.fromLTWH(_style!.padding.left, y,
-          math.max(0, size.width - _style!.padding.horizontal), config.height),
+          math.max(0, size.width - _style!.padding.horizontal), height),
     );
   }
 
