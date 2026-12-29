@@ -11,19 +11,27 @@ translations come from the song files and stay in their original languages.
 
 ## Preview and edit
 
-- Studio opens with Apple Music selected. The gallery includes the seven
-  built-in presets and four example styles (Editorial, Neon, Letter and Terminal).
-  Filter by **Single line** or **Scrolling**, or choose **All** to see all 11.
-  Filtering keeps the preview and your edits.
+- Studio opens with Apple Music selected. The gallery includes eight built-in
+  presets and 12 example styles. Filter by **Immersive**, **3D**, **Single line**
+  or **Scrolling**, or choose **All** to see all 20. Filtering keeps your edits.
+- Try **Spatial**, **Prism** or **Afterglow** for a playback-driven camera.
+  Choose **Immersive** to expand the player and toggle the light trails.
+  **Mist** uses the same player with a violet or jade backdrop. Pause or
+  seek to see the lyric motion follow playback.
+- Try **Reel** in single-line and scrolling modes. On wide landscape screens,
+  **Curved 3D**, **Vanishing Point** and **Silk Fan** let you drag the divider
+  and swap the artwork and lyric sides. **Vinyl** curves the rows around a
+  record that rotates with the track.
 - Drag the seek bar or use the 10-second buttons in the preview. Comparisons
   share one set of playback controls. If loading fails, use **Retry**.
 - Switch between **Original word timing** and **Plain LRC** without losing
   your place. The LRC preview keeps the vocal start but drops word timings
   and explicit line ends. Presets with simulated timing use the next line
   as the end and highlight the last line all at once.
-- In the Motion inspector, try the 17 line transitions, tune word lift and
-  float, or adjust the countdown dots. Optional breathing uses only the
-  time left after reserving the full fade. Shorter gaps show no dots.
+- In the Motion inspector, try the 18 line transitions, tune word lift and
+  float, or adjust the countdown dots. Single-line camera presets show
+  spatial line settings in place of the transition picker. Optional breathing
+  uses the time left after reserving the full fade. Shorter gaps show no dots.
   Plain LRC needs a blank timestamp to mark an interlude.
 - The inspector shows each control's effect and corresponding API field.
   Each style has its own draft, undo history and reset action. Dragging a
@@ -35,10 +43,13 @@ translations come from the song files and stay in their original languages.
   between them.
 - Studio scales lyrics and translations together when the preview exceeds
   520 × 360 logical pixels, up to 1.6×. Each preview uses its own available
-  space. The inspector and exported code keep the original font sizes.
+  space. Single-line Mist scales between 0.5× and 2× to fit the stage.
+  The inspector and exported code keep the original font sizes.
 - Use **Copy config** on any inspector tab to export the current draft as
   Dart code. The preview shows how to pass the preset to `LyricView`.
-  Your app supplies the background, player, lyrics and selection controls.
+  The export combines `copyWith` with `withOptions` when needed. Your app
+  supplies the background, player, lyrics and selection controls. To include
+  the spinning record, reuse [VinylStage](lib/vinyl_record.dart).
 
 Press Space to toggle playback, Cmd/Ctrl+Z to undo, Shift+Cmd/Ctrl+Z to redo
 and Escape to leave focus mode.
@@ -76,6 +87,9 @@ separately before reusing them.
 - [`show_lyric.dart`](lib/show_lyric.dart) displays the stage and selection
   overlays. [`lyric_sizing.dart`](lib/lyric_sizing.dart) scales the preview.
   [`playback_controls.dart`](lib/playback_controls.dart) handles playback controls.
+- [`spatial_player.dart`](lib/spatial_player.dart) hosts the immersive view.
+  [`mist_backdrop.dart`](lib/mist_backdrop.dart) and
+  [`spatial_backdrops.dart`](lib/spatial_backdrops.dart) paint the backgrounds.
 
 ## Run and test
 
@@ -90,10 +104,15 @@ through the current output device.
   pause, seeking and a minute of continuous lyric effect changes.
 - `flutter test integration_test/playback_start_test.dart -d macos` checks
   eight starts and resumes for backwards progress, including replay from zero.
+- `flutter test integration_test/spatial_test.dart -d macos` checks camera
+  lines, immersive playback, pause, completion, replay and editing.
 - `flutter test integration_test/bundled_song_test.dart -d macos` checks the
   decoded duration and seeks between the first line and the end of the interlude.
 
-To run the last test on the web, start ChromeDriver on port 4444.
+Use `flutter run --profile -t benchmark/spatial.dart` on a target device to
+measure frame times for timed and untimed paragraphs.
+
+To run the bundled song test on the web, start ChromeDriver on port 4444.
 
 ```sh
 flutter drive --driver=test_driver/integration_test.dart \

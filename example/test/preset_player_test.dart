@@ -34,6 +34,7 @@ void main() {
           home: LyricStudio(
             controller: controller,
             state: state,
+            song: beyondTheMirror,
             playback: StatefulBuilder(
               builder: (_, update) => PlaybackControls(
                 position: controller.position,
@@ -68,11 +69,39 @@ void main() {
           findsOneWidget,
           reason: demo.id,
         );
-        expect(
-          tester.getRect(find.byType(LyricView)).bottom,
-          lessThanOrEqualTo(tester.getRect(controls).top),
-          reason: demo.id,
-        );
+        final cover = find.byKey(const ValueKey('preview-cover'));
+        if (demo.id == 'curved-3d') {
+          expect(cover, size.width > 720 ? findsOneWidget : findsNothing);
+        }
+        if (cover.evaluate().isNotEmpty) {
+          expect(
+            tester.getRect(cover).bottom,
+            lessThanOrEqualTo(tester.getRect(controls).top),
+          );
+          expect(
+            tester.getCenter(cover).dx,
+            closeTo(tester.getCenter(controls).dx, .1),
+          );
+          if (demo.id == 'curved-3d') {
+            final divider = find.byKey(const ValueKey('preview-divider'));
+            await tester.drag(divider, const Offset(-260, 0));
+            await tester.pump();
+            expect(
+              tester.getCenter(controls).dx,
+              closeTo(tester.getCenter(cover).dx, .1),
+            );
+            expect(
+              tester.getRect(controls).right,
+              lessThan(tester.getRect(divider).left),
+            );
+          }
+        } else if (!demo.preset.hasCamera) {
+          expect(
+            tester.getRect(find.byType(LyricView)).bottom,
+            lessThanOrEqualTo(tester.getRect(controls).top),
+            reason: demo.id,
+          );
+        }
         expect(slider.hitTestable(), findsOneWidget, reason: demo.id);
         final wasPlaying = playing;
         await tester.tap(find.byTooltip(playing ? 'Pause' : 'Play'));

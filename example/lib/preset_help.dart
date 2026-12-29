@@ -58,6 +58,14 @@ enum PresetControl {
       '逐字高亮会覆盖已唱部分的基础颜色。',
     ),
   ),
+  showTranslation(
+    'showTranslation',
+    StudioText('Show translation', '显示译文'),
+    StudioText(
+      'Show translations when available. Hiding them leaves the lyrics document intact.',
+      '有译文时显示在歌词下方。关闭后仍保留歌词文档中的译文。',
+    ),
+  ),
   translationFontSize(
     'translationTextStyle.fontSize',
     StudioText('Translation size', '译文大小'),
@@ -91,6 +99,14 @@ enum PresetControl {
       '可浏览多行歌词或仅显示当前句。两种模式都支持换行和译文。',
     ),
   ),
+  holdLastLine(
+    'holdLastLine',
+    StudioText('Hold last line', '保留末句'),
+    StudioText(
+      'Keep the last lyric visible through the outro. Word highlighting keeps its original timing.',
+      '尾奏期间继续显示最后一句歌词，逐字高亮仍按原时间结束。',
+    ),
+  ),
   layoutMode(
     'layoutMode',
     StudioText('Line wrapping', '长句换行方式'),
@@ -121,6 +137,10 @@ enum PresetControl {
     StudioText(
       'Space between lyric entries. Wrapped rows keep their line height.',
       '调整两句歌词之间的距离，同一句换行后的行高保持不变。',
+    ),
+    singleLineDescription: StudioText(
+      'Sets the space between the two lyrics as they roll. Wrapped lines keep their line height.',
+      '滚筒切句时，调整新旧两句之间的留白。同一句换行后的行高保持不变。',
     ),
   ),
   horizontalPadding(
@@ -174,6 +194,98 @@ enum PresetControl {
     StudioText(
       'Animate the incoming and outgoing lines as playback advances.',
       '控制切换当前句时，新旧两句的缩放、位移和明暗变化。',
+    ),
+  ),
+  spatialLines(
+    'camera.showLines',
+    StudioText('Spatial lines', '空间线条'),
+    StudioText(
+      'Hide the lines to see the same camera movement with lyrics alone.',
+      '隐藏线条后，镜头仍会在歌词之间移动。',
+    ),
+  ),
+  lineColor(
+    'camera.lineColor',
+    StudioText('Line color', '线条颜色'),
+    StudioText(
+      'Match the active lyric’s color and opacity or pick a separate color.',
+      '默认跟随当前句的文字颜色和透明度，也可以单独选色。',
+    ),
+  ),
+  lineWidthFactor(
+    'camera.lineWidthFactor',
+    StudioText('Line thickness', '线条粗细'),
+    StudioText(
+      'Scale all strokes together. 100% keeps their original widths.',
+      '按比例调整所有线条的粗细，100% 保持原始线宽。',
+    ),
+  ),
+  lineOpacity(
+    'camera.lineOpacity',
+    StudioText('Line opacity', '线条透明度'),
+    StudioText(
+      'Dim the lines and their lights together. 100% keeps the original brightness.',
+      '同时调暗线条和光点，100% 保留原始亮度。',
+    ),
+  ),
+  showLineLights(
+    'camera.showLineLights',
+    StudioText('Glowing dots', '线条光点'),
+    StudioText(
+      'Show a point of light on the nearest stroke.',
+      '在靠近镜头的线条上显示发光的圆点。',
+    ),
+  ),
+  cylinderCurvature(
+    'edgeTransform.cylinderCurvature',
+    StudioText('Cylinder curvature', '滚筒曲率'),
+    StudioText(
+      'Lines and gaps compress as they roll out of sight. Set 0% to turn this off. At 100% the cylinder fills the view height. Higher values shrink it.',
+      '歌词随筒面转动，字高和行距在上下两端一起压缩。0% 关闭，100% 时筒的直径等于歌词区高度。数值越大，筒越细。',
+    ),
+    singleLineDescription: StudioText(
+      'Each lyric rolls with its translation. Higher values compress the text more during the turn. Set 0% to turn off the roll.',
+      '切句时，整句歌词与译文一起翻转。曲率越高，翻转时字高压缩越明显。设为 0% 可关闭翻转。',
+    ),
+  ),
+  rotateX(
+    'edgeTransform.rotateX',
+    StudioText('X-axis tilt', '上下翻转 X'),
+    StudioText(
+      'Positive tilts the outer edge back. Negative tilts it forward.',
+      '外侧边缘随正值向后翻，随负值向前翻。',
+    ),
+  ),
+  rotateY(
+    'edgeTransform.rotateY',
+    StudioText('Y-axis tilt', '左右倾斜 Y'),
+    StudioText(
+      'All lines share one Y angle. Positive brings the left side closer, negative the right.',
+      '各行共用 Y 轴角度。正值左近右远，负值右近左远。',
+    ),
+  ),
+  rotateZ(
+    'edgeTransform.rotateZ',
+    StudioText('In-plane rotation Z', '平面旋转 Z'),
+    StudioText(
+      'Positive turns lower lines clockwise and upper lines counterclockwise.',
+      '正值时，下方顺时针旋转，上方逆时针旋转。',
+    ),
+  ),
+  offsetX(
+    'edgeTransform.offsetX',
+    StudioText('Horizontal offset', '横向偏移'),
+    StudioText(
+      'Both ends shift left for negative values and right for positive values.',
+      '上下两端一起移动，负值向左，正值向右。',
+    ),
+  ),
+  edgeScale(
+    'edgeTransform.scale',
+    StudioText('Edge scale', '远端缩放'),
+    StudioText(
+      '100% keeps the original size. 50% halves it.',
+      '100% 保持原大小，50% 缩至一半。',
     ),
   ),
   lineMotion(
@@ -372,6 +484,10 @@ enum PresetControl {
       'Time for the previous line to return to its inactive style.',
       '上一句恢复普通样式的动画时长。',
     ),
+    singleLineDescription: StudioText(
+      'Time for the previous line to leave the view.',
+      '上一句退出画面的动画时长。',
+    ),
   ),
   edgeFade(
     'edgeFade',
@@ -487,9 +603,15 @@ enum PresetControl {
     ),
   );
 
-  const PresetControl(this.api, this.label, this.description);
+  const PresetControl(
+    this.api,
+    this.label,
+    this.description, {
+    this.singleLineDescription,
+  });
 
   final String api;
   final StudioText label;
   final StudioText description;
+  final StudioText? singleLineDescription;
 }

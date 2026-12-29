@@ -6,6 +6,7 @@ import 'demo_presets.dart';
 import 'studio_localizations.dart';
 import 'studio_state.dart';
 import 'studio_theme.dart';
+import 'vinyl_record.dart';
 
 class PresetGallery extends StatelessWidget {
   const PresetGallery({
@@ -84,6 +85,8 @@ class PresetGallery extends StatelessWidget {
     final selected = state.filter == filter;
     final label = switch (filter) {
       PresetFilter.all => context.tr('All', '全部'),
+      PresetFilter.immersive => context.tr('Immersive', '沉浸'),
+      PresetFilter.threeD => '3D',
       PresetFilter.singleLine => context.tr('Single line', '单句'),
       PresetFilter.scrolling => context.tr('Scrolling', '滚动'),
     };
@@ -146,47 +149,54 @@ class _PresetCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(9),
         gradient: LinearGradient(colors: item.background),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: switch (preset.textAlign) {
-            TextAlign.center => CrossAxisAlignment.center,
-            TextAlign.end => CrossAxisAlignment.end,
-            _ => CrossAxisAlignment.start,
-          },
-          children: [
-            if (scrollable)
-              const Text(
-                'The mirror shows a different view',
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                style: TextStyle(fontSize: 8, color: Colors.white30),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Text(
-                'Of someone who is strong and true',
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                style: TextStyle(
-                  fontSize: item.id == 'editorial' ? 13 : 11,
-                  color: item.accent,
-                  fontWeight: active.fontWeight,
-                  fontFamily: active.fontFamily,
-                  fontStyle: active.fontStyle,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (item.backdrop case final backdrop?) backdrop,
+          if (item.isVinyl) const VinylRecord(diameter: 62),
+          Padding(
+            padding: EdgeInsets.only(left: item.isVinyl ? 48 : 14, right: 14),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: switch (preset.textAlign) {
+                TextAlign.center => CrossAxisAlignment.center,
+                TextAlign.end => CrossAxisAlignment.end,
+                _ => CrossAxisAlignment.start,
+              },
+              children: [
+                if (scrollable)
+                  const Text(
+                    'The mirror shows a different view',
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(fontSize: 8, color: Colors.white30),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(
+                    'Of someone who is strong and true',
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(
+                      fontSize: item.isMist || item.id == 'editorial' ? 13 : 11,
+                      color: item.accent,
+                      fontWeight: active.fontWeight,
+                      fontFamily: active.fontFamily,
+                      fontStyle: active.fontStyle,
+                    ),
+                  ),
                 ),
-              ),
+                if (scrollable)
+                  const Text(
+                    '那是一个坚强而真实的人',
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(fontSize: 7, color: Colors.white30),
+                  ),
+              ],
             ),
-            if (scrollable)
-              const Text(
-                '那是一个坚强而真实的人',
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                style: TextStyle(fontSize: 7, color: Colors.white30),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -198,6 +208,7 @@ class _PresetCard extends StatelessWidget {
     excludeSemantics: true,
     onTap: onTap,
     label: _label(context),
+    hint: item.caption?.of(context),
     child: SizedBox(
       width: compact ? 158 : null,
       child: Material(
@@ -273,9 +284,10 @@ class _PresetCard extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      item.libraryName == null
-                          ? context.tr('Custom preset', '自定义预设')
-                          : 'LyricPresets.${item.libraryName}',
+                      item.caption?.of(context) ??
+                          (item.libraryName == null
+                              ? context.tr('Custom preset', '自定义预设')
+                              : 'LyricPresets.${item.libraryName}'),
                       style: const TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 11,

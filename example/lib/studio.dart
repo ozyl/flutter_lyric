@@ -3,10 +3,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'demo_presets.dart';
+import 'demo_songs.dart';
 import 'edit_preset.dart';
 import 'playback_controls.dart';
 import 'preset_gallery.dart';
 import 'show_lyric.dart';
+import 'spatial_player.dart';
 import 'studio_localizations.dart';
 import 'studio_state.dart';
 import 'studio_theme.dart';
@@ -18,6 +21,8 @@ class LyricStudio extends StatefulWidget {
     super.key,
     required this.controller,
     required this.playback,
+    this.song,
+    this.completed = false,
     this.language = StudioLanguage.system,
     this.onLanguageChanged,
     this.onLineTap,
@@ -26,6 +31,8 @@ class LyricStudio extends StatefulWidget {
   });
   final LyricController controller;
   final Widget playback;
+  final DemoSong? song;
+  final bool completed;
   final StudioLanguage language;
   final ValueChanged<StudioLanguage>? onLanguageChanged;
   final ValueChanged<LyricLineDetails>? onLineTap;
@@ -45,14 +52,39 @@ class _LyricStudioState extends State<LyricStudio> {
   // Move the live stage between the gallery and the editor without dropping
   // the lyric session, its paragraphs or its prepared glyphs.
   final _draftKey = GlobalKey();
-  // In comparison mode the player moves from the stage to a shared row.
+  // Keep the transport mounted across comparison and immersive layouts.
   final _playbackKey = GlobalKey();
+  Widget get _playback =>
+      KeyedSubtree(key: _playbackKey, child: widget.playback);
+  // Move the same camera and its in-flight strokes into the full-screen player.
+  final _spatialViewKey = GlobalKey();
+  // Immersive playback unmounts both preview rows. Keep their layout separate
+  // from preset edits so moving the divider never changes undo or export.
+  final _draftSplit = PreviewSplit();
+  final _originalSplit = PreviewSplit();
   bool _plainLrc = false;
   StudioPreview? _preview;
 
   LyricController get _controller => _plainLrc
       ? (_preview ??= StudioPreview(widget.controller)).controller
       : widget.controller;
+
+  bool get _immersive => _state.selected.supportsImmersive(_state.preset);
+
+  void _toggleMist() {
+    final preset = _state.preset;
+    final current = preset.activeTextStyle;
+    final color = _state.selected.usesJade(preset)
+        ? _state.selected.accent
+        : mistJade;
+    _state.update(
+      preset.copyWith(
+        activeTextStyle: current.copyWith(
+          color: color.withValues(alpha: current.color?.a ?? 1),
+        ),
+      ),
+    );
+  }
 
   @override
   void didUpdateWidget(LyricStudio oldWidget) {
@@ -167,110 +199,138 @@ class _LyricStudioState extends State<LyricStudio> {
     child: Focus(
       autofocus: true,
       child: Scaffold(
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _state,
-            builder: (context, _) => LayoutBuilder(
-              builder: (context, constraints) {
-                if (_sheetOpen) {
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: _sheetExtent,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: _stage(false),
-                      ),
-                      builder: (_, extent, stage) => SizedBox(
-                        height: (constraints.maxHeight * (1 - extent)).clamp(
-                          260.0,
-                          double.infinity,
-                        ),
-                        child: stage,
-                      ),
+        body: ListenableBuilder(
+          listenable: _state,
+          builder: (context, _) {
+            if (_focus && _immersive) {
+              return SpatialPlayer(
+                lyricViewKey: _spatialViewKey,
+                controller: _controller,
+                preset: _state.preset,
+                demo: _state.selected,
+                coverAsset: widget.song?.coverAsset,
+                completed: widget.completed,
+                playback: _playback,
+                onLineTap: widget.onLineTap,
+                onExit: () => setState(() => _focus = false),
+                onToggleMist: _toggleMist,
+                onToggleLines: () {
+                  final camera = _state.preset.camera;
+                  _state.update(
+                    _state.preset.withOptions(
+                      camera: camera.copyWith(showLines: !camera.showLines),
                     ),
                   );
-                }
-                // Preserve useful preview space on landscape phones and split windows.
-                final desktop =
-                    constraints.maxWidth >= 1180 &&
-                    constraints.maxHeight >= 620;
-                final rail =
-                    constraints.maxWidth >= 860 && constraints.maxHeight >= 580;
-                final content = Column(
-                  children: [
-                    _header(constraints.maxWidth),
-                    if (!_focus && !rail)
-                      SizedBox(
-                        height: 124,
+                },
+              );
+            }
+            return SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (_sheetOpen) {
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _sheetExtent,
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: PresetGallery(state: _state, horizontal: true),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: _stage(false),
+                        ),
+                        builder: (_, extent, stage) => SizedBox(
+                          height: (constraints.maxHeight * (1 - extent)).clamp(
+                            260.0,
+                            double.infinity,
+                          ),
+                          child: stage,
                         ),
                       ),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          rail ? 28 : 16,
-                          12,
-                          rail ? 28 : 16,
-                          16,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (!_focus && rail) ...[
-                              SizedBox(
-                                width: 224,
-                                child: PresetGallery(state: _state),
-                              ),
-                              const SizedBox(width: 22),
-                            ],
-                            Expanded(
-                              child: Column(
-                                children: [
-                                  _stageToolbar(
-                                    desktop && !_focus,
-                                    constraints.maxWidth,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Expanded(child: _stages()),
-                                ],
-                              ),
+                    );
+                  }
+                  // Preserve useful preview space on landscape phones and split windows.
+                  final desktop =
+                      constraints.maxWidth >= 1180 &&
+                      constraints.maxHeight >= 620;
+                  final rail =
+                      constraints.maxWidth >= 860 &&
+                      constraints.maxHeight >= 580;
+                  final content = Column(
+                    children: [
+                      _header(constraints.maxWidth),
+                      if (!_focus && !rail)
+                        SizedBox(
+                          height: 124,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: PresetGallery(
+                              state: _state,
+                              horizontal: true,
                             ),
-                            if (!_focus && desktop) ...[
-                              const SizedBox(width: 22),
-                              Container(
-                                width: 318,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFAFAF6),
-                                  border: Border.all(color: studioLine),
-                                  borderRadius: BorderRadius.circular(22),
+                          ),
+                        ),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            rail ? 28 : 16,
+                            12,
+                            rail ? 28 : 16,
+                            16,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (!_focus && rail) ...[
+                                SizedBox(
+                                  width: 224,
+                                  child: PresetGallery(state: _state),
                                 ),
-                                clipBehavior: Clip.antiAlias,
-                                child: EditPreset(state: _state),
+                                const SizedBox(width: 22),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    _stageToolbar(
+                                      desktop && !_focus,
+                                      constraints.maxWidth,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Expanded(child: _stages()),
+                                  ],
+                                ),
                               ),
+                              if (!_focus && desktop) ...[
+                                const SizedBox(width: 22),
+                                Container(
+                                  width: 318,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFAFAF6),
+                                    border: Border.all(color: studioLine),
+                                    borderRadius: BorderRadius.circular(22),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: EditPreset(state: _state),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-                // Keep the transport on screen on small phones. Only very short
-                // windows, such as landscape phones, need an outer scroll view.
-                const minHeight = 568.0;
-                return constraints.maxHeight < minHeight
-                    ? SingleChildScrollView(
-                        child: SizedBox(height: minHeight, child: content),
-                      )
-                    : content;
-              },
-            ),
-          ),
+                    ],
+                  );
+                  // Keep the transport on screen on small phones. Only very short
+                  // windows, such as landscape phones, need an outer scroll view.
+                  const minHeight = 568.0;
+                  return constraints.maxHeight < minHeight
+                      ? SingleChildScrollView(
+                          child: SizedBox(height: minHeight, child: content),
+                        )
+                      : content;
+                },
+              ),
+            );
+          },
         ),
       ),
     ),
@@ -416,14 +476,40 @@ class _LyricStudioState extends State<LyricStudio> {
           _guide,
           () => setState(() => _guide = !_guide),
         ),
-        _tool(
-          _focus
-              ? context.tr('Exit focus mode', '退出专注')
-              : context.tr('Focus mode', '专注模式'),
-          _focus ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-          _focus,
-          () => setState(() => _focus = !_focus),
-        ),
+        if (_immersive && width < 370)
+          IconButton.filled(
+            key: const ValueKey('open-spatial-player'),
+            tooltip: context.tr('Immersive', '沉浸播放'),
+            onPressed: () => setState(() => _focus = true),
+            icon: const Icon(Icons.fullscreen_rounded, size: 20),
+          )
+        else if (_immersive)
+          FilledButton.icon(
+            key: const ValueKey('open-spatial-player'),
+            onPressed: () => setState(() => _focus = true),
+            icon: const Icon(Icons.fullscreen_rounded, size: 18),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                context.tr('Immersive', '沉浸播放'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 34),
+              maximumSize: const Size(106, 36),
+            ),
+          )
+        else
+          _tool(
+            _focus
+                ? context.tr('Exit focus mode', '退出专注')
+                : context.tr('Focus mode', '专注模式'),
+            _focus ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+            _focus,
+            () => setState(() => _focus = !_focus),
+          ),
         if (!hasEditor) ...[
           const SizedBox(width: 8),
           FilledButton.tonalIcon(
@@ -470,8 +556,18 @@ class _LyricStudioState extends State<LyricStudio> {
     Widget? playback,
     VoidCallback? onExitComparison,
   }) => ShowLyric(
+    // In side-by-side comparison the original has its own camera. On a
+    // phone the original occupies the only stage until comparison closes.
+    lyricViewKey: original && onExitComparison == null ? null : _spatialViewKey,
+    song: widget.song,
+    completed: widget.completed,
+    showArtwork: original
+        ? _state.selected.preset.hasPerspective
+        : _state.showArtwork,
+    splitLayout: original ? _originalSplit : _draftSplit,
     showHeader: showHeader,
     playback: playback,
+    onToggleMist: original || !_state.selected.isMist ? null : _toggleMist,
     onExitComparison: onExitComparison,
     key: original ? const ValueKey('original') : _draftKey,
     controller: _controller,
@@ -484,19 +580,18 @@ class _LyricStudioState extends State<LyricStudio> {
 
   Widget _stages() => LayoutBuilder(
     builder: (context, constraints) {
-      final playback = KeyedSubtree(key: _playbackKey, child: widget.playback);
       if (!_compare) {
         return _stage(
           false,
-          showHeader: constraints.maxHeight >= 400,
-          playback: playback,
+          showHeader: constraints.maxHeight >= 400 || _state.selected.isMist,
+          playback: _playback,
         );
       }
       // A/B uses the full mobile stage; desktop can show both simultaneously.
       if (constraints.maxWidth < 720) {
         return _stage(
           true,
-          playback: playback,
+          playback: _playback,
           onExitComparison: () => setState(() => _compare = false),
         );
       }
@@ -519,7 +614,12 @@ class _LyricStudioState extends State<LyricStudio> {
               borderRadius: BorderRadius.circular(22),
               gradient: LinearGradient(colors: demo.background),
             ),
-            child: PlayerPanel(demo: demo, compact: true, child: playback),
+            child: PlayerPanel(
+              demo: demo,
+              jade: demo.usesJade(_state.preset),
+              compact: true,
+              child: _playback,
+            ),
           ),
         ],
       );

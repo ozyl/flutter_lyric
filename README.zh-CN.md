@@ -109,19 +109,33 @@ LyricView(
 
 ## 选择样式
 
-组件库内置 7 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
+仓库当前版本内置 8 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
 
 | 预设 | 显示效果 |
 | --- | --- |
 | `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色 |
 | `LyricPresets.appleMusic` · Apple Music | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
 | `LyricPresets.cinema` · 银幕 | 只显示当前句和译文，切句时交叉淡入淡出，默认关闭交互 |
+| `LyricPresets.mist` · 雾光 | 单句由模糊变清晰，文字跟随播放进度起伏，默认隐藏译文并保留末句 |
 | `LyricPresets.moss` · 苔原 | 中文歌词左对齐，当前句向上浮入，配浅绿色高亮 |
 | `LyricPresets.cascade` · 瀑布 | 相邻行依次移动，分三步停稳 |
 | `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
 | `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
 
-Lyric Studio 另有 [4 种示例样式](example/lib/demo_presets.dart)，共可预览 11 种样式和 [17 种切句动画](doc/api.md#独立切句预设)。导出的代码包含歌词设置，背景由应用自行提供。
+[Lyric Studio](example/README.md) 另有 [12 种示例样式](example/lib/demo_presets.dart)，共可预览 20 种样式和 [18 种切句动画](doc/api.md#独立切句预设)。导出的代码包含歌词设置，背景由应用自行提供。
+
+**雾光、新增的 Studio 样式和[扩展选项](doc/api.md#扩展选项)需使用仓库版本**，已发布的 4.2.0 尚未包含这些功能。用 `withOptions` 为单句启用空间运镜，或让滚动列表沿弧线排列。需要常量时使用 `LyricPreset.configured`。
+
+```dart
+final spatial = LyricPresets.cinema.withOptions(
+  camera: const LyricCamera.spatial(),
+  holdLastLine: true,
+);
+const curved = LyricPreset.configured(
+  LyricPresets.aurora,
+  edgeTransform: LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
+);
+```
 
 用 `copyWith` 微调预设。下面的配置给极光加上切句回弹效果，让当前句停在距顶部 40% 的位置，并在用户停止浏览 5 秒后恢复跟随。
 

@@ -7,9 +7,11 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
+import 'package:flutter_lyric_example/mist_backdrop.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_export.dart';
 import 'package:flutter_lyric_example/preset_gallery.dart';
+import 'package:flutter_lyric_example/show_lyric.dart';
 import 'package:flutter_lyric_example/studio.dart';
 import 'package:flutter_lyric_example/scroll_tuning.dart';
 import 'package:flutter_lyric_example/studio_localizations.dart';
@@ -38,6 +40,7 @@ void main() {
       },
       const {
         'appleMusic': LyricPresets.appleMusic,
+        'mist': LyricPresets.mist,
         'moss': LyricPresets.moss,
         'aurora': LyricPresets.aurora,
         'cascade': LyricPresets.cascade,
@@ -46,11 +49,15 @@ void main() {
         'drift': LyricPresets.drift,
       },
     );
-    expect(state.catalog, hasLength(11));
+    expect(state.catalog, hasLength(20));
     expect(state.catalog.first.id, 'apple-music');
+    expect(state.catalog[1].id, 'prism');
+    expect(state.catalog[2].preset, same(curved3DPreset));
+    expect(state.catalog[3].preset, same(spatialPreset));
+    expect(state.catalog.map((item) => item.id), contains('afterglow'));
   });
 
-  test('gallery filters preserve catalog order', () {
+  test('gallery filters overlap and preserve catalog order', () {
     final state = StudioState();
     addTearDown(state.dispose);
     expect(state.filter, PresetFilter.all);
@@ -61,8 +68,28 @@ void main() {
       return state.filteredCatalog.map((item) => item.id).toList();
     }
 
+    expect(ids(PresetFilter.immersive), [
+      'prism',
+      'spatial',
+      'mist',
+      'afterglow',
+    ]);
+    expect(ids(PresetFilter.threeD), [
+      'curved-3d',
+      'reel',
+      'vanishing-point',
+      'silk-fan',
+      'vinyl',
+    ]);
     final singleLine = ids(PresetFilter.singleLine);
-    expect(singleLine, ['cinema']);
+    expect(singleLine, [
+      'prism',
+      'spatial',
+      'mist',
+      'reel',
+      'afterglow',
+      'cinema',
+    ]);
     expect(
       ids(PresetFilter.scrolling),
       state.catalog
@@ -76,23 +103,23 @@ void main() {
     () {
       final state = StudioState();
       addTearDown(state.dispose);
-      final cinema = state.catalog.singleWhere((item) => item.id == 'cinema');
-      state.select(cinema);
-      final draft = cinema.preset.copyWith(
+      final prism = state.catalog.singleWhere((item) => item.id == 'prism');
+      state.select(prism);
+      final draft = prism.preset.copyWith(
         displayMode: LyricDisplayMode.scrollable,
       );
       state.update(draft);
 
       state.setFilter(PresetFilter.scrolling);
-      expect(state.filteredCatalog, isNot(contains(cinema)));
-      expect(state.selected, cinema);
+      expect(state.filteredCatalog, isNot(contains(prism)));
+      expect(state.selected, prism);
       expect(state.preset, draft);
-      state.setFilter(PresetFilter.singleLine);
-      expect(state.filteredCatalog, contains(cinema));
-      expect(state.selected, cinema);
+      state.setFilter(PresetFilter.immersive);
+      expect(state.filteredCatalog, contains(prism));
+      expect(state.selected, prism);
       expect(state.preset, draft);
       state.undo();
-      expect(state.preset, cinema.preset);
+      expect(state.preset, prism.preset);
     },
   );
 
@@ -216,30 +243,221 @@ void main() {
     final (state, controller) = await mount(tester, const Size(320, 568));
     const position = Duration(seconds: 4);
     controller.setPosition(position);
-    final cinema = find.byKey(const ValueKey('preset-cinema'));
+    final prism = find.byKey(const ValueKey('preset-prism'));
     final apple = find.byKey(const ValueKey('preset-apple-music'));
-    await tester.tap(find.text('单句'));
+    await tester.tap(find.text('沉浸'));
     await pumpStudio(tester);
     expect(apple, findsNothing);
     expect(state.selected.id, 'apple-music');
-    await tester.tap(cinema);
+    await tester.tap(prism);
     await tester.pumpAndSettle();
-    expect(state.selected.id, 'cinema');
+    expect(state.selected.id, 'prism');
 
     tester.view.physicalSize = const Size(1440, 900);
     await tester.pumpAndSettle();
-    expect(find.text('预设 · 1'), findsOneWidget);
-    expect(cinema, findsOneWidget);
-    await tester.tap(find.text('滚动'));
+    expect(find.text('预设 · 4'), findsOneWidget);
+    expect(prism, findsOneWidget);
+    await tester.tap(find.text('3D'));
     await tester.pumpAndSettle();
-    expect(cinema, findsNothing);
-    expect(state.selected.id, 'cinema');
+    expect(prism, findsNothing);
+    expect(find.byKey(const ValueKey('preset-curved-3d')), findsOneWidget);
+    expect(state.selected.id, 'prism');
     await tester.tap(find.text('全部'));
     await tester.pumpAndSettle();
     expect(apple, findsOneWidget);
+    expect(prism, findsOneWidget);
     expect(controller.position, position);
     expect(controller.attachedViewIds, hasLength(1));
   });
+
+  for (final id in ['curved-3d', 'spatial']) {
+    testWidgets('$id follows playback across phone and desktop layouts', (
+      tester,
+    ) async {
+      final (state, controller) = await mount(tester, const Size(320, 568));
+      state.select(state.catalog.singleWhere((item) => item.id == id));
+      controller.setPosition(const Duration(seconds: 4));
+      for (final size in [const Size(320, 568), const Size(1440, 900)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final session = tester
+            .renderObject<RenderLyricViewport>(find.byType(LyricViewport))
+            .session;
+        expect(session.activeIndex, 1);
+        expect(session.following, isTrue);
+        if (id == 'spatial') {
+          expect(
+            session.layout!.metrics.single.line,
+            same(controller.activeLine),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
+  for (final size in [
+    const Size(320, 568),
+    const Size(844, 390),
+    const Size(1440, 900),
+  ]) {
+    testWidgets('Mist keeps the palette and follows the slider at $size', (
+      tester,
+    ) async {
+      final (state, controller) = await mount(tester, size);
+      state.select(state.catalog.singleWhere((item) => item.id == 'mist'));
+      controller.setPosition(const Duration(milliseconds: 3250));
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('mist-palette'));
+      final view = find.byType(LyricView);
+      final viewState = tester.state(view);
+      final stage = find.descendant(
+        of: find.byType(ShowLyric),
+        matching: find.byType(MistBackdrop),
+      );
+      expect(tester.widget<MistBackdrop>(stage).jade, isFalse);
+      expect(tester.widget<LyricView>(view).preset!.showTranslation, isFalse);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<MistBackdrop>(stage).jade, isTrue);
+      expect(state.preset.activeTextStyle.color, mistJade);
+      final open = find.byKey(const ValueKey('open-spatial-player'));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(tester.state(view), same(viewState));
+      expect(controller.attachedViewIds, hasLength(1));
+      expect(controller.position, const Duration(milliseconds: 3250));
+      final back = find.byKey(const ValueKey('exit-spatial-player'));
+      expect(
+        tester.getRect(view).top,
+        greaterThanOrEqualTo(tester.getRect(back).bottom),
+      );
+      expect(
+        tester.getRect(view).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(PlaybackControls)).top),
+      );
+      final beam = find.byType(MistBeam);
+      final slider = find.byKey(const ValueKey('playback-slider'));
+      expect(tester.getRect(beam).bottom, tester.getCenter(slider).dy);
+      final beamInset = tester.widget<MistBeam>(beam).trackInset;
+      final track = tester.getRect(beam).deflate(beamInset);
+      final padding = tester.widget<Slider>(slider).padding!;
+      expect(track.width, tester.getRect(slider).width - padding.horizontal);
+      final gesture = await tester.startGesture(
+        Offset(track.left + track.width * .25, tester.getCenter(slider).dy),
+      );
+      await tester.pump();
+      expect(tester.widget<MistBeam>(beam).fraction, closeTo(.25, .001));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(controller.position, const Duration(seconds: 45));
+      expect(tester.widget<MistBeam>(beam).fraction, isNull);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byType(MistBeam), findsNothing);
+      expect(state.preset, LyricPresets.mist);
+      state.undo();
+      await tester.pumpAndSettle();
+      expect(beam, findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(tester.state(view), same(viewState));
+      expect(tester.widget<MistBackdrop>(stage).jade, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final demo in demoPresets.where((d) => d.preset.hasCamera)) {
+      testWidgets('immersive ${demo.id} keeps controls clear at $size', (
+        tester,
+      ) async {
+        final (state, controller) = await mount(tester, size);
+        state.select(demo);
+        await tester.pumpAndSettle();
+        double fontSize() => tester
+            .widget<LyricView>(find.byType(LyricView))
+            .preset!
+            .activeTextStyle
+            .fontSize!;
+        final baseSize = demo.preset.activeTextStyle.fontSize!;
+        final previewSize = fontSize();
+        final backdrop = demo.backdrop;
+        if (backdrop != null) {
+          expect(
+            find.descendant(
+              of: find.byType(ShowLyric),
+              matching: find.byWidget(backdrop),
+            ),
+            findsOneWidget,
+          );
+        }
+        final open = find.byKey(const ValueKey('open-spatial-player'));
+        await tester.ensureVisible(open);
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        expect(find.byType(PresetGallery), findsNothing);
+        if (backdrop != null) {
+          expect(tester.getRect(find.byWidget(backdrop)), Offset.zero & size);
+        }
+        expect(
+          Theme.of(
+            tester.element(find.byType(PlaybackControls)),
+          ).colorScheme.primary,
+          demo.accent,
+        );
+        expect(tester.getRect(find.byType(LyricView)), Offset.zero & size);
+        expect(controller.attachedViewIds, hasLength(1));
+        final viewport = tester.renderObject<RenderLyricViewport>(
+          find.byType(LyricViewport),
+        );
+        expect(tester.getRect(find.byType(LyricViewport)), Offset.zero & size);
+        if (size.width > 1000) {
+          expect(previewSize, greaterThan(baseSize));
+          expect(fontSize(), greaterThan(previewSize));
+        } else {
+          expect(previewSize, baseSize);
+          expect(fontSize(), baseSize);
+        }
+        expect(state.preset, same(demo.preset));
+        final back = find.byKey(const ValueKey('exit-spatial-player'));
+        controller.setPosition(const Duration(milliseconds: 1500));
+        await tester.pump();
+        final lyrics = viewport.session.cameraTextBounds(0);
+        expect(lyrics.top, greaterThanOrEqualTo(tester.getRect(back).bottom));
+        expect(lyrics.height, greaterThan(0));
+        expect(
+          lyrics.bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(PlaybackControls)).top),
+        );
+        await tester.tap(find.byIcon(Icons.forward_10_rounded));
+        await tester.pumpAndSettle();
+        expect(controller.position, const Duration(seconds: 10));
+        await tester.tap(find.byKey(const ValueKey('player-spatial-lines')));
+        await tester.pumpAndSettle();
+        final view = tester.widget<LyricView>(find.byType(LyricView));
+        final toggled = demo.preset.camera.copyWith(
+          showLines: !demo.preset.camera.showLines,
+        );
+        expect(view.preset!.camera, toggled);
+        expect(view.preset!.hasCamera, isTrue);
+        expect(view.controller, same(controller));
+        if (size.width > 1000) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        } else if (size.width < 400) {
+          await tester.binding.handlePopRoute();
+        } else {
+          await tester.tap(back);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(PresetGallery), findsOneWidget);
+        expect(fontSize(), previewSize);
+        expect(state.preset.camera, toggled);
+        expect(controller.position, const Duration(seconds: 10));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   void expectVisibleRows(WidgetTester tester) {
     final session = tester
@@ -383,6 +601,7 @@ void main() {
     'orbit',
     'step',
     'focus',
+    'mist',
   ]) {
     testWidgets('$name keeps neighboring and browsed lyrics visible', (
       tester,
@@ -774,7 +993,7 @@ void main() {
           textScale: scale,
         );
         expect(tester.takeException(), isNull);
-        expect(find.text('Presets · 11'), findsOneWidget);
+        expect(find.text('Presets · 20'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('preset-apple-music')).hitTestable(),
           findsOneWidget,

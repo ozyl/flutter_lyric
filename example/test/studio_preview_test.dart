@@ -134,7 +134,13 @@ void main() {
         expect(view.controller, same(parent));
         final preset = view.preset!;
         expect(preset.wordEffects, item.preset.wordEffects);
+        expect(preset.edgeTransform, item.preset.edgeTransform);
+        expect(preset.camera, item.preset.camera);
         expect(preset.displayMode, item.preset.displayMode);
+        expect(
+          find.byKey(const ValueKey('open-spatial-player')),
+          item.preset.hasCamera || item.isMist ? findsOneWidget : findsNothing,
+        );
         expect(find.byType(LyricStudio), findsOneWidget);
         expect(tester.takeException(), isNull);
       }

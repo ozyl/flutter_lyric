@@ -177,35 +177,44 @@ class _MyAppState extends State<MyApp> {
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
-      child: LyricStudio(
-        language: _language,
-        onLanguageChanged: (language) {
-          setState(() => _language = language);
-          unawaited(language.save());
-        },
-        controller: _controller,
-        onLineTap: (details) =>
-            unawaited(_seek(details.seekPosition, play: true)),
-        onTogglePlayback: () => unawaited(_toggle()),
-        playback: StreamBuilder<PlayerState>(
-          stream: _player.playerStateStream,
-          builder: (context, _) => StreamBuilder<Duration>(
-            stream: _player.positionStream,
-            builder: (context, _) => PlaybackControls(
-              song: _song,
-              // Plain LRC attaches its own view, so the original controller
-              // can be idle while the shared playback clock advances.
-              position: _loading ? Duration.zero : _clock.position,
-              duration: _duration,
-              playing: _playing,
-              loading: _loading,
-              error: _error?.of(context),
-              onRetry: () => unawaited(_load()),
-              onPlay: () => unawaited(_toggle()),
-              onSeek: (value) => unawaited(_seek(value)),
+      child: StreamBuilder<PlayerState>(
+        stream: _player.playerStateStream,
+        builder: (context, snapshot) {
+          final state =
+              snapshot.data ??
+              PlayerState(_player.playing, _player.processingState);
+          // just_audio can keep playing true after reaching the end.
+          final completed = state.processingState == ProcessingState.completed;
+          return LyricStudio(
+            song: _song,
+            completed: !_loading && completed,
+            language: _language,
+            onLanguageChanged: (language) {
+              setState(() => _language = language);
+              unawaited(language.save());
+            },
+            controller: _controller,
+            onLineTap: (details) =>
+                unawaited(_seek(details.seekPosition, play: true)),
+            onTogglePlayback: () => unawaited(_toggle()),
+            playback: StreamBuilder<Duration>(
+              stream: _player.positionStream,
+              builder: (context, _) => PlaybackControls(
+                song: _song,
+                // Plain LRC attaches its own view, so the original controller
+                // can be idle while the shared playback clock advances.
+                position: _loading ? Duration.zero : _clock.position,
+                duration: _duration,
+                playing: state.playing && !completed,
+                loading: _loading,
+                error: _error?.of(context),
+                onRetry: () => unawaited(_load()),
+                onPlay: () => unawaited(_toggle()),
+                onSeek: (value) => unawaited(_seek(value)),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     ),
   );

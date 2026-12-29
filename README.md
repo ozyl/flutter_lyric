@@ -109,19 +109,33 @@ A full-screen view and a mini player can share one `LyricController`. Each `Lyri
 
 ## Choose a style
 
-The library includes seven presets. The default is `LyricPresets.aurora`. All seven use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
+This checkout includes eight presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
 
 | Preset | Appearance and motion |
 | --- | --- |
 | `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight |
 | `LyricPresets.appleMusic` | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
 | `LyricPresets.cinema` | Crossfades between lines, showing only the current line and its translation. Interaction is off by default. |
+| `LyricPresets.mist` | A single lyric comes into focus and floats in time with playback. It hides translations and holds the final line by default. |
 | `LyricPresets.moss` | Text aligned to the start of the line, with a gentle rise and pale green highlights |
 | `LyricPresets.cascade` | Rows move in sequence and settle in three steps |
 | `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
 | `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
 
-Lyric Studio adds [four example styles](example/lib/demo_presets.dart) to the seven built-in presets. You can try all 11 styles and [17 line transitions](doc/api.md#独立切句预设). The exported code includes the lyric settings. Your app supplies the background.
+The [Studio example](example/README.md) adds [12 styles](example/lib/demo_presets.dart) for a total of 20 styles and [18 line transitions](doc/api.md#独立切句预设). The exported code includes the lyric settings. Your app supplies the background.
+
+**Mist, the new Studio styles and [spatial options](doc/api.md#扩展选项) require the repository version.** These features were added after 4.2.0. Use `withOptions` to enable camera motion on a single line or bend a scrolling list. For a constant preset use `LyricPreset.configured`.
+
+```dart
+final spatial = LyricPresets.cinema.withOptions(
+  camera: const LyricCamera.spatial(),
+  holdLastLine: true,
+);
+const curved = LyricPreset.configured(
+  LyricPresets.aurora,
+  edgeTransform: LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
+);
+```
 
 Use `copyWith` to fine-tune a preset. This example adds a spring transition to Aurora, places the current line 40% down the view and resumes following five seconds after scrolling stops.
 

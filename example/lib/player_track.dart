@@ -4,7 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'demo_presets.dart';
 
-/// Use the slider’s own track bounds to keep the thumb and fills aligned.
+/// Paint within Slider's own track bounds so the thumb, pointer, keyboard
+/// and Mist beam all use the same position, including during a drag.
 class PlayerTrack extends SliderTrackShape with BaseSliderTrackShape {
   const PlayerTrack(this.style, this.gradient);
 
@@ -47,6 +48,7 @@ class PlayerTrack extends SliderTrackShape with BaseSliderTrackShape {
       final step = rect.width / count;
       for (var i = 0; i < count; i++) {
         final (width, height) = switch (style) {
+          ProgressTrack.dial => (1.5, i % 5 == 0 ? 13.0 : 6.0),
           ProgressTrack.pulse => (
             2.4,
             4 + 14 * (math.sin(i * .37) * math.cos(i * .19)).abs(),

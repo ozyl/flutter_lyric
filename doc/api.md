@@ -19,6 +19,7 @@ const LyricView({
   required LyricController controller,
   LyricPreset? preset,
   Object? viewId,
+  Widget Function(BuildContext context, Widget lyrics)? sceneBuilder,
   ValueChanged<LyricLineDetails>? onLineTap,
   ValueChanged<LyricLineDetails?>? onSelectionChanged,
   ValueChanged<bool>? onFollowChanged,
@@ -26,6 +27,7 @@ const LyricView({
 ```
 
 - 使用 `SizedBox` / `Expanded` 提供有界宽高；View 本身不接收 width / height。
+- `sceneBuilder` 可将歌词放在局部区域，让[空间线条](#lyriccamera)铺满整个 `LyricView`。默认线条和歌词共用一个视口。
 - 预设优先级：显式 preset → 最近的 Scope → `LyricPresets.aurora`。
 - 自动 viewId 在 State 生命周期内稳定；显式 ID 在同一个 Controller 内必须唯一，重复抛出 `StateError`。
 - `onSelectionChanged(null)` 表示清空选择；同一行的滚动、动画、几何更新不会重复触发此回调。拖动或布局期间如果选中行在回调派发前再次变化，回调只报告最新选中行。
@@ -37,7 +39,7 @@ const LyricView({
 
 ## LyricPreset
 
-构造器全部可选；所有参数都有同名 `copyWith` 参数。
+`LyricPreset()` 的参数均可选，也可传给 `copyWith`。相机、滚筒、译文显隐和尾句保留见[扩展选项](#扩展选项)。
 
 | 参数 | 类型 | 默认值 / 语义 |
 | --- | --- | --- |
@@ -51,7 +53,7 @@ const LyricView({
 | textAlign | TextAlign | center，控制段落内换行的对齐 |
 | contentAlignment | LyricContentAlignment | center；start / end 按 Directionality 解析 |
 | padding | EdgeInsetsGeometry | horizontal: 20；首尾锚点空间自动计算 |
-| lineSpacing | double | 20 |
+| lineSpacing | double | 20，控制列表行间距或单句滚筒交接时的留白 |
 | translationSpacing | double | 5 |
 | activeAnchor | LyricAnchor | fraction(.5)，lineCenter |
 | selectionAnchor | LyricAnchor | fraction(.5)，lineCenter |
@@ -93,7 +95,33 @@ preset.copyWith(
 
 吸附和恢复计时独立：afterScroll 等滚动停止后开始吸附倒计时；onDragPause 也允许拖动停顿时吸附；手指仍在拖动中时直接校正位置，以保留当前手势，松手后的吸附使用 scrollAnimation。resumeDelay 从本次浏览停止后计时。若恢复先发生，会取消尚未执行的吸附。新的手动交互重新开始计时。
 
-组件库内置以下七种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
+### 扩展选项
+
+通过 `LyricPreset.configured` 创建常量，用 `withOptions` 修改已有预设。两者都继承未指定的选项。`copyWith` 继续处理上表中的参数，保留扩展选项。使用 `package:flutter_lyric/flutter_lyric.dart` 即可访问 `LyricPresetOptions` 扩展。
+
+| 选项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `showTranslation` | `true` | 关闭后，当前视图隐藏译文及其间距，文档和其他视图不受影响 |
+| `holdLastLine` | `false` | 单句模式可在尾奏中[保留末句](#保留末句)，包括末尾有空时间戳的情况 |
+| `edgeTransform` | `const LyricEdgeTransform()` | [单句滚筒和列表透视](#3d-变换)，默认无变换 |
+| `camera` | `const LyricCamera.none()` | 单句模式可启用[空间运镜](#lyriccamera) |
+
+```dart
+const spatial = LyricPreset.configured(
+  LyricPresets.cinema,
+  camera: LyricCamera.spatial(),
+  holdLastLine: true,
+);
+final compact = spatial
+    .copyWith(translationSpacing: 4)
+    .withOptions(showTranslation: false);
+```
+
+`LyricPresets.mist` 默认隐藏译文并保留末句。可通过 `LyricPresets.mist.withOptions(showTranslation: true, holdLastLine: false)` 恢复常规行为。
+
+### 内置预设
+
+组件库内置以下八种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
 
 | 预设 | 文字与布局 | 高亮与动效 |
 | --- | --- | --- |
@@ -104,8 +132,15 @@ preset.copyWith(
 | `LyricPresets.pulse`（跃动） | 居中、固定折行、30px 主句 | 180ms / 5px 逐字上弹、弹簧回落，不启用悬浮 |
 | `LyricPresets.drift`（浮游） | 居中、固定折行、26px 主句、宽松行距 | ±2px 悬浮、7.2s 周期、斜向缓慢漂移 |
 | `LyricPresets.cinema`（银幕） | 仅当前条目，当前句 32 / 译文 14，译文间距 18 | 暖色逐字高亮，雾化对焦与交叉淡出；无滚动、无边缘淡出，默认不可交互 |
+| `LyricPresets.mist`（雾光） | 单句居中，当前句 56、w800，译文 18（默认隐藏），左右各留 24 | [虚化切句、分行回正、逐字悬浮](#雾光切句)，默认关闭逐字高亮和交互 |
 
-七种预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
+所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
+
+仓库中的 Lyric Studio 另有 [12 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的单句翻转、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
+
+「黑胶」用 [VinylStage](../example/lib/vinyl_record.dart) 在左侧露出唱片直径的 2/3。唱片按 `controller.position` 每 24 秒转一圈，暂停时停转，跳转后同步角度。歌词通过左内边距留出唱片位置，`edgeTransform.offsetX` 让上下各行沿盘缘向左收拢。复用时把导出的配置传给 `VinylStage`，它会根据可用宽高调整内边距和弧度。
+
+「黑胶」使用 `edgeTransform.rotateFade` 让渐隐方向跟随歌词。滚动时，渐隐边界与各行歌词平行，行首和行尾一起淡出。正文和译文共用同一渐隐，以较宽的一行为准。`edgeFade` 的像素和比例设置都生效。单句模式、`rotateZ` 为零或系统开启「减少动态效果」时，渐隐边界保持水平。
 
 ## LyricCountdown
 
@@ -132,7 +167,7 @@ preset.copyWith(
 
 空白区间 `[gapStart, gapEnd)` 至少要有 `dotDuration`。显示起点为 `max(gapStart, gapEnd - dotDuration - breathDuration)`，消退从 `gapEnd - dotDuration` 开始，下一句开始时消失。短空白整段跳过；刚好够时没有呼吸；改变点数不改变总时长。呼吸周期为 1.6 秒，按播放时间计算，暂停冻结、seek 即时更新，并在逐点消退开始前平滑恢复正常大小和亮度；减少动画或关闭 `TickerMode` 时保持静态。
 
-圆点出现时独占播放焦点，所有歌词使用非焦点样式，包括仍在退出动画中的上一句。Controller 的激活行和播放时间保持原样；视图此时的 `activeIndex` 为 -1。正文开始后恢复该句的激活样式。滚动模式仅在显示区间内为圆点留出行高，隐藏后不占位；沿用歌词滚动与排版过渡，跟随到 `activeAnchor`，并与下一句共用行位移与波浪动画。水平位置沿用 `contentAlignment` 和方向性边距。单行模式以圆点暂时替换歌词，不显示 `emptyBuilder`。手动浏览时圆点随歌词滚动，恢复跟随后回到锚点。
+圆点出现时独占播放焦点，所有歌词使用非焦点样式，包括仍在退出动画中的上一句。Controller 的激活行和播放时间保持原样；视图此时的 `activeIndex` 为 -1。正文开始后恢复该句的激活样式。滚动模式仅在显示区间内为圆点留出行高，隐藏后不占位；沿用歌词滚动与排版过渡，跟随到 `activeAnchor`，并与下一句共用行位移与波浪动画。水平位置沿用 `contentAlignment` 和方向性边距。单行模式启用空间运镜时，圆点出现在下一句预览上方，其他单行预设只显示圆点。两种情况都不显示 `emptyBuilder`。手动浏览时圆点随歌词滚动，恢复跟随后回到锚点。
 
 空白检测使用歌词时间轴。从 0 到第一条非空歌词可形成前奏。间奏从有效的 `LyricLine.end` 与已知词尾中较晚的时间开始，原始行时间保持不变。倒计时与高亮按同一顺序推算缺失的词尾，依次尝试紧邻的下一个词起点、当前行尾和跳过同起点行后的下一行起点。仅采用晚于这个词起点的时间，均无效时该词在起点即结束。普通 LRC 需用空白条目标记间奏。重叠或同时间戳的歌词要等所有已知演唱时段结束。纯空白文档和最后一句之后不倒计时。
 
@@ -206,6 +241,128 @@ final preset = LyricPresets.appleMusic.copyWith(
 );
 ```
 
+### 3D 变换
+
+单句模式下，`cylinderCurvature` 让主句、折行和译文一起翻转。静止时文字保持平整。`lineSpacing` 控制交接时的留白，`lineTransition` 控制速度。选择 `none`、雾光或空间运镜时跳过滚筒切句。
+
+```dart
+const reel = LyricPreset.configured(
+  LyricPreset(
+    displayMode: LyricDisplayMode.activeLine,
+    layoutMode: LyricLayoutMode.fixed,
+    lineSpacing: 32,
+    lineTransition: LyricLineTransition(
+      enterDuration: Duration(milliseconds: 440),
+      exitDuration: Duration(milliseconds: 440),
+      enterCurve: Curves.easeInOut,
+      exitCurve: Curves.easeInOut,
+    ),
+  ),
+  edgeTransform: LyricEdgeTransform(cylinderCurvature: 1),
+);
+```
+
+滚动模式下，歌词、译文和倒计时共用一个筒面。自动跟随时 `activeAnchor` 正对读者，手动浏览时改用 `selectionAnchor`。曲率为 1 时筒的直径等于视图高度。上下边缘的字高和行距随曲面压缩，文字宽度保持不变。列表还可叠加逐行变换和整体侧倾。
+
+| 参数 | 默认值 | 范围 | 方向和效果 |
+| --- | --- | --- | --- |
+| `cylinderCurvature` | 0 | 0 到 2 | 0 关闭滚筒。正值控制单句翻转时的纵向压缩，在列表中表示视图高度与筒直径之比 |
+| `rotateX` | 0° | −75° 到 75° | 绕水平轴翻转。正值让远离锚点的一边向后翻，负值让它向前翻 |
+| `rotateY` | 0° | −60° 到 60° | 整体左右倾斜。正值左近右远，负值右近左远 |
+| `rotateZ` | 0° | −30° 到 30° | 逐行在平面内旋转。正值让锚点下方的行顺时针转，上方逆时针转，负值相反 |
+| `rotateFade` | `false` | `true` 或 `false` | 让顶部和底部渐隐随每行的 `rotateZ` 旋转 |
+| `offsetX` | 0 | 任意有限的逻辑像素值 | 上下各行同向横移，负值向左，正值向右。偏移过大可能让文字超出视图 |
+| `scale` | 1 | 0.5 到 1 | 等比缩放，0.8 表示缩至原尺寸的 80% |
+
+以向下为正，令 `t = clamp(2 × 行到锚点的垂直距离 / 视图高度, -1, 1)`。`rotateX` 和 `rotateZ` 乘以 `t`，横移乘以 `t²`，缩放按 `|t|` 从 1 线性变化到 `scale`。Studio 的「3D 曲面」使用 `const LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68)`。锚点下方四分之一视图高度处的行顺时针转 6.5°、左移 7 个逻辑像素、缩至 84%。
+
+```dart
+// 只让外侧边缘向后翻。
+final tilt = LyricPresets.aurora.withOptions(
+  edgeTransform: const LyricEdgeTransform(rotateX: 30),
+);
+// 叠加横移，保持原来的翻转角度。
+final arc = tilt.withOptions(
+  edgeTransform: tilt.edgeTransform.copyWith(offsetX: -16),
+);
+```
+
+`edgeTransform.mirrored()` 返回左右镜像的配置，只反转 `rotateY`、`rotateZ` 和 `offsetX` 的符号。传入 `const LyricEdgeTransform()` 可恢复默认值，此时 `isIdentity` 为 true。
+
+只有滚动模式且 `edgeTransform.isIdentity` 为 false 时，`preset.hasPerspective` 才为 true。单句滚筒的 `hasPerspective` 仍为 false。`MediaQueryData.disableAnimations` 为 true 时，两种模式都跳过 3D 变换，保留预设值。
+
+### LyricCamera
+
+单句模式下启用 `LyricCamera.spatial()` 后，歌词、译文和线条共用镜头。`preset.hasCamera` 为 true 时，镜头接管切句。设置 `showLines: false` 仅隐藏线条，设置 `camera: const LyricCamera.none()` 则恢复原来的切句动画。
+
+```dart
+final spatial = LyricPresets.cinema.withOptions(
+  camera: const LyricCamera.spatial(),
+);
+final textOnly = spatial.withOptions(
+  camera: spatial.camera.copyWith(showLines: false),
+);
+final styled = spatial.withOptions(
+  camera: spatial.camera.copyWith(
+    lineColor: const Color(0xFF90E9EE),
+    lineWidthFactor: 1.5,
+    lineOpacity: .7,
+    showLineLights: false,
+  ),
+);
+```
+
+| 线条参数 | 默认值 | 效果 |
+| --- | --- | --- |
+| `lineColor` | `null` | 跟随当前句的文字颜色和透明度。指定颜色后可用 `copyWith(clearLineColor: true)` 恢复跟随 |
+| `lineWidthFactor` | `1` | 在远近透视计算后按倍率调整线宽，取有限正数 |
+| `lineOpacity` | `1` | 线条和光点的不透明度倍率，范围 0 到 1，与颜色的透明度相乘 |
+| `showLineLights` | `true` | 显示近处线条上的发光点 |
+
+镜头根据 `controller.effectivePosition` 和歌词时间戳连续推近、拉远、横移或升降。下一句从歌词区边缘进入，到达时间戳时两句同时可见，随后上一句从另一侧移出。视图只在边缘裁剪，保留整句的不透明度以及逐字高亮。当前句和译文保持完整，背景线条仍可铺满屏幕。
+
+没有倒计时时，首句或空行后的歌词从右侧移入，入场最多用 500 毫秒，且不超过这一句时长的三分之一。片头最初 300 毫秒内连续结束的极短署名共用开场画面。短句切换时，两句会靠得更近。前后任一句的显示时间不足 300 毫秒，或中间有空行、倒计时时，视图会跳过双句切换。
+
+空间预设默认在行结束时间和逐字结束时间中较晚的时刻开始退场。如果两者都没有，例如普通 LRC，则在末句开始 4 秒后或尾部第一个空行时间戳处开始退场，取较早者。歌词和译文用 750 毫秒向左移出，尾奏期间线条继续跟随播放进度。退场期间控制器可按时间戳进入空行，点击仍指向画面上可见的歌词。
+
+使用 `spatial.withOptions(holdLastLine: true)` 可以跳过末句退场。镜头和线条继续运动，文字和译文留在画面中。
+
+接入 `LyricProgressSource` 时，线条与光点在首次播放前隐藏，拖动进度条也不会触发进场。开始播放后，线条用 700 毫秒依次向两端展开。暂停或缓冲时，歌词、线条和光点停在当前帧。暂停时临时隐藏页面或拖入倒计时，返回后会保留线条的展开进度。恢复播放会从暂停时的进度继续展开。
+
+`isAdvancing` 为 false 时，视图无法区分暂停和自然播完。收到播放器的结束事件后，可像[示例播放器](../example/lib/spatial_player.dart)一样临时将 `camera.showLines` 设为 false，让线条用 500 毫秒收起。切换布局时，给两种布局中交替出现的 `LyricView` 使用同一个 `GlobalKey` 和控制器，即可保留动画进度。并排展示的视图需要各自独立的键。
+
+仅用 `setPosition` 手动更新时间时，视图没有播放状态信号。零进度隐藏线条，之后跟随歌词的入场进度绘制，同一时刻的画面保持一致。
+
+前奏和间奏[倒计时](#lyriccountdown)期间，圆点显示在下一句上方，与歌词和译文一起随镜头移动。背景线条继续运动。圆点的光晕按设定的方向逐个变暗，整组圆点在开唱前最多用 240 毫秒淡出。到达歌词时间戳时，下一句在原位开始高亮。关闭 `showLines` 或 `showLineLights` 不影响倒计时。
+
+系统开启「减少动态效果」时，视图跳过运镜，圆点在下一句上方按原节奏变暗。如果圆点、歌词和译文超过上下内边距之间的可用高度，视图会等比缩小整组内容，点击区域同步调整。
+
+要让线条铺满屏幕，把背景放在 `LyricView` 下方，再用 `sceneBuilder` 布局播放器。线条绘制在 builder 返回的内容下方，所以请让需要透出线条的区域保持透明。
+
+```dart
+Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
+  backgroundColor: const Color(0xFF081325),
+  body: LyricView(
+    controller: controller,
+    preset: LyricPresets.cinema.withOptions(
+      camera: const LyricCamera.spatial(),
+    ),
+    sceneBuilder: (context, lyrics) => SafeArea(
+      child: Column(
+        children: [
+          Expanded(child: lyrics),
+          controls,
+        ],
+      ),
+    ),
+  ),
+);
+```
+
+在 builder 中只放一次传入的 `lyrics`，并给它有限的宽高。上例用 `Column` 将歌词、译文、倒计时和手势都限制在控件上方。
+
+要让歌词与线条一起移到屏幕边缘，可像[沉浸播放器](../example/lib/spatial_player.dart)一样用 `StackFit.expand` 将控件叠在歌词之上。空间模式下，`LyricPreset.padding` 的上下内边距为控件预留阅读空间，`activeAnchor` 相对于剩余高度计算。切句时，相邻歌词仍可穿过内边距，直到视口边缘才被裁剪。
+
 ### 独立切句预设
 
 `LyricLineTransitions` 提供可直接复用的 `const LyricLineTransition`。
@@ -223,15 +380,16 @@ final preset = LyricPresets.appleMusic.copyWith(
 | `drift` | 余韵漂移 | 缓慢斜向运动，退出方向反转 |
 | `focus` | 雾化交叠（列表） | 略大的邻行缩小至正常尺寸并对焦，其他行保持可读 |
 | `cinematic` | 雾化交叠（单行） | 新句由远及近，旧句缩小淡出。焦点先于淡入淡出完成交接，默认入场 440 毫秒、退场 400 毫秒 |
+| `mist` | [雾光](#雾光切句) | 单句随播放时间对焦、回正并淡出，列表只淡化和模糊邻行 |
 
 基础选项为 `none`、`classic`、`fade`、`scale`、`slide`、`blur`、`slideFade` 和
-`appleMusic`。Studio 共展示 17 个选项。选择雾化交叠后，切换到多行列表会使用
+`appleMusic`。Studio 共展示 18 个选项。选择雾化交叠后，切换到多行列表会使用
 `focus`，切回单行会使用 `cinematic`。预览和导出都保留与切换前默认值不同的时长和曲线。
 直接使用库时，`cinematic` 适合 `activeLine`，其失活透明度为 0。
 
 内置预设的默认切句动画为苔原 → `rise`，极光 → `orbit`，Apple Music → `appleMusic`，
-瀑布 → `step`，跃动 → `spring`，浮游 → `drift`，银幕 → `cinematic`。
-Studio 的[四种示例样式](../example/lib/demo_presets.dart)「字刊」「霓虹」「来信」「频率」分别使用 `paper`、`zoom`、`pendulum`、`step`。
+瀑布 → `step`，跃动 → `spring`，浮游 → `drift`，银幕 → `cinematic`，雾光 → `mist`。
+Studio 中的「字刊」「霓虹」「来信」「频率」分别使用 `paper`、`zoom`、`pendulum`、`step`。
 
 效果值定义失活状态；激活目标是 offset=0、scale=1、opacity=1、blurSigma=0。组合位移相加、缩放及透明度相乘、模糊按 `sqrt(sum(sigma²))` 合并。`effects` 列表应使用 const 或不可变列表。坐标先围绕内容对齐点缩放，再位移；透明度和局部模糊作用于主句、翻译组成的整行离屏层，sigma 使用行局部像素并随行缩放。距离模糊也按方差与行过渡模糊合并。颜色和高亮权重由 `activity`（0…1）插值。默认 `LyricLineTransition()` 保留双样式的尺寸过渡；`none()` 立即切换。用 `lineTransition.copyWith(...)` 调整时长/曲线可保留已有组合和回调。
 
@@ -257,13 +415,44 @@ final custom = LyricLineTransition.custom((context) {
 
 连续切句从当前视觉状态重新定向，退场逐字进度冻结在上次采样的位置。没有 seek 原因字段，因此所有播放索引变化使用同一策略，不猜测是否为自然播放或播放器 seek。点击调用业务回调，可触发行波浪；恢复跟随和主动定位复用同一滚动策略。超过 jumpScrollThreshold 时清除残留行间位移，直接定位。双样式模式保留两套字体的折行/行高变化；要求长句切换时完全保持段落几何时使用 fixed。
 
-`activeLine` 使用带淡出的效果（失活 opacity < 1）或自定义回调时，每行从自身开始退场时计时，经过 `exitDuration` 后释放段落。连续切句不会延长其他行的退场时间。例如从第 0 行快速切到第 1 行再切到第 2 行，第 0 行的退场回调仍保留 `previousActiveIndex == 0` 和 `activeIndex == 1`，进度继续推进。要获取最新播放行，请读取 `controller.activeLineIndex`。
+除空间运镜和雾光切句外，`activeLine` 使用带淡出的效果（失活 opacity < 1）或自定义回调时，每行从自身开始退场时计时，经过 `exitDuration` 后释放段落。连续切句不会延长其他行的退场时间。例如从第 0 行快速切到第 1 行再切到第 2 行，第 0 行的退场回调仍保留 `previousActiveIndex == 0` 和 `activeIndex == 1`，进度继续推进。要获取最新播放行，请读取 `controller.activeLineIndex`。
 
 退场中切回旧句，会复用段落并从当前视觉状态重新入场。倒计时出现时会结束所有旧句的退场动画，倒计时结束后只显示新句。Cinema 默认使用交叉淡出，退场完成后只保留当前条目。
 
-开启 `MediaQueryData.disableAnimations` 或关闭 `TickerMode` 会收敛动画，悬浮时钟停止；暂停播放器不会停止悬浮。上弹使用播放时间，悬浮使用本视图时钟，两者不推动播放。
+开启 `MediaQueryData.disableAnimations` 或关闭 `TickerMode` 会收敛动画，悬浮时钟停止；上弹和雾光单句模式的悬浮使用播放时间，暂停时定格。其他悬浮使用视图时钟，暂停播放后仍可继续。
 
 未启用逐字效果时不建立字素缓存；字词/字素分片按需复用已排版段落。普通帧不重新测量文字。CPU picture recording benchmark 不能验证 GPU 模糊、离屏层或悬浮合成的开销，实际设备仍需 profile。
+
+### 保留末句
+
+单句模式下，开启 `holdLastLine` 后，即使末句已唱完或播放器经过了末尾的空时间戳，视图仍显示最后一句可见歌词。中间的空行和间奏倒计时照常生效。逐字高亮使用原始时间，`controller.activeLineIndex` 仍可进入空行。共用控制器的多个视图可以各自设置此选项。
+
+播放器负责通知歌曲播完。暂停、缓冲和自然播完都可能使 `isAdvancing` 变成 false。接入时请根据播放器的完成事件隐藏歌词，或像 [Studio](../example/lib/spatial_player.dart) 一样在播完后用 900 毫秒淡出。仅调用 `setPosition` 时，末句会一直保留到回拖、切歌或清空歌词。
+
+### 雾光切句
+
+将 `LyricView` 的 `preset` 设为 `LyricPresets.mist` 即可使用。普通 LRC 只需逐行时间戳。暂停时动画定格，跳转时直接显示目标时间对应的画面。
+
+默认情况下，旧句在下一句开始前的 250 毫秒内虚化淡出。新句从自己的时间戳开始显现，约 420 毫秒后清晰，折行后的文字在入场的 780 毫秒内逐渐回正。短句会自动缩短过渡时间。播放开始时已经生效的首句直接清晰显示。
+
+各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。预设使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将振幅设为 0 或用 `LyricPresets.mist.copyWith(wordEffects: const LyricWordEffects())` 可单独关闭悬浮。
+
+遇到间奏倒计时，旧句会在圆点出现前淡出。雾光默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。使用 `LyricPresets.mist.withOptions(holdLastLine: false)` 可让末句在结束前淡出，普通 LRC 可在末尾补一个空时间戳指定退场时机。
+
+下面的示例开启译文显示，并缩短入场和退场时间。主句和译文过高时会一起缩小，保留上下 `padding`。
+
+```dart
+final mist = LyricPresets.mist.withOptions(showTranslation: true).copyWith(
+  lineTransition: LyricLineTransitions.mist.copyWith(
+    enterDuration: const Duration(milliseconds: 600),
+    exitDuration: const Duration(milliseconds: 180),
+  ),
+);
+```
+
+开启逐字高亮或上弹后，入场时跳过分行倾斜，保留淡化、对焦和已配置的悬浮。在 `scrollable` 模式下，`LyricLineTransitions.mist` 只改变透明度和模糊程度。单句模式下启用[空间运镜](#lyriccamera)时由镜头接管切句。
+
+系统开启「减少动态效果」时会跳过雾光切句。Studio 的[云雾背景和进度条光束](../example/lib/mist_backdrop.dart)由示例应用绘制，此时背景静止，光束隐藏。
 
 ## Builder 上下文
 

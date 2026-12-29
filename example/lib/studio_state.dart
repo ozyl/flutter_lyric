@@ -7,12 +7,16 @@ import 'demo_presets.dart';
 
 enum PresetFilter {
   all,
+  immersive,
+  threeD,
   singleLine,
   scrolling;
 
   // Use the original effects so a card stays put while its draft changes.
   bool matches(DemoPreset item) => switch (this) {
     all => true,
+    immersive => item.supportsImmersive(item.preset),
+    threeD => !item.preset.edgeTransform.isIdentity,
     singleLine => item.preset.displayMode == LyricDisplayMode.activeLine,
     scrolling => item.preset.displayMode == LyricDisplayMode.scrollable,
   };
@@ -61,6 +65,13 @@ class StudioState extends ChangeNotifier {
     if (_filter == value) return;
     _filter = value;
     notifyListeners();
+  }
+
+  // Keep the preview width fixed while a signed slider passes through zero.
+  bool get showArtwork {
+    final start = _gestureStart?.preset ?? preset;
+    return start.displayMode == LyricDisplayMode.scrollable &&
+        (selected.preset.hasPerspective || start.hasPerspective);
   }
 
   bool isModified(DemoPreset item) {

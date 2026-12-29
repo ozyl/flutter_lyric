@@ -1,3 +1,9 @@
+## [Unreleased]
+
+* Add Mist, playback-driven spatial lyrics, curved scrolling lists and single-line rolls. Each view can hide translations or keep the final lyric through the outro.
+* Configure these effects with `LyricPreset.configured` or `withOptions`. Existing `implements` classes and `copyWith` overrides keep the 4.2 interface. See the [migration guide](doc/migration.md#spatial-presets-after-420-unreleased).
+* Add nine styles to Lyric Studio, including immersive previews, adjustable 3D layouts and Dart export.
+
 ## [4.2.0]
 
 * Expand automatic lyric detection from three formats to nine, with optional TTML support for Apple Music and AMLL.

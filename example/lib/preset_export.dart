@@ -27,11 +27,13 @@ const _transitions = <String, LyricLineTransition>{
   'drift': LyricLineTransitions.drift,
   'focus': LyricLineTransitions.focus,
   'cinematic': LyricLineTransitions.cinematic,
+  'mist': LyricLineTransitions.mist,
 };
 
 const _curves = <String, Curve>{
   'linear': Curves.linear,
   'easeIn': Curves.easeIn,
+  'easeInOut': Curves.easeInOut,
   'easeOut': Curves.easeOut,
   'easeOutCubic': Curves.easeOutCubic,
   'easeInCubic': Curves.easeInCubic,
@@ -254,20 +256,35 @@ String _export(DemoPreset demo, LyricPreset preset, bool chinese) {
     );
   }
 
-  final expression = fields.isEmpty
-      ? 'LyricPresets.$name'
-      : 'LyricPresets.$name.copyWith(\n${fields.join('\n')}\n)';
+  final options = <String>[
+    if (preset.holdLastLine != base.holdLastLine)
+      '  holdLastLine: ${preset.holdLastLine},',
+    if (preset.showTranslation != base.showTranslation)
+      '  showTranslation: ${preset.showTranslation},',
+    if (preset.camera != base.camera) '  camera: ${_camera(preset.camera)},',
+    if (preset.edgeTransform != base.edgeTransform)
+      '  edgeTransform: ${_edgeTransform(preset.edgeTransform)},',
+  ];
+  final expression = [
+    'LyricPresets.$name',
+    if (fields.isNotEmpty) '.copyWith(\n${fields.join('\n')}\n)',
+    if (options.isNotEmpty) '.withOptions(\n${options.join('\n')}\n)',
+  ].join();
   final usesFlutterTypes = RegExp(
     r'\b(TextStyle|TextAlign|EdgeInsets|LinearGradient|Color|Alignment|AlignmentDirectional|Curves|FontWeight|FontStyle|TileMode)\b',
   ).hasMatch(expression);
   final flutterImport = usesFlutterTypes
       ? "import 'package:flutter/material.dart';\n"
       : '';
+  final vinyl = demo.isVinyl
+      ? '\n// ${chinese ? '要显示唱片，请复制并导入' : 'For the spinning record, copy and import'} example/lib/vinyl_record.dart\n'
+            '// VinylStage(controller: lyricController, preset: lyricPreset, coverAsset: coverAsset)\n'
+      : '';
   return "${flutterImport}import 'package:flutter_lyric/flutter_lyric.dart';\n\n"
       '// ${chinese ? demo.name.zh : demo.name.en}\n'
       'final lyricPreset = $expression;\n\n'
       '// ${chinese ? '在播放器的 build 方法中使用' : 'Use in the player widget build method'}\n'
-      '// LyricView(controller: lyricController, preset: lyricPreset)\n';
+      '// LyricView(controller: lyricController, preset: lyricPreset)\n$vinyl';
 }
 
 String _duration(Duration value) => value.inMicroseconds % 1000 == 0
@@ -330,6 +347,34 @@ String _string(String value) => jsonEncode(value).replaceAll(r'$', r'\$');
 String _anchor(LyricAnchor v) =>
     'const LyricAnchor.${v.isFraction ? 'fraction' : 'pixels'}('
     '${v.position}, target: ${v.target})';
+
+String _camera(LyricCamera value) {
+  if (!value.enabled) return 'const LyricCamera.none()';
+  final fields = <String>[
+    if (!value.showLines) 'showLines: false',
+    if (value.lineColor != null) 'lineColor: ${_color(value.lineColor!)}',
+    if (value.lineWidthFactor != 1) 'lineWidthFactor: ${value.lineWidthFactor}',
+    if (value.lineOpacity != 1) 'lineOpacity: ${value.lineOpacity}',
+    if (!value.showLineLights) 'showLineLights: false',
+  ];
+  // Colors with fractional channels need a runtime withValues call.
+  final prefix = value.lineColor == null ? 'const ' : '';
+  return '${prefix}LyricCamera.spatial(${fields.join(', ')})';
+}
+
+String _edgeTransform(LyricEdgeTransform value) {
+  final fields = <String>[
+    if (value.cylinderCurvature != 0)
+      'cylinderCurvature: ${value.cylinderCurvature}',
+    if (value.rotateX != 0) 'rotateX: ${value.rotateX}',
+    if (value.rotateY != 0) 'rotateY: ${value.rotateY}',
+    if (value.rotateZ != 0) 'rotateZ: ${value.rotateZ}',
+    if (value.rotateFade) 'rotateFade: true',
+    if (value.offsetX != 0) 'offsetX: ${value.offsetX}',
+    if (value.scale != 1) 'scale: ${value.scale}',
+  ];
+  return 'const LyricEdgeTransform(${fields.join(', ')})';
+}
 
 String _highlight(LyricHighlight value) {
   if (!value.enabled) return 'const LyricHighlight.none()';

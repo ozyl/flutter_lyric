@@ -12,11 +12,13 @@ class DemoSong {
     required this.title,
     required this.artist,
     required this.assetPrefix,
+    this.coverAsset,
   });
 
   final String title;
   final StudioText artist;
   final String assetPrefix;
+  final String? coverAsset;
 
   String get audioAsset => '$assetPrefix.mp3';
 

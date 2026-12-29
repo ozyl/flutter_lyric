@@ -6,6 +6,18 @@ import 'package:flutter_lyric_example/lyric_sizing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Mist fits six full-width characters on portrait phones', () {
+    for (final width in [320.0, 390.0, 430.0]) {
+      final fitted = fitLyricText(
+        LyricPresets.mist,
+        Size(width, 560),
+        mist: true,
+      );
+      final available = width - fitted.padding.horizontal;
+      expect((available / fitted.activeTextStyle.fontSize!).floor(), 6);
+    }
+  });
+
   test('narrow or short lyric panes keep the original sizes', () {
     for (final size in const [
       Size(390, 844),

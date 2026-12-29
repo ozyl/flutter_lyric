@@ -1,24 +1,35 @@
 // @dart=3.8
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
 import 'demo_songs.dart';
+import 'mist_backdrop.dart';
 import 'player_track.dart';
 import 'studio_localizations.dart';
 
-/// Style the host's transport without rebuilding the lyric stage on each tick.
+/// Style the host's existing transport without subscribing the lyric stage
+/// to the audio position stream. Only immersive Mist needs the beam clock.
 class PlayerPanel extends InheritedWidget {
   const PlayerPanel({
     super.key,
     required this.demo,
+    required this.jade,
     required this.compact,
+    this.underCover = false,
+    this.immersiveController,
     required super.child,
   });
 
   final DemoPreset demo;
+  final bool jade;
   final bool compact;
+  final bool underCover;
+  final LyricController? immersiveController;
 
   EdgeInsets get padding {
+    if (immersiveController != null || underCover) return EdgeInsets.zero;
     return compact
         ? const EdgeInsets.fromLTRB(16, 6, 16, 10)
         : const EdgeInsets.fromLTRB(24, 14, 24, 20);
@@ -26,7 +37,11 @@ class PlayerPanel extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PlayerPanel oldWidget) =>
-      oldWidget.demo != demo || oldWidget.compact != compact;
+      oldWidget.demo != demo ||
+      oldWidget.jade != jade ||
+      oldWidget.compact != compact ||
+      oldWidget.underCover != underCover ||
+      oldWidget.immersiveController != immersiveController;
 }
 
 class PlaybackControls extends StatefulWidget {
@@ -51,6 +66,29 @@ class PlaybackControls extends StatefulWidget {
   final ValueChanged<Duration> onSeek;
   final VoidCallback? onRetry;
   final DemoSong song;
+
+  static const immersiveInset = 24.0;
+
+  static bool singleRow(double width, {required bool compact}) =>
+      width >= (compact ? 330 : 480);
+
+  // The camera fills the stage. Reserve the scaled song title and artist,
+  // a progress (or retry) row and, on phones, a separate row of buttons.
+  static double cameraInset(
+    BuildContext context,
+    double width, {
+    required bool compact,
+  }) {
+    final scale = MediaQuery.textScalerOf(context);
+    final title = scale.scale(compact ? 14 : 18);
+    final artist = scale.scale(compact ? 11 : 12);
+    final song = math.max(kMinInteractiveDimension, (title + artist) * 1.2 + 3);
+    final gap = compact ? 0.0 : 6.0;
+    final buttons = singleRow(width, compact: compact)
+        ? 0.0
+        : (compact ? 48.0 : 56.0) + gap;
+    return song + gap + kMinInteractiveDimension + buttons + 8;
+  }
 
   @override
   State<PlaybackControls> createState() => _PlaybackControlsState();
@@ -77,12 +115,14 @@ class _PlaybackControlsState extends State<PlaybackControls> {
   Widget build(BuildContext context) {
     final panel = context.dependOnInheritedWidgetOfExactType<PlayerPanel>();
     final demo = panel?.demo ?? demoPresets.first;
+    final underCover = panel?.underCover ?? false;
+    final immersive = panel?.immersiveController != null;
     final compact = panel?.compact ?? false;
-    final accent = demo.accent;
+    final accent = panel?.jade == true ? mistJade : demo.accent;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: panel == null ? demo.background.last : null,
-        gradient: panel == null
+        gradient: panel == null || immersive || underCover
             ? null
             : const LinearGradient(
                 begin: Alignment.topCenter,
@@ -97,15 +137,21 @@ class _PlaybackControlsState extends State<PlaybackControls> {
           child: Align(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 820),
+              constraints: BoxConstraints(maxWidth: underCover ? 320 : 820),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= (compact ? 330 : 480);
+                  final wide =
+                      !underCover &&
+                      PlaybackControls.singleRow(
+                        constraints.maxWidth,
+                        compact: compact,
+                      );
                   final song = _songDetails(
                     demo,
                     accent,
                     wide: wide,
                     compact: compact,
+                    underCover: underCover,
                   );
                   final transport = _transport(
                     demo,
@@ -114,7 +160,13 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                     compact: compact,
                   );
                   final progress = widget.error == null
-                      ? _progress(demo, accent, wide: wide, compact: compact)
+                      ? _progress(
+                          demo,
+                          accent,
+                          panel,
+                          wide: wide,
+                          compact: compact,
+                        )
                       : _error(accent, wide: wide);
                   return Column(
                     mainAxisSize: MainAxisSize.min,
@@ -144,9 +196,12 @@ class _PlaybackControlsState extends State<PlaybackControls> {
     Color accent, {
     required bool wide,
     required bool compact,
+    required bool underCover,
   }) {
-    final art = demo.player.art;
-    final align = wide || art != PlayerArt.none
+    final art = underCover ? PlayerArt.none : demo.player.art;
+    final align = underCover
+        ? TextAlign.center
+        : wide || art != PlayerArt.none
         ? TextAlign.start
         : demo.preset.textAlign;
     final centered = align == TextAlign.center;
@@ -319,12 +374,16 @@ class _PlaybackControlsState extends State<PlaybackControls> {
 
   Widget _progress(
     DemoPreset demo,
-    Color accent, {
+    Color accent,
+    PlayerPanel? panel, {
     required bool wide,
     required bool compact,
   }) {
     final track = demo.player.track;
     final fine = track == ProgressTrack.fine;
+    final beamController = panel?.jade == true
+        ? panel?.immersiveController
+        : null;
     final gradient = demo.preset.highlight.gradient;
     const trackInset = 6.0;
     final height = compact || wide ? 32.0 : 40.0;
@@ -347,7 +406,9 @@ class _PlaybackControlsState extends State<PlaybackControls> {
         data: SliderTheme.of(context).copyWith(
           trackHeight: fine ? 1.5 : 4,
           trackShape: PlayerTrack(track, gradient),
-          activeTrackColor: accent,
+          activeTrackColor: demo.isMist
+              ? accent.withValues(alpha: .66)
+              : accent,
           inactiveTrackColor: Colors.white24,
           thumbColor: gradient?.colors.last ?? accent,
           thumbShape: RoundSliderThumbShape(
@@ -376,15 +437,45 @@ class _PlaybackControlsState extends State<PlaybackControls> {
         ),
       ),
     );
-    return Row(
-      // Keep the active gesture on this row when the transport moves beside
-      // the song title at the wide layout breakpoint.
+    if (!demo.isMist) {
+      return Row(
+        key: const ValueKey('playback-progress'),
+        spacing: 6,
+        children: [
+          time,
+          Expanded(child: slider),
+          total,
+        ],
+      );
+    }
+    return Column(
       key: const ValueKey('playback-progress'),
-      spacing: 6,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        time,
-        Expanded(child: slider),
-        total,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (_ready && beamController != null)
+              Positioned(
+                left: -PlaybackControls.immersiveInset,
+                right: -PlaybackControls.immersiveInset,
+                bottom: height / 2,
+                height: MediaQuery.sizeOf(context).height * .58,
+                child: MistBeam(
+                  controller: beamController,
+                  jade: true,
+                  duration: widget.duration,
+                  trackInset: trackInset + PlaybackControls.immersiveInset,
+                  fraction: _drag == null ? null : _position / _max,
+                ),
+              ),
+            slider,
+          ],
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [time, total],
+        ),
       ],
     );
   }

@@ -2,13 +2,17 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'mist_backdrop.dart';
+import 'spatial_backdrops.dart';
 import 'studio_localizations.dart';
+
+const mistJade = Color(0xFFBCFFF5);
 
 enum PlayerArt { cover, disc, none }
 
 enum PlayButton { plain, solid, outline, tile, glow }
 
-enum ProgressTrack { smooth, fine, blocks, pulse }
+enum ProgressTrack { smooth, fine, dial, blocks, pulse }
 
 /// Visual choices for the example's player. The title and progress colors
 /// also use the preset's typography, accent and lyric highlight gradient.
@@ -26,9 +30,11 @@ class DemoPreset {
     required this.id,
     required this.name,
     this.libraryName,
+    this.caption,
     required this.accent,
     required this.background,
     required this.player,
+    this.backdrop,
     required this.preset,
   });
   final String id;
@@ -36,11 +42,103 @@ class DemoPreset {
 
   /// Field on [LyricPresets], or null for Studio-only configurations.
   final String? libraryName;
+  final StudioText? caption;
   final Color accent;
   final List<Color> background;
   final PlayerStyle player;
+
+  /// Optional scenery shared by the gallery, preview and immersive player.
+  final Widget? backdrop;
   final LyricPreset preset;
+
+  bool get isMist => libraryName == 'mist';
+  bool get isVinyl => id == 'vinyl';
+
+  bool supportsImmersive(LyricPreset value) =>
+      value.hasCamera ||
+      (isMist && value.displayMode == LyricDisplayMode.activeLine);
+
+  // Keep the scene in sync with the editable text color, including undo,
+  // comparison and reset. Changing opacity alone preserves the palette.
+  bool usesJade(LyricPreset draft) =>
+      isMist && draft.activeTextStyle.color?.withValues(alpha: 1) == mistJade;
 }
+
+const curved3DPreset = LyricPreset.configured(
+  LyricPreset(
+    countdown: LyricCountdown(
+      dotSize: 8,
+      dotSpacing: 10,
+      height: 28,
+      spacing: 24,
+      color: Color(0xFFF6EFFF),
+      breathDuration: Duration(milliseconds: 1600),
+    ),
+    layoutMode: LyricLayoutMode.fixed,
+    textStyle: TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.w500,
+      height: 1.3,
+      color: Color(0xC3EBE6FF),
+    ),
+    activeTextStyle: TextStyle(color: Color(0xE6F6EFFF)),
+    translationTextStyle: TextStyle(
+      fontSize: 14,
+      height: 1.35,
+      color: Color(0xC9E3DDF7),
+    ),
+    textAlign: TextAlign.start,
+    contentAlignment: LyricContentAlignment.start,
+    padding: EdgeInsets.symmetric(horizontal: 40),
+    lineSpacing: 24,
+    translationSpacing: 4,
+    activeAnchor: LyricAnchor.fraction(.48),
+    selectionAnchor: LyricAnchor.fraction(.48),
+    highlight: LyricHighlight.solid(Color(0xFFF6EFFF), tailFadeWidth: 18),
+    edgeFade: LyricEdgeFade.fraction(top: .42, bottom: .46),
+    scrollAnimation: LyricScrollAnimation.fixed(
+      duration: Duration(milliseconds: 540),
+      curve: Curves.easeOutCubic,
+    ),
+    lineTransition: LyricLineTransitions.fade,
+    jumpScrollThreshold: 1,
+  ),
+  edgeTransform: LyricEdgeTransform(rotateZ: 13, offsetX: -28, scale: .68),
+);
+
+const spatialPreset = LyricPreset.configured(
+  LyricPreset(
+    displayMode: LyricDisplayMode.activeLine,
+    countdown: LyricCountdown(
+      dotSize: 6,
+      dotSpacing: 12,
+      height: 32,
+      spacing: 0,
+      color: Color(0xFFFFFFFF),
+      breathDuration: Duration(milliseconds: 1600),
+    ),
+    textStyle: TextStyle(fontSize: 14, color: Color(0xB3FFFFFF)),
+    activeTextStyle: TextStyle(
+      fontSize: 32,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 1.2,
+      height: 1.35,
+      color: Color(0xCCFFFFFF),
+    ),
+    translationTextStyle: TextStyle(fontSize: 14, color: Color(0xB3FFFFFF)),
+    padding: EdgeInsets.symmetric(horizontal: 28),
+    lineSpacing: 0,
+    translationSpacing: 12,
+    highlight: LyricHighlight.solid(Color(0xFFFFFFFF), tailFadeWidth: 24),
+    edgeFade: LyricEdgeFade.none(),
+    scrollAnimation: LyricScrollAnimation.none(),
+    lineTransition: LyricLineTransition.none(),
+    interactive: false,
+    selectionSnapMode: LyricSelectionSnapMode.none,
+    resumeDelay: null,
+  ),
+  camera: LyricCamera.spatial(),
+);
 
 LyricPreset _style({
   double size = 23,
@@ -109,6 +207,356 @@ final demoPresets = <DemoPreset>[
     accent: const Color(0xFFFFCCD5),
     background: const [Color(0xFF603B46), Color(0xFF251E29)],
     preset: LyricPresets.appleMusic,
+  ),
+  DemoPreset(
+    id: 'prism',
+    name: const StudioText('Prism', '棱镜'),
+    caption: const StudioText('Camera · Refraction', '运镜 · 折射光束'),
+    player: const PlayerStyle(PlayerArt.cover, PlayButton.tile),
+    accent: const Color(0xFF94F7FF),
+    background: const [Color(0xFF364FAD), Color(0xFF100F2B)],
+    backdrop: prismBackdrop,
+    preset: spatialPreset
+        .withOptions(
+          camera: const LyricCamera.spatial(
+            lineColor: Color(0xFF91ECFF),
+            lineWidthFactor: 1.65,
+            lineOpacity: .72,
+            showLineLights: false,
+          ),
+        )
+        .copyWith(
+          textAlign: TextAlign.start,
+          contentAlignment: LyricContentAlignment.start,
+          activeTextStyle: const TextStyle(
+            fontSize: 42,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -1.2,
+            height: 1.1,
+            color: Color(0xBDBBC9F5),
+          ),
+          translationTextStyle: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+            color: Color(0xDDCCD9FF),
+          ),
+          countdown: spatialPreset.countdown.copyWith(
+            dotSize: 9,
+            dotSpacing: 7,
+            color: const Color(0xFF94F7FF),
+          ),
+          highlight: const LyricHighlight.gradient(
+            LinearGradient(colors: [Color(0xFF88FCFF), Color(0xFFE7C2FF)]),
+            tailFadeWidth: 14,
+          ),
+          wordEffects: const LyricWordEffects(
+            lift: 3,
+            liftDuration: Duration(milliseconds: 260),
+            simulateTiming: true,
+          ),
+        ),
+  ),
+  DemoPreset(
+    id: 'curved-3d',
+    name: const StudioText('Curved 3D', '3D 曲面'),
+    caption: const StudioText('3D · Curved list', '3D · 弧形排列'),
+    player: const PlayerStyle(PlayerArt.disc, PlayButton.outline),
+    accent: const Color(0xFFF6EFFF),
+    background: const [Color(0xFF595570), Color(0xFF3A3D63), Color(0xFF6C5965)],
+    preset: curved3DPreset,
+  ),
+  DemoPreset(
+    id: 'spatial',
+    name: const StudioText('Spatial', '空间'),
+    caption: const StudioText('Camera · Stars', '运镜 · 星轨'),
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.outline,
+      ProgressTrack.fine,
+    ),
+    accent: const Color(0xFFB3F5EF),
+    background: const [Color(0xFF165564), Color(0xFF101B36), Color(0xFF38376D)],
+    preset: spatialPreset,
+  ),
+  const DemoPreset(
+    id: 'mist',
+    name: StudioText('Mist', '雾光'),
+    libraryName: 'mist',
+    caption: StudioText('Soft focus · Haze', '朦胧聚焦 · 流雾'),
+    player: PlayerStyle(PlayerArt.none, PlayButton.plain, ProgressTrack.fine),
+    accent: Color(0xFFCECFFF),
+    background: [Color(0xFF575980), Color(0xFF222335)],
+    backdrop: MistBackdrop(jade: false),
+    preset: LyricPresets.mist,
+  ),
+  const DemoPreset(
+    id: 'reel',
+    name: StudioText('Reel', '滚筒'),
+    caption: StudioText('3D · Single-line roll', '3D · 单句翻转'),
+    player: PlayerStyle(PlayerArt.disc, PlayButton.solid, ProgressTrack.dial),
+    accent: Color(0xFF88FFDC),
+    background: [Color(0xFF103C3A), Color(0xFF081A1E)],
+    backdrop: reelBackdrop,
+    preset: LyricPreset.configured(
+      LyricPreset(
+        displayMode: LyricDisplayMode.activeLine,
+        layoutMode: LyricLayoutMode.fixed,
+        textStyle: TextStyle(
+          fontSize: 30,
+          fontWeight: FontWeight.w700,
+          height: 1.32,
+          color: Color(0x89B2DDD6),
+        ),
+        activeTextStyle: TextStyle(color: Color(0xD9E7FFFA)),
+        translationInheritsTextStyle: false,
+        translationTextStyle: TextStyle(
+          fontSize: 15,
+          height: 1.4,
+          color: Color(0x80ACDAD2),
+        ),
+        activeTranslationTextStyle: TextStyle(color: Color(0xD2CBF5EB)),
+        lineSpacing: 32,
+        translationSpacing: 10,
+        countdown: LyricCountdown(
+          dotSize: 6,
+          dotSpacing: 8,
+          spacing: 32,
+          color: Color(0xFF88FFDC),
+          breathDuration: Duration(milliseconds: 1000),
+        ),
+        highlight: LyricHighlight.solid(Color(0xFF88FFDC), tailFadeWidth: 12),
+        edgeFade: LyricEdgeFade.fraction(top: .24, bottom: .24),
+        scrollAnimation: LyricScrollAnimation.fixed(
+          duration: Duration(milliseconds: 440),
+          curve: Curves.easeInOut,
+        ),
+        lineTransition: LyricLineTransition(
+          enterDuration: Duration(milliseconds: 440),
+          exitDuration: Duration(milliseconds: 440),
+          enterCurve: Curves.easeInOut,
+          exitCurve: Curves.easeInOut,
+        ),
+        jumpScrollThreshold: 1,
+      ),
+      edgeTransform: LyricEdgeTransform(cylinderCurvature: 1),
+    ),
+  ),
+  const DemoPreset(
+    id: 'vanishing-point',
+    name: StudioText('Vanishing Point', '消失点'),
+    caption: StudioText('3D · Side view', '3D · 侧向透视'),
+    player: PlayerStyle(PlayerArt.cover, PlayButton.tile, ProgressTrack.dial),
+    accent: Color(0xFFF6FA83),
+    background: [Color(0xFF383B25), Color(0xFF161A12), Color(0xFF0E1114)],
+    backdrop: vanishingPointBackdrop,
+    preset: LyricPreset.configured(
+      LyricPreset(
+        textStyle: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          height: 1.22,
+          color: Color(0xD6EBEED3),
+        ),
+        activeTextStyle: TextStyle(
+          fontSize: 30,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.5,
+          height: 1.14,
+          color: Color(0xD9F8FAE6),
+        ),
+        translationInheritsTextStyle: false,
+        translationTextStyle: TextStyle(
+          fontSize: 13,
+          height: 1.4,
+          color: Color(0xAFF3F6D7),
+        ),
+        activeTranslationTextStyle: TextStyle(color: Color(0xDEFAFCE6)),
+        textAlign: TextAlign.start,
+        contentAlignment: LyricContentAlignment.start,
+        padding: EdgeInsets.symmetric(horizontal: 26),
+        activeAnchor: LyricAnchor.fraction(
+          .4,
+          target: LyricAnchorTarget.mainText,
+        ),
+        lineSpacing: 22,
+        translationSpacing: 6,
+        countdown: LyricCountdown(
+          dotSize: 9,
+          dotSpacing: 9,
+          height: 30,
+          spacing: 22,
+          color: Color(0xFFF6FA83),
+          breathDuration: Duration(milliseconds: 1400),
+        ),
+        highlight: LyricHighlight.solid(Color(0xFFF6FA83), tailFadeWidth: 20),
+        edgeFade: LyricEdgeFade.fraction(top: .21, bottom: .27),
+        scrollAnimation: LyricScrollAnimation.fixed(
+          duration: Duration(milliseconds: 520),
+        ),
+        lineTransition: LyricLineTransitions.slideFade,
+        lineMotion: LyricLineMotion(
+          delay: Duration(milliseconds: 38),
+          maxDelay: Duration(milliseconds: 152),
+          maxLag: 42,
+        ),
+        jumpScrollThreshold: 1,
+      ),
+      edgeTransform: LyricEdgeTransform(rotateY: -11),
+    ),
+  ),
+  const DemoPreset(
+    id: 'silk-fan',
+    name: StudioText('Silk Fan', '折扇'),
+    caption: StudioText('3D · Fanned rows', '3D · 扇面舒展'),
+    player: PlayerStyle(PlayerArt.none, PlayButton.outline, ProgressTrack.fine),
+    accent: Color(0xFFFFDBBF),
+    background: [Color(0xFF552F46), Color(0xFF2A192E), Color(0xFF72344B)],
+    backdrop: silkFanBackdrop,
+    preset: LyricPreset.configured(
+      LyricPreset(
+        layoutMode: LyricLayoutMode.fixed,
+        textStyle: TextStyle(
+          fontSize: 24,
+          fontFamily: 'serif',
+          color: Color(0xFFFDC7D6),
+          height: 1.22,
+        ),
+        activeTextStyle: TextStyle(color: Color(0xE6FFECED)),
+        translationInheritsTextStyle: false,
+        translationTextStyle: TextStyle(
+          fontSize: 13,
+          height: 1.35,
+          color: Color(0xBDFAC4CB),
+        ),
+        activeTranslationTextStyle: TextStyle(color: Color(0xE6FFE0D6)),
+        textAlign: TextAlign.end,
+        contentAlignment: LyricContentAlignment.end,
+        padding: EdgeInsets.symmetric(horizontal: 32),
+        lineSpacing: 20,
+        translationSpacing: 4,
+        countdown: LyricCountdown(
+          dotSize: 6,
+          dotSpacing: 12,
+          spacing: 20,
+          direction: LyricCountdownDirection.rightToLeft,
+          color: Color(0xFFFFDBBF),
+          breathDuration: Duration(milliseconds: 1900),
+        ),
+        highlight: LyricHighlight.gradient(
+          LinearGradient(colors: [Color(0xFFFFAEC8), Color(0xFFFFE2BD)]),
+          tailFadeWidth: 30,
+        ),
+        edgeFade: LyricEdgeFade.fraction(top: .27, bottom: .27),
+        scrollAnimation: LyricScrollAnimation.fixed(
+          duration: Duration(milliseconds: 810),
+          curve: Curves.easeInOutCubic,
+        ),
+        lineTransition: LyricLineTransitions.drift,
+        jumpScrollThreshold: 1,
+      ),
+      edgeTransform: LyricEdgeTransform(rotateZ: -17, offsetX: -30, scale: .72),
+    ),
+  ),
+  const DemoPreset(
+    id: 'vinyl',
+    name: StudioText('Vinyl', '黑胶'),
+    caption: StudioText('Spinning record · Arc', '唱片自转 · 弧形歌词'),
+    player: PlayerStyle(PlayerArt.none, PlayButton.solid, ProgressTrack.fine),
+    accent: Color(0xFFFFD59C),
+    background: [Color(0xFF713C31), Color(0xFF38232B), Color(0xFF17161F)],
+    preset: LyricPreset.configured(
+      LyricPreset(
+        layoutMode: LyricLayoutMode.fixed,
+        textStyle: TextStyle(
+          fontSize: 17,
+          height: 1.22,
+          fontWeight: FontWeight.w600,
+          color: Color(0xA6FFE7D8),
+        ),
+        activeTextStyle: TextStyle(color: Color(0xEDFFF9F0)),
+        translationInheritsTextStyle: false,
+        translationTextStyle: TextStyle(
+          fontSize: 11,
+          height: 1.32,
+          color: Color(0x85FFE1CF),
+        ),
+        activeTranslationTextStyle: TextStyle(color: Color(0xD9FFE7D0)),
+        textAlign: TextAlign.start,
+        contentAlignment: LyricContentAlignment.start,
+        padding: EdgeInsets.symmetric(horizontal: 16),
+        lineSpacing: 16,
+        translationSpacing: 4,
+        countdown: LyricCountdown(
+          dotSize: 6,
+          dotSpacing: 9,
+          spacing: 16,
+          color: Color(0xFFFFD59C),
+          breathDuration: Duration(milliseconds: 1600),
+        ),
+        highlight: LyricHighlight.solid(Color(0xFFFFD59C), tailFadeWidth: 16),
+        edgeFade: LyricEdgeFade.fraction(top: .2, bottom: .2),
+        scrollAnimation: LyricScrollAnimation.fixed(
+          duration: Duration(milliseconds: 540),
+          curve: Curves.easeInOutCubic,
+        ),
+        lineTransition: LyricLineTransitions.classic,
+        jumpScrollThreshold: 1,
+      ),
+      edgeTransform: LyricEdgeTransform(
+        rotateZ: 10,
+        rotateFade: true,
+        offsetX: -54,
+        scale: .8,
+      ),
+    ),
+  ),
+  DemoPreset(
+    id: 'afterglow',
+    name: const StudioText('Afterglow', '暮海'),
+    caption: const StudioText('Camera · Sunset', '运镜 · 落日余晖'),
+    player: const PlayerStyle(
+      PlayerArt.none,
+      PlayButton.glow,
+      ProgressTrack.fine,
+    ),
+    accent: const Color(0xFFFFDEA9),
+    background: const [Color(0xFF944E47), Color(0xFF271E34)],
+    backdrop: afterglowBackdrop,
+    preset: spatialPreset
+        .withOptions(
+          camera: const LyricCamera.spatial(
+            showLines: false,
+            lineColor: Color(0xFFFFDEA9),
+            lineWidthFactor: .65,
+            lineOpacity: .65,
+          ),
+        )
+        .copyWith(
+          activeAnchor: const LyricAnchor.fraction(.35),
+          activeTextStyle: const TextStyle(
+            fontSize: 35,
+            fontFamily: 'serif',
+            fontStyle: FontStyle.italic,
+            height: 1.22,
+            color: Color(0xDAFFF0EA),
+          ),
+          translationTextStyle: const TextStyle(
+            fontSize: 14,
+            letterSpacing: 1.35,
+            color: Color(0xF5FFEDDF),
+          ),
+          translationSpacing: 12,
+          countdown: spatialPreset.countdown.copyWith(
+            dotSize: 5,
+            dotSpacing: 16,
+            color: const Color(0xFFFFDEA9),
+            breathDuration: const Duration(milliseconds: 2400),
+          ),
+          highlight: const LyricHighlight.solid(
+            Color(0xFFFFDEA9),
+            tailFadeWidth: 34,
+          ),
+        ),
   ),
   DemoPreset(
     id: 'moss',
