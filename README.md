@@ -109,20 +109,17 @@ A full-screen view and a mini player can share one `LyricController`. Each `Lyri
 
 ## Choose a style
 
-The library includes eight presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
+The library includes three presets. The default is `LyricPresets.aurora`. All use light text, so provide a dark background. Give `LyricView` a bounded width and height. Inside a `Column`, you can wrap it in `Expanded`.
 
 | Preset | Appearance and motion |
 | --- | --- |
-| `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight |
+| `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight and a subtle size change on each new line |
 | `LyricPresets.appleMusic` | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
 | `LyricPresets.cinema` | Crossfades between lines, showing only the current line and its translation. Interaction is off by default. |
-| `LyricPresets.mist` | A single lyric comes into focus and floats in time with playback. It hides translations and holds the final line by default. |
-| `LyricPresets.moss` | Text aligned to the start of the line, with a gentle rise and pale green highlights |
-| `LyricPresets.cascade` | Rows move in sequence and settle in three steps |
-| `LyricPresets.pulse` | Springy line changes with a quick lift on each word |
-| `LyricPresets.drift` | Wide spacing, slow diagonal transitions and gently floating characters |
 
-The [Studio example](example/README.md) adds [12 styles](example/lib/demo_presets.dart) for a total of 20 styles and [18 line transitions](doc/api.md#独立切句预设). The exported code includes the lyric settings. Your app supplies the background.
+[Lyric Studio](example/README.md) includes [17 additional styles](example/lib/demo_presets.dart) for a total of 20 styles and [18 line transitions](doc/api.md#独立切句预设). **Copy config** exports a built-in preset by name with any edits, or a standalone `LyricPreset` constructor for an example style. Your app supplies the background.
+
+For Moss, Cascade, Pulse, Drift or Mist, you can also copy [example_presets.dart](example/lib/example_presets.dart) into your app. See [preset migration](doc/migration.md#built-in-presets) to upgrade an older style or restore Aurora’s curved transition.
 
 In 5.0, presets group text, layout, motion, visual effects and interaction settings. Use `effects` for [spatial motion and curved lists](doc/api.md#3d-变换). See the [field mapping](doc/migration.md#preset-fields-in-50) when upgrading.
 
@@ -139,12 +136,11 @@ const curved = LyricPreset(
 );
 ```
 
-Use `copyWith` to fine-tune a preset. This example adds a spring transition to Aurora, places the current line 40% down the view and resumes following five seconds after scrolling stops.
+Use `copyWith` to fine-tune a preset. This example places Aurora’s current line 40% down the view and resumes following five seconds after scrolling stops.
 
 ```dart
 const base = LyricPresets.aurora;
 final myPreset = base.copyWith(
-  motion: base.motion.copyWith(lineTransition: LyricLineTransitions.spring),
   layout: base.layout.copyWith(
     activeAnchor: const LyricAnchor.fraction(
       .4,
@@ -173,7 +169,7 @@ final words = document.lines.single.words!;
 assert(words.last.start == const Duration(seconds: 6));
 ```
 
-Embedded word timings take priority. For plain LRC, `appleMusic` and `pulse` simulate word timing by default. The estimates only affect the view and leave the lyric document unchanged.
+Embedded word timings take priority. For plain LRC, the Apple Music preset and Studio’s Pulse style simulate word timing by default. The estimates only affect the view and leave the lyric document unchanged.
 
 ### Enable TTML or select a parser
 

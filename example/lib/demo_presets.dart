@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
+import 'example_presets.dart';
 import 'mist_backdrop.dart';
 import 'spatial_backdrops.dart';
 import 'studio_localizations.dart';
@@ -51,7 +52,7 @@ class DemoPreset {
   final Widget? backdrop;
   final LyricPreset preset;
 
-  bool get isMist => libraryName == 'mist';
+  bool get isMist => id == 'mist';
   bool get isVinyl => id == 'vinyl';
 
   bool supportsImmersive(LyricPreset value) =>
@@ -163,63 +164,41 @@ LyricPreset _style({
   double anchor = .4,
   double spacing = 26,
   FontWeight weight = FontWeight.w600,
-}) => LyricPresets.moss.copyWith(
-  text: LyricPresets.moss.text.copyWith(
-    textStyle: TextStyle(
-      fontSize: size,
-      color: const Color(0x66FFFFFF),
-      height: 1.35,
+}) {
+  const moss = ExamplePresets.moss;
+  return moss.copyWith(
+    text: moss.text.copyWith(
+      textStyle: moss.text.textStyle.copyWith(fontSize: size),
+      activeTextStyle: moss.text.activeTextStyle.copyWith(
+        fontSize: activeSize,
+        fontWeight: weight,
+      ),
     ),
-    activeTextStyle: TextStyle(
-      fontSize: activeSize,
-      color: const Color(0x88FFFFFF),
-      fontWeight: weight,
-      height: 1.35,
+    layout: moss.layout.copyWith(
+      textAlign: align,
+      contentAlignment: switch (align) {
+        TextAlign.center => LyricContentAlignment.center,
+        TextAlign.end => LyricContentAlignment.end,
+        _ => LyricContentAlignment.start,
+      },
+      activeAnchor: LyricAnchor.fraction(
+        anchor,
+        target: LyricAnchorTarget.mainText,
+      ),
+      lineSpacing: spacing,
     ),
-    translationTextStyle: const TextStyle(
-      fontSize: 12,
-      color: Color(0x66FFFFFF),
-      height: 1.5,
+    effects: moss.effects.copyWith(
+      highlight: LyricHighlight.solid(accent, tailFadeWidth: 28),
     ),
-    activeTranslationTextStyle: const TextStyle(
-      fontSize: 13,
-      color: Color(0xCCFFFFFF),
-      height: 1.5,
+    countdown: moss.countdown.copyWith(
+      dotSize: activeSize * .27,
+      dotSpacing: activeSize * .32,
+      height: activeSize,
+      spacing: spacing,
+      color: accent,
     ),
-  ),
-  layout: LyricPresets.moss.layout.copyWith(
-    textAlign: align,
-    contentAlignment: align == TextAlign.center
-        ? LyricContentAlignment.center
-        : align == TextAlign.end
-        ? LyricContentAlignment.end
-        : LyricContentAlignment.start,
-    padding: const EdgeInsets.symmetric(horizontal: 28),
-    activeAnchor: LyricAnchor.fraction(
-      anchor,
-      target: LyricAnchorTarget.mainText,
-    ),
-    lineSpacing: spacing,
-    translationSpacing: 9,
-  ),
-  effects: LyricPresets.moss.effects.copyWith(
-    highlight: LyricHighlight.solid(accent, tailFadeWidth: 28),
-    edgeFade: const LyricEdgeFade.fraction(top: .12, bottom: .2),
-  ),
-  countdown: LyricCountdown(
-    dotSize: activeSize * .27,
-    dotSpacing: activeSize * .32,
-    height: activeSize,
-    spacing: spacing,
-    color: accent,
-    breathDuration: const Duration(milliseconds: 1600),
-  ),
-  motion: LyricPresets.moss.motion.copyWith(
-    scrollAnimation: const LyricScrollAnimation.fixed(
-      duration: Duration(milliseconds: 550),
-    ),
-  ),
-);
+  );
+}
 
 final _editorial = _style(
   size: 25,
@@ -343,13 +322,12 @@ final demoPresets = <DemoPreset>[
   const DemoPreset(
     id: 'mist',
     name: StudioText('Mist', '雾光'),
-    libraryName: 'mist',
     caption: StudioText('Soft focus · Haze', '朦胧聚焦 · 流雾'),
     player: PlayerStyle(PlayerArt.none, PlayButton.plain, ProgressTrack.fine),
     accent: Color(0xFFCECFFF),
     background: [Color(0xFF575980), Color(0xFF222335)],
     backdrop: MistBackdrop(jade: false),
-    preset: LyricPresets.mist,
+    preset: ExamplePresets.mist,
   ),
   const DemoPreset(
     id: 'reel',
@@ -654,11 +632,10 @@ final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'moss',
     name: const StudioText('Moss', '苔原'),
-    libraryName: 'moss',
     player: const PlayerStyle(PlayerArt.cover, PlayButton.solid),
     accent: const Color(0xFFD5EDAD),
     background: const [Color(0xFF273E36), Color(0xFF101F1C)],
-    preset: LyricPresets.moss,
+    preset: ExamplePresets.moss,
   ),
   DemoPreset(
     id: 'aurora',
@@ -672,7 +649,6 @@ final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'cascade',
     name: const StudioText('Cascade', '瀑布'),
-    libraryName: 'cascade',
     player: const PlayerStyle(
       PlayerArt.cover,
       PlayButton.outline,
@@ -680,12 +656,11 @@ final demoPresets = <DemoPreset>[
     ),
     accent: const Color(0xFF9BDCEB),
     background: const [Color(0xFF294752), Color(0xFF17272F)],
-    preset: LyricPresets.cascade,
+    preset: ExamplePresets.cascade,
   ),
   DemoPreset(
     id: 'pulse',
     name: const StudioText('Pulse', '跃动'),
-    libraryName: 'pulse',
     player: const PlayerStyle(
       PlayerArt.disc,
       PlayButton.solid,
@@ -693,7 +668,7 @@ final demoPresets = <DemoPreset>[
     ),
     accent: const Color(0xFFFFBE98),
     background: const [Color(0xFF633E3D), Color(0xFF2C2029)],
-    preset: LyricPresets.pulse,
+    preset: ExamplePresets.pulse,
   ),
   DemoPreset(
     id: 'editorial',
@@ -808,10 +783,9 @@ final demoPresets = <DemoPreset>[
   DemoPreset(
     id: 'float',
     name: const StudioText('Drift', '浮游'),
-    libraryName: 'drift',
     player: const PlayerStyle(PlayerArt.none, PlayButton.outline),
     accent: const Color(0xFFD6D3FC),
     background: const [Color(0xFF3B405E), Color(0xFF222738)],
-    preset: LyricPresets.drift,
+    preset: ExamplePresets.drift,
   ),
 ];

@@ -22,10 +22,39 @@ if (LrcParser.extractLine('[00:01]Hello') case (:final durations, :final text)) 
 }
 ```
 
+### Built-in presets
+
+`LyricPresets.aurora`, `LyricPresets.appleMusic` and `LyricPresets.cinema`
+keep their names. Aurora remains the default. It keeps its centered layout,
+gradient highlight and scrolling speed. The active line now changes size
+with `LyricLineTransitions.classic`. To restore the curved motion from 4.2,
+use the existing Orbit transition.
+
+```dart
+const aurora = LyricPresets.aurora;
+final curvedAurora = aurora.copyWith(
+  motion: aurora.motion.copyWith(lineTransition: LyricLineTransitions.orbit),
+);
+```
+
+Moss, Cascade, Pulse and Drift moved from the 4.x library to the example.
+The example also includes Mist. You can reuse any of these styles in two ways.
+
+- For one style, choose it in [Lyric Studio](../example/README.md), click
+  **Copy config** and paste the Dart code into your app. Pass the exported
+  `lyricPreset` to `LyricView`. The configuration uses only public APIs.
+- To reuse the named constants, copy
+  [`example_presets.dart`](../example/lib/example_presets.dart) into your
+  app’s `lib/` directory and import your local file. Replace `LyricPresets`
+  with `ExamplePresets` for `moss`, `cascade`, `pulse` and `drift`. For example,
+  `preset: ExamplePresets.moss` preserves the original Moss appearance.
+  The file also includes `ExamplePresets.mist`.
+
+All `LyricLineTransitions` remain available through the package import.
+
 ### Preset fields in 5.0
 
-Views that use `preset: LyricPresets.aurora` or another built-in preset
-need no changes. For a custom preset, keep `displayMode`, `countdown`,
+For a custom preset, keep `displayMode`, `countdown`,
 `emptyBuilder`, `selectionBackgroundBuilder` and `selectionForegroundBuilder`
 at the top level. The new `holdLastLine` option also belongs there.
 Move each remaining field and its `clear...` flag to the corresponding group.
@@ -75,7 +104,7 @@ class PlayerTheme {
   final Color accent;
   final LyricPreset preset;
 
-  const PlayerTheme(this.accent, {this.preset = LyricPresets.moss});
+  const PlayerTheme(this.accent, {this.preset = LyricPresets.aurora});
 
   LyricPreset get highlighted => preset.copyWith(
     effects: preset.effects.copyWith(highlight: LyricHighlight.solid(accent)),

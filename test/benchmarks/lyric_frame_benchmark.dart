@@ -59,16 +59,9 @@ class _BenchmarkState extends State<_Benchmark>
   }
 
   void _configure() {
-    style = LyricPresets.moss.copyWith(
-      motion: LyricPresets.moss.motion
-          .copyWith(lineTransition: const LyricLineTransition.none()),
-      effects: LyricPresets.moss.effects.copyWith(
-        highlight: _case ~/ 2 == 1
-            ? LyricPresets.aurora.effects.highlight
-            : const LyricHighlight.none(),
-        edgeFade: LyricEdgeFade.pixels(
-            top: _case.isOdd ? 80 : 0, bottom: _case.isOdd ? 80 : 0),
-      ),
+    style = benchmarkScrollPreset(
+      highlight: _case ~/ 2 == 1,
+      fade: _case.isOdd ? 80 : 0,
     );
     _layout = LyricLayout.compute(
         LyricDocument(

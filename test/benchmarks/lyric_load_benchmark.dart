@@ -15,8 +15,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('initial layout and first viewport of long word-timed lyrics', () {
     const size = Size(400, 600);
-    final style = LyricPresets.moss.copyWith(
-      text: LyricPresets.moss.text.copyWith(
+    const base = LyricPresets.aurora;
+    final style = base.copyWith(
+      text: base.text.copyWith(
         textStyle:
             const TextStyle(fontSize: 12, color: Colors.white70, height: 1.2),
         activeTextStyle: const TextStyle(
@@ -28,13 +29,15 @@ void main() {
             inherit: false, fontSize: 12, color: Colors.white70),
         activeTranslationTextStyle: const TextStyle(color: Colors.white),
       ),
-      layout: LyricPresets.moss.layout.copyWith(
+      layout: base.layout.copyWith(
         textAlign: TextAlign.left,
+        contentAlignment: LyricContentAlignment.start,
         padding: const EdgeInsets.only(top: 100),
         activeAnchor:
             const LyricAnchor.pixels(100, target: LyricAnchorTarget.mainText),
       ),
-      effects: LyricPresets.moss.effects.copyWith(
+      motion: base.motion.copyWith(lineTransition: LyricLineTransitions.rise),
+      effects: base.effects.copyWith(
           highlight: const LyricHighlight.gradient(
               LinearGradient(colors: [Color(0xFF3bb2b8), Color(0xFF42e695)]),
               tailFadeWidth: 40)),

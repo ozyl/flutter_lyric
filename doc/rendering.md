@@ -6,6 +6,8 @@
 
 `LyricPreset` 与五个配置组都是 `final class`。应用用组合保存自定义数据，动效通过 resolver 或 builder 注入。库外无法实现或继承这些值对象，给现有分组增加可选字段时，顶层预设的构造函数与 `copyWith` 签名保持不变。
 
+`LyricPresets` 提供极光、Apple Music 和银幕三种完整预设。新增视觉样式可在 [Studio](../example/lib/demo_presets.dart) 中组合现有能力。示例样式导出独立构造代码，内置预设导出预设引用和修改项。两种导出都只依赖 Flutter 和组件库的公开 API。
+
 新增属性时，在[对应分组](../lib/src/preset/lyric_preset_config.dart)定义字段、构造默认值、`copyWith` 和 `values`。默认值应保留原行为。可空字段需要同时考虑保留和清除。检查 `ResolvedPreset` 的布局失效条件，并更新 [Studio 导出](../example/lib/preset_export.dart)、字段提示与[分组回归测试](../test/lyric_preset_config_test.dart)。
 
 ## 从播放器到画布
@@ -41,7 +43,7 @@
 在仓库根目录和 `example/` 分别运行 `flutter analyze` 和 `flutter test`。以下命令可单独检查切句、绘制、缓存和性能。
 
 ```sh
-flutter test test/lyric_preset_compatibility_test.dart test/lyric_camera_test.dart test/lyric_perspective_test.dart test/lyric_mist_test.dart
+flutter test test/lyric_preset_config_test.dart test/lyric_presets_test.dart test/lyric_camera_test.dart test/lyric_perspective_test.dart test/lyric_mist_test.dart
 flutter test test/lyric_transition_lifecycle_test.dart test/lyric_painter_test.dart test/lyric_repaint_test.dart test/lyric_word_compositing_test.dart test/lyric_overlap_test.dart
 flutter test --concurrency=1 --reporter expanded test/benchmarks/apple_music_benchmark.dart test/benchmarks/apple_music_switch_benchmark.dart test/benchmarks/lyric_scroll_benchmark.dart
 ```

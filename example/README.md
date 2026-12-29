@@ -11,8 +11,8 @@ translations come from the song files and stay in their original languages.
 
 ## Preview and edit
 
-- Studio opens with Apple Music selected. The gallery includes eight built-in
-  presets and 12 example styles. Filter by **Immersive**, **3D**, **Single line**
+- Studio opens with Apple Music selected. The gallery includes three built-in
+  presets and 17 example styles. Filter by **Immersive**, **3D**, **Single line**
   or **Scrolling**, or choose **All** to see all 20. Filtering keeps your edits.
 - Try **Spatial**, **Prism** or **Afterglow** for a playback-driven camera.
   Choose **Immersive** to expand the player and toggle the light trails.
@@ -47,9 +47,12 @@ translations come from the song files and stay in their original languages.
   The inspector and exported code keep the original font sizes.
 - Use **Copy config** on any inspector tab to export the current draft as
   Dart code. The preview shows how to pass the preset to `LyricView`.
-  The export uses `copyWith` only for groups that have changed. Your app
-  supplies the background, player, lyrics and selection controls. To include
-  the spinning record, reuse [VinylStage](lib/vinyl_record.dart).
+  For Aurora, Apple Music and Cinema, Studio exports the `LyricPresets`
+  reference and applies edits with `copyWith`. Each of the other 17 styles
+  exports a standalone `LyricPreset` constructor, using `const` where possible.
+  You can paste it into your app without importing Studio. Your app supplies
+  the background, player, lyrics and selection controls. To include the
+  spinning record, reuse [VinylStage](lib/vinyl_record.dart).
 
 Press Space to toggle playback, Cmd/Ctrl+Z to undo, Shift+Cmd/Ctrl+Z to redo
 and Escape to leave focus mode.
@@ -80,6 +83,9 @@ separately before reusing them.
   [`studio_localizations.dart`](lib/studio_localizations.dart) handles language
   preferences. [`studio_preview.dart`](lib/studio_preview.dart) builds the
   synchronized LRC preview.
+- [`example_presets.dart`](lib/example_presets.dart) contains Moss, Cascade,
+  Pulse, Drift and Mist. Copy the file into your app to reuse those five
+  styles without the gallery or player.
 - [`demo_presets.dart`](lib/demo_presets.dart) and
   [`demo_line_transitions.dart`](lib/demo_line_transitions.dart) define the
   available styles and transitions. [`studio_state.dart`](lib/studio_state.dart)

@@ -17,7 +17,29 @@ class _Canvas implements Canvas {
 }
 
 void main() {
-  const mist = LyricPresets.mist;
+  // Six 56px Ahem glyphs fit each row for the pixel measurements below.
+  const mist = LyricPreset(
+    displayMode: LyricDisplayMode.activeLine,
+    holdLastLine: true,
+    text: LyricTextConfig(
+      activeTextStyle: TextStyle(
+          fontFamily: 'Ahem',
+          fontSize: 56,
+          height: 1.4,
+          color: Color(0xFFFFFFFF)),
+      showTranslation: false,
+    ),
+    effects: LyricEffectsConfig(edgeFade: LyricEdgeFade.none()),
+    motion: LyricMotionConfig(
+      lineTransition: LyricLineTransitions.mist,
+      wordEffects: LyricWordEffects(
+        floatMode: LyricFloatMode.all,
+        floatAmplitude: 1.6,
+        floatPeriod: Duration(milliseconds: 1570),
+        floatStagger: Duration(milliseconds: 105),
+      ),
+    ),
+  );
   const lyrics = '[00:00]Start\n[00:02]Letters in the morning fog\n[00:05]Last';
   testWidgets('Mist still tilts and focuses with character float turned off',
       (tester) async {
@@ -210,7 +232,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Mist exits for countdowns but holds a timed ending by default',
+  testWidgets(
+      'Mist exits for countdowns and honors holdLastLine at a timed ending',
       (tester) async {
     final controller = LyricController(
         document: LyricDocument(lines: [

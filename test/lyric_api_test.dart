@@ -111,7 +111,7 @@ void main() {
       'preset copies clear nullable values explicitly and compare structurally',
       () {
     Widget builder(BuildContext context) => const SizedBox.shrink();
-    final preset = LyricPresets.moss.copyWith(emptyBuilder: builder);
+    final preset = LyricPresets.aurora.copyWith(emptyBuilder: builder);
     expect(preset.copyWith(), preset);
     expect(preset.copyWith().hashCode, preset.hashCode);
     expect(preset.copyWith(emptyBuilder: null).emptyBuilder, same(builder));

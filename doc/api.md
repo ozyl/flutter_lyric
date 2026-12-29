@@ -111,35 +111,35 @@ preset.copyWith(
 
 ### 按组修改
 
-`LyricPresets.mist` 默认隐藏译文并保留末句。下面的配置开启译文并恢复末句退场，保留雾光原有的字体和切句效果。
+在银幕预设上隐藏译文，保留末句。以下设置保留了原有的字体和切句效果。
 
 ```dart
-const base = LyricPresets.mist;
-final bilingual = base.copyWith(
-  text: base.text.copyWith(showTranslation: true),
-  layout: base.layout.copyWith(translationSpacing: 4),
-  holdLastLine: false,
+const base = LyricPresets.cinema;
+final lyricsOnly = base.copyWith(
+  text: base.text.copyWith(showTranslation: false),
+  holdLastLine: true,
 );
 ```
 
 ### 内置预设
 
-组件库内置以下八种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
+组件库内置以下三种预设。每种都是 `const LyricPreset`，可用 `copyWith` 调节。
 
 | 预设 | 文字与布局 | 高亮与动效 |
 | --- | --- | --- |
-| `LyricPresets.moss`（苔原） | 起始侧对齐，正文 23 / 当前句 30，主句锚点 40% | 浅绿逐字高亮，轻盈浮升，550ms 滚动 |
-| `LyricPresets.aurora`（极光，默认） | 居中，正文 23 / 当前句 28，主句锚点 50% | 薄荷绿至淡紫渐变，反向弧线交接，550ms 滚动 |
+| `LyricPresets.aurora`（极光，默认） | 居中，正文 23 / 当前句 28，主句锚点 50% | 薄荷绿至淡紫渐变，切句时平滑调整字号，550ms 滚动 |
 | `LyricPresets.appleMusic` | 起始侧对齐、固定折行、32px 主句、38% 锚点 | 错位、波浪、距离模糊、2px 上弹、±0.5px 悬浮 |
-| `LyricPresets.cascade`（瀑布） | 起始侧对齐、固定折行、28px 主句 | 65ms 行间延迟、三段落位，不启用字词运动 |
-| `LyricPresets.pulse`（跃动） | 居中、固定折行、30px 主句 | 180ms / 5px 逐字上弹、弹簧回落，不启用悬浮 |
-| `LyricPresets.drift`（浮游） | 居中、固定折行、26px 主句、宽松行距 | ±2px 悬浮、7.2s 周期、斜向缓慢漂移 |
 | `LyricPresets.cinema`（银幕） | 仅当前条目，当前句 32 / 译文 14，译文间距 18 | 暖色逐字高亮，雾化对焦与交叉淡出；无滚动、无边缘淡出，默认不可交互 |
-| `LyricPresets.mist`（雾光） | 单句居中，当前句 56、w800，译文 18（默认隐藏），左右各留 24 | [虚化切句、分行回正、逐字悬浮](#雾光切句)，默认关闭逐字高亮和交互 |
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
 
-仓库中的 Lyric Studio 另有 [12 种示例样式](../example/lib/demo_presets.dart)。可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的单句翻转、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。点击「复制配置」即可导出只依赖公开 API 的歌词配置，舞台背景由应用提供。
+### 示例样式与导出
+
+[Lyric Studio](../example/README.md) 包含上述 3 个内置预设和 [17 种示例样式](../example/lib/demo_presets.dart)。点击「复制配置」，内置预设会导出 `LyricPresets` 引用，并用 `copyWith` 应用修改。示例样式会导出独立的 `LyricPreset` 构造代码，满足常量条件时使用 `const`。两种导出都只依赖 Flutter 和组件库的公开 API。
+
+如需复用苔原、瀑布、跃动、浮游和[雾光](#雾光切句)，也可以把 [`example_presets.dart`](../example/lib/example_presets.dart) 复制到自己的项目中，导入该文件后使用 `ExamplePresets.moss` 等常量。
+
+可用「滚筒」「消失点」「折扇」分别观察 [3D 变换](#3d-变换)的单句翻转、整体侧倾和逐行旋转，也可用「空间」「暮海」「棱镜」体验单句[空间运镜](#lyriccamera)。舞台背景由应用提供。
 
 「黑胶」用 [VinylStage](../example/lib/vinyl_record.dart) 在左侧露出唱片直径的 2/3。唱片按 `controller.position` 每 24 秒转一圈，暂停时停转，跳转后同步角度。歌词通过左内边距留出唱片位置，`edgeTransform.offsetX` 让上下各行沿盘缘向左收拢。复用时把导出的配置传给 `VinylStage`，它会根据可用宽高调整内边距和弧度。
 
@@ -399,8 +399,9 @@ Widget spatialPlayer(LyricController controller, Widget controls) => Scaffold(
 `focus`，切回单行会使用 `cinematic`。预览和导出都保留与切换前默认值不同的时长和曲线。
 直接使用库时，`cinematic` 适合 `activeLine`，其失活透明度为 0。
 
-内置预设的默认切句动画为苔原 → `rise`，极光 → `orbit`，Apple Music → `appleMusic`，
-瀑布 → `step`，跃动 → `spring`，浮游 → `drift`，银幕 → `cinematic`，雾光 → `mist`。
+极光默认使用 `classic`，切句时平滑调整字号，保留居中排版和渐变高亮。要恢复 4.2 的弧线交接，可在 Studio 选择「弧光掠入」，或按[迁移指南](migration.md#built-in-presets) 设置 `orbit`。Apple Music 默认使用 `appleMusic`，银幕使用 `cinematic`。
+
+示例样式「苔原」「瀑布」「跃动」「浮游」「雾光」分别使用 `rise`、`step`、`spring`、`drift`、`mist`。
 Studio 中的「字刊」「霓虹」「来信」「频率」分别使用 `paper`、`zoom`、`pendulum`、`step`。
 
 效果值定义失活状态；激活目标是 offset=0、scale=1、opacity=1、blurSigma=0。组合位移相加、缩放及透明度相乘、模糊按 `sqrt(sum(sigma²))` 合并。`effects` 列表应使用 const 或不可变列表。坐标先围绕内容对齐点缩放，再位移；透明度和局部模糊作用于主句、翻译组成的整行离屏层，sigma 使用行局部像素并随行缩放。距离模糊也按方差与行过渡模糊合并。颜色和高亮权重由 `activity`（0…1）插值。默认 `LyricLineTransition()` 保留双样式的尺寸过渡；`none()` 立即切换。用 `lineTransition.copyWith(...)` 调整时长/曲线可保留已有组合和回调。
@@ -443,20 +444,19 @@ final custom = LyricLineTransition.custom((context) {
 
 ### 雾光切句
 
-将 `LyricView` 的 `preset` 设为 `LyricPresets.mist` 即可使用。普通 LRC 只需逐行时间戳。暂停时动画定格，跳转时直接显示目标时间对应的画面。
+在单句模式下，将 `motion.lineTransition` 设为 `LyricLineTransitions.mist` 即可启用雾光切句。要复用 Studio 中雾光的完整样式，可[导出或复制示例配置](#示例样式与导出)。普通 LRC 只需逐行时间戳。暂停时动画定格，跳转时直接显示目标时间对应的画面。
 
 默认情况下，旧句在下一句开始前的 250 毫秒内虚化淡出。新句从自己的时间戳开始显现，约 420 毫秒后清晰，折行后的文字在入场的 780 毫秒内逐渐回正。短句会自动缩短过渡时间。播放开始时已经生效的首句直接清晰显示。
 
-各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。预设使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将 `motion.wordEffects.floatAmplitude` 设为 0 可以关闭悬浮。
+Studio 的雾光样式还配置了逐字悬浮。各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。它使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将 `motion.wordEffects.floatAmplitude` 设为 0 可以关闭悬浮。
 
-遇到间奏倒计时，旧句会在圆点出现前淡出。雾光默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。使用 `LyricPresets.mist.copyWith(holdLastLine: false)` 可让末句在结束前淡出，普通 LRC 可在末尾补一个空时间戳指定退场时机。
+遇到间奏倒计时，旧句会在圆点出现前淡出。Studio 的雾光样式开启了 `holdLastLine`，默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。设为 `false` 时，末句会在结束前淡出，普通 LRC 可在末尾补一个空时间戳指定退场时机。
 
-下面的示例开启译文显示，并缩短入场和退场时间。主句和译文过高时会一起缩小，保留上下 `padding`。
+下面的示例沿用银幕的字体和译文设置，改用雾光切句并缩短入场和退场时间。主句和译文过高时会一起缩小，保留上下 `padding`。
 
 ```dart
-const base = LyricPresets.mist;
+const base = LyricPresets.cinema;
 final mist = base.copyWith(
-  text: base.text.copyWith(showTranslation: true),
   motion: base.motion.copyWith(
     lineTransition: LyricLineTransitions.mist.copyWith(
       enterDuration: const Duration(milliseconds: 600),

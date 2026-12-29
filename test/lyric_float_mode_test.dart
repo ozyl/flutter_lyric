@@ -17,8 +17,6 @@ void main() {
             floatAmplitude: 2, floatMode: LyricFloatMode.all)));
     expect(LyricPresets.appleMusic.motion.wordEffects.floatMode,
         LyricFloatMode.highlighted);
-    expect(LyricPresets.drift.motion.wordEffects.floatMode,
-        LyricFloatMode.highlighted);
     const style = AppleMusicLyricStyle();
     expect(style.characterFloatMode, LyricFloatMode.highlighted);
     final all = style.copyWith(characterFloatMode: LyricFloatMode.all);

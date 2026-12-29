@@ -7,6 +7,7 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/edit_preset.dart';
+import 'package:flutter_lyric_example/example_presets.dart';
 import 'package:flutter_lyric_example/mist_backdrop.dart';
 import 'package:flutter_lyric_example/playback_controls.dart';
 import 'package:flutter_lyric_example/preset_export.dart';
@@ -40,13 +41,8 @@ void main() {
       },
       const {
         'appleMusic': LyricPresets.appleMusic,
-        'mist': LyricPresets.mist,
-        'moss': LyricPresets.moss,
         'aurora': LyricPresets.aurora,
-        'cascade': LyricPresets.cascade,
-        'pulse': LyricPresets.pulse,
         'cinema': LyricPresets.cinema,
-        'drift': LyricPresets.drift,
       },
     );
     expect(state.catalog, hasLength(20));
@@ -282,7 +278,31 @@ void main() {
     expect(controller.attachedViewIds, hasLength(1));
   });
 
-  for (final id in ['curved-3d', 'spatial']) {
+  const moved = {
+    'moss': ExamplePresets.moss,
+    'cascade': ExamplePresets.cascade,
+    'pulse': ExamplePresets.pulse,
+    'float': ExamplePresets.drift,
+    'mist': ExamplePresets.mist,
+  };
+
+  test('moved gallery presets keep their countdown and word effects', () {
+    for (final entry in moved.entries) {
+      final item = demoPresets.singleWhere((v) => v.id == entry.key);
+      expect(item.libraryName, isNull);
+      expect(item.preset, same(entry.value));
+      final dots = item.preset.countdown;
+      expect(dots.enabled, isTrue);
+      expect(dots.color, isNotNull);
+      expect(dots.spacing, item.preset.layout.lineSpacing);
+    }
+    expect(
+      ExamplePresets.drift.motion.wordEffects.floatMode,
+      LyricFloatMode.highlighted,
+    );
+  });
+
+  for (final id in ['curved-3d', 'spatial', ...moved.keys]) {
     testWidgets('$id follows playback across phone and desktop layouts', (
       tester,
     ) async {
@@ -291,13 +311,13 @@ void main() {
       controller.setPosition(const Duration(seconds: 4));
       for (final size in [const Size(320, 568), const Size(1440, 900)]) {
         tester.view.physicalSize = size;
-        await tester.pumpAndSettle();
+        await pumpStudio(tester);
         final session = tester
             .renderObject<RenderLyricViewport>(find.byType(LyricViewport))
             .session;
         expect(session.activeIndex, 1);
         expect(session.following, isTrue);
-        if (id == 'spatial') {
+        if (state.preset.displayMode == LyricDisplayMode.activeLine) {
           expect(
             session.layout!.metrics.single.line,
             same(controller.activeLine),
@@ -372,7 +392,7 @@ void main() {
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(find.byType(MistBeam), findsNothing);
-      expect(state.preset, LyricPresets.mist);
+      expect(state.preset, ExamplePresets.mist);
       state.undo();
       await tester.pumpAndSettle();
       expect(beam, findsOneWidget);

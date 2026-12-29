@@ -183,14 +183,14 @@ void main() {
     tester.widget<Slider>(slider).onChanged!(600);
     await tester.pumpAndSettle();
     final code = exportPreset(state.selected, state.preset);
-    expect(code, contains('LyricPresets.mist.copyWith('));
-    expect(code, contains('showTranslation: true'));
+    expect(code, contains('final lyricPreset = LyricPreset('));
+    expect(code, isNot(contains('showTranslation:')));
     expect(code, contains('LyricLineTransitions.mist.copyWith('));
     expect(code, contains('enterDuration: Duration(milliseconds: 600)'));
     state.reset();
     expect(
       exportPreset(state.selected, state.preset),
-      contains('LyricPresets.mist;'),
+      contains('const lyricPreset = LyricPreset('),
     );
   });
 
@@ -211,14 +211,18 @@ void main() {
       expect(state.preset.holdLastLine, !hold);
       expect(
         exportPreset(state.selected, state.preset),
-        contains('holdLastLine: ${!hold}'),
+        hold
+            ? isNot(contains('holdLastLine:'))
+            : contains('holdLastLine: true'),
       );
       state.undo();
       await tester.pumpAndSettle();
       expect(tester.widget<Switch>(toggle).value, hold);
       expect(
         exportPreset(state.selected, state.preset),
-        isNot(contains('holdLastLine:')),
+        hold
+            ? contains('holdLastLine: true')
+            : isNot(contains('holdLastLine:')),
       );
     }
   });
@@ -414,7 +418,7 @@ void main() {
     expect(tester.widget<Switch>(lines).value, isTrue);
     expect(
       exportPreset(demo, state.preset),
-      contains('camera: const LyricCamera.spatial()'),
+      contains('camera: LyricCamera.spatial()'),
     );
 
     await tester.tap(lines);
@@ -423,7 +427,7 @@ void main() {
     expect(state.preset.effects.camera.showLines, isFalse);
     expect(
       exportPreset(demo, state.preset),
-      contains('camera: const LyricCamera.spatial(showLines: false)'),
+      contains('camera: LyricCamera.spatial(showLines: false)'),
     );
     state.undo();
     await tester.pumpAndSettle();
@@ -495,7 +499,7 @@ void main() {
     for (final field in [
       "import 'package:flutter/material.dart';",
       'showLines: false',
-      'lineColor: const Color(0xFF90E9EE)',
+      'lineColor: Color(0xFF90E9EE)',
       'lineWidthFactor: 1.5',
       'lineOpacity: 0.6',
       'showLineLights: false',
@@ -745,7 +749,7 @@ void main() {
     expect(
       exportPreset(state.selected, state.preset),
       contains(
-        'edgeTransform: const LyricEdgeTransform('
+        'edgeTransform: LyricEdgeTransform('
         'rotateZ: 13.0, offsetX: -28.0, scale: 0.68)',
       ),
     );
@@ -773,7 +777,7 @@ void main() {
     );
     expect(
       exportPreset(state.selected, state.preset),
-      contains('const LyricEdgeTransform(offsetX: -28.0, scale: 0.68)'),
+      contains('LyricEdgeTransform(offsetX: -28.0, scale: 0.68)'),
     );
     await tester.tap(find.text('-28 px'));
     await tester.pumpAndSettle();

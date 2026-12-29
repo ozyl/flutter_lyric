@@ -109,20 +109,17 @@ LyricView(
 
 ## 选择样式
 
-仓库当前版本内置 8 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
+组件库内置 3 个预设，默认使用 `LyricPresets.aurora`。它们都采用浅色文字，请为 `LyricView` 提供深色背景和有限的宽高。在 `Column` 中可以用 `Expanded` 包裹它。
 
 | 预设 | 显示效果 |
 | --- | --- |
-| `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色 |
+| `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色，切句时平滑调整字号 |
 | `LyricPresets.appleMusic` · Apple Music | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
 | `LyricPresets.cinema` · 银幕 | 只显示当前句和译文，切句时交叉淡入淡出，默认关闭交互 |
-| `LyricPresets.mist` · 雾光 | 单句由模糊变清晰，文字跟随播放进度起伏，默认隐藏译文并保留末句 |
-| `LyricPresets.moss` · 苔原 | 中文歌词左对齐，当前句向上浮入，配浅绿色高亮 |
-| `LyricPresets.cascade` · 瀑布 | 相邻行依次移动，分三步停稳 |
-| `LyricPresets.pulse` · 跃动 | 切句带回弹，唱到的字快速弹起 |
-| `LyricPresets.drift` · 浮游 | 行距宽，切句时沿斜线缓慢移动，文字轻微起伏 |
 
-[Lyric Studio](example/README.md) 另有 [12 种示例样式](example/lib/demo_presets.dart)，共可预览 20 种样式和 [18 种切句动画](doc/api.md#独立切句预设)。导出的代码包含歌词设置，背景由应用自行提供。
+[Lyric Studio](example/README.md) 还提供 [17 种示例样式](example/lib/demo_presets.dart)，共可预览 20 种样式和 [18 种切句动画](doc/api.md#独立切句预设)。点击「复制配置」，内置预设会导出预设名称和修改项，示例样式会导出可直接使用的 `LyricPreset` 构造代码。背景由应用提供。
+
+使用苔原、瀑布、跃动、浮游或雾光时，也可以直接将 [example_presets.dart](example/lib/example_presets.dart) 复制到自己的项目中。升级旧版样式或恢复极光的弧线切句，见[预设迁移指南](doc/migration.md#built-in-presets)。
 
 5.0 将预设分为文字、布局、动效、视觉效果和交互五组。用 `effects` 配置[空间运镜和曲面效果](doc/api.md#3d-变换)。升级已有项目可参考[字段迁移表](doc/migration.md#preset-fields-in-50)。
 
@@ -139,12 +136,11 @@ const curved = LyricPreset(
 );
 ```
 
-用 `copyWith` 微调预设。下面的配置给极光加上切句回弹效果，让当前句停在距顶部 40% 的位置，并在用户停止浏览 5 秒后恢复跟随。
+用 `copyWith` 微调预设。下面的配置让极光的当前句停在距顶部 40% 的位置，并在用户停止浏览 5 秒后恢复跟随。
 
 ```dart
 const base = LyricPresets.aurora;
 final myPreset = base.copyWith(
-  motion: base.motion.copyWith(lineTransition: LyricLineTransitions.spring),
   layout: base.layout.copyWith(
     activeAnchor: const LyricAnchor.fraction(
       .4,
@@ -173,7 +169,7 @@ final words = document.lines.single.words!;
 assert(words.last.start == const Duration(seconds: 6));
 ```
 
-歌词自带的逐字时间优先。只有普通 LRC 时，`appleMusic` 和 `pulse` 默认模拟逐字进度，模拟结果不会改写歌词文档。
+歌词自带的逐字时间优先。只有普通 LRC 时，内置的 Apple Music 预设和 Studio 的「跃动」样式默认模拟逐字进度，模拟结果不会改写歌词文档。
 
 ### 启用 TTML 与指定解析器
 

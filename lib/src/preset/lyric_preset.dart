@@ -71,7 +71,7 @@ final class LyricPreset extends PresetValue {
   /// Replace entire groups or edit one with its own copyWith.
   ///
   /// ```dart
-  /// final base = LyricPresets.moss;
+  /// final base = LyricPresets.aurora;
   /// final compact = base.copyWith(layout: base.layout.copyWith(lineSpacing: 8));
   /// ```
   ///

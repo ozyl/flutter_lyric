@@ -44,9 +44,9 @@ void main() {
   });
 
   test('group edits keep unrelated settings of a built-in preset', () {
-    const original = LyricPresets.mist;
+    const original = LyricPresets.cinema;
     final custom = original.copyWith(
-      text: original.text.copyWith(showTranslation: true),
+      text: original.text.copyWith(showTranslation: false),
       effects: original.effects.copyWith(camera: const LyricCamera.spatial()),
     );
     expect(custom.text.activeTextStyle, original.text.activeTextStyle);
@@ -54,10 +54,12 @@ void main() {
     expect(custom.layout, same(original.layout));
     expect(custom.motion, same(original.motion));
     expect(custom.interaction, same(original.interaction));
-    expect(custom.holdLastLine, isTrue);
+    expect(custom.holdLastLine, original.holdLastLine);
+    expect(custom.text.showTranslation, isFalse);
+    expect(custom.hasCamera, isTrue);
     expect(custom.copyWith(text: original.text, effects: original.effects),
         original);
-    expect(original.text.showTranslation, isFalse);
+    expect(original.text.showTranslation, isTrue);
   });
 
   test('nullable fields distinguish keep, clear and conflicting edits', () {

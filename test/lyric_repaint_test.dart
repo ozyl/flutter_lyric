@@ -137,11 +137,8 @@ void main() {
       (tester) async {
     final controller = LyricController(document: lines());
     addTearDown(controller.dispose);
-    final plain = LyricPresets.moss.copyWith(
-      effects: LyricPresets.moss.effects
-          .copyWith(highlight: const LyricHighlight.none()),
-      motion: LyricPresets.moss.motion
-          .copyWith(lineTransition: LyricLineTransitions.paper),
+    const plain = LyricPreset(
+      motion: LyricMotionConfig(lineTransition: LyricLineTransitions.paper),
     );
     final lifted = plain.copyWith(
         motion: plain.motion
@@ -195,13 +192,29 @@ void main() {
     }
 
     await check('[0,1000]First(0,1000)');
-    await check('[00:00]First\n[00:08]Second', preset: LyricPresets.pulse);
+    await check('[00:00]First\n[00:08]Second',
+        preset: const LyricPreset(
+          layout: LyricLayoutConfig(layoutMode: LyricLayoutMode.fixed),
+          motion: LyricMotionConfig(
+            wordEffects: LyricWordEffects(lift: 5, simulateTiming: true),
+          ),
+        ));
     await check('[00:03]First');
   });
 
   for (final preset in {
     'default': null,
-    'fixed': LyricPresets.cascade,
+    'fixed': const LyricPreset(
+      layout: LyricLayoutConfig(layoutMode: LyricLayoutMode.fixed),
+      motion: LyricMotionConfig(
+        lineTransition: LyricLineTransitions.step,
+        lineMotion: LyricLineMotion(
+          delay: Duration(milliseconds: 65),
+          maxDelay: Duration(milliseconds: 260),
+          maxLag: 90,
+        ),
+      ),
+    ),
     'activeLine': LyricPresets.cinema.copyWith(
         interaction:
             LyricPresets.cinema.interaction.copyWith(interactive: true)),

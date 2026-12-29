@@ -17,16 +17,7 @@ void main() {
     const size = Size(400, 600);
     for (final highlight in [false, true]) {
       for (final fade in [0.0, 80.0]) {
-        final style = LyricPresets.moss.copyWith(
-          motion: LyricPresets.moss.motion
-              .copyWith(lineTransition: const LyricLineTransition.none()),
-          effects: LyricPresets.moss.effects.copyWith(
-            highlight: highlight
-                ? LyricPresets.aurora.effects.highlight
-                : const LyricHighlight.none(),
-            edgeFade: LyricEdgeFade.pixels(top: fade, bottom: fade),
-          ),
-        );
+        final style = benchmarkScrollPreset(highlight: highlight, fade: fade);
         final layout = LyricLayout.compute(
           LyricDocument(
               lines: List.generate(1000, (i) {

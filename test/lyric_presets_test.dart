@@ -12,12 +12,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(session(tester).preset, same(LyricPresets.aurora));
 
-    final custom = LyricPresets.moss.copyWith(
-      text: LyricPresets.moss.text.copyWith(
-          activeTextStyle:
-              LyricPresets.moss.text.activeTextStyle.copyWith(fontSize: 36)),
-      layout: LyricPresets.moss.layout
-          .copyWith(activeAnchor: const LyricAnchor.fraction(.25)),
+    const base = LyricPresets.aurora;
+    final custom = base.copyWith(
+      text: base.text.copyWith(
+          activeTextStyle: base.text.activeTextStyle.copyWith(fontSize: 36)),
+      layout:
+          base.layout.copyWith(activeAnchor: const LyricAnchor.fraction(.25)),
     );
     await tester.pumpWidget(host(controller, preset: custom));
     controller.setPosition(const Duration(seconds: 5));
@@ -25,6 +25,26 @@ void main() {
     expect(session(tester).preset, same(custom));
     expect(session(tester).lineRect(5).center.dy, closeTo(60, .001));
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Aurora changes focus without swinging either line sideways',
+      (tester) async {
+    final controller = LyricController(document: lines());
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller));
+    await tester.pumpAndSettle();
+    final state = session(tester);
+    expect(state.preset.motion.lineTransition, LyricLineTransitions.classic);
+    controller.setPosition(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    for (final index in [0, 1]) {
+      final visual = state.visualState(index);
+      expect(visual.activity, inExclusiveRange(0, 1));
+      expect(visual.offset.dx, 0);
+    }
+    await tester.pumpAndSettle();
+    expect(state.activeIndex, 1);
   });
 
   const spatial = LyricPreset(
@@ -86,14 +106,9 @@ void main() {
   });
 
   for (final entry in const {
-    'Moss': LyricPresets.moss,
     'Aurora': LyricPresets.aurora,
     'Cinema': LyricPresets.cinema,
-    'Mist': LyricPresets.mist,
     'Apple Music': LyricPresets.appleMusic,
-    'Cascade': LyricPresets.cascade,
-    'Pulse': LyricPresets.pulse,
-    'Drift': LyricPresets.drift,
   }.entries) {
     final preset = entry.value;
     test('${entry.key} enables dots adapted to its spacing and accent', () {

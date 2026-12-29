@@ -102,23 +102,32 @@ void main() {
         code,
         contains("import 'package:flutter_lyric/flutter_lyric.dart';"),
       );
-      expect(code, contains('final lyricPreset = LyricPresets.'));
+      if (demo.libraryName != null) {
+        expect(
+          code,
+          contains('final lyricPreset = LyricPresets.${demo.libraryName};'),
+        );
+        expect(code, isNot(contains('package:flutter/material.dart')));
+      } else {
+        final declaration = demo.id == 'terminal' ? 'final' : 'const';
+        expect(
+          code,
+          contains('$declaration lyricPreset = LyricPreset('),
+          reason: demo.id,
+        );
+        expect(code, isNot(contains('LyricPresets.')));
+        expect(code, isNot(contains('ExamplePresets.')));
+        expect(code, isNot(matches(RegExp(r'clear[A-Z]\w+:'))));
+      }
       expect(code, contains('preset: lyricPreset'));
       expect(code, isNot(contains('flutter_lyric_example')));
       expect(code, isNot(contains('Instance of')));
     }
     expect(
       exportPreset(
-        demoPresets.singleWhere((v) => v.id == 'moss'),
-        LyricPresets.moss,
-      ),
-      contains('final lyricPreset = LyricPresets.moss;'),
-    );
-    expect(
-      exportPreset(
-        demoPresets.singleWhere((v) => v.id == 'moss'),
-        LyricPresets.moss.copyWith(
-          layout: LyricPresets.moss.layout.copyWith(lineSpacing: 40),
+        demoPresets.singleWhere((v) => v.id == 'aurora'),
+        LyricPresets.aurora.copyWith(
+          layout: LyricPresets.aurora.layout.copyWith(lineSpacing: 40),
         ),
       ),
       isNot(contains("import 'package:flutter/material.dart';")),
@@ -134,29 +143,23 @@ void main() {
     );
   });
 
-  test('Curved 3D and Spatial export their differences from Moss', () {
+  test('Curved 3D and Spatial export standalone configurations', () {
     for (final id in ['curved-3d', 'spatial']) {
       final demo = demoPresets.singleWhere((item) => item.id == id);
       expect(demo.libraryName, isNull);
       final preset = demo.preset;
       expect(preset.countdown.spacing, preset.layout.lineSpacing);
       final code = exportPreset(demo, preset);
-      expect(code, contains('final lyricPreset = LyricPresets.moss.copyWith('));
-      final effects = code.split(
-        'effects: LyricPresets.moss.effects.copyWith(',
-      );
-      expect(effects, hasLength(2));
-      expect(
-        effects.last,
-        contains(id == 'spatial' ? 'camera:' : 'edgeTransform:'),
-      );
-      expect(code, contains('clearSelectedTextColor: true'));
-      expect(code, contains('clearSelectedTranslationTextColor: true'));
+      expect(code, contains('const lyricPreset = LyricPreset('));
+      expect(code, contains('effects: LyricEffectsConfig('));
+      expect(code, contains(id == 'spatial' ? 'camera:' : 'edgeTransform:'));
+      expect(code, isNot(contains('selectedTextColor:')));
+      expect(code, isNot(contains('selectedTranslationTextColor:')));
       if (id == 'spatial') {
         expect(code, contains('displayMode: LyricDisplayMode.activeLine'));
         expect(code, contains('lineTransition: LyricLineTransitions.none'));
         expect(code, contains('interactive: false'));
-        expect(code, contains('clearResumeDelay: true'));
+        expect(code, contains('resumeDelay: null'));
       } else {
         expect(code, contains('layoutMode: LyricLayoutMode.fixed'));
         expect(code, contains('lineTransition: LyricLineTransitions.fade'));
@@ -172,12 +175,9 @@ void main() {
 
     final reel = code('reel');
     expect(reel, contains('displayMode: LyricDisplayMode.activeLine'));
-    expect(reel, contains('const LyricEdgeTransform(cylinderCurvature: 1.0)'));
+    expect(reel, contains('LyricEdgeTransform(cylinderCurvature: 1.0)'));
     expect(reel, contains('layoutMode: LyricLayoutMode.fixed'));
-    expect(
-      reel,
-      contains('lineTransition: LyricLineTransitions.classic.copyWith('),
-    );
+    expect(reel, contains('lineTransition: LyricLineTransition('));
     for (final phase in ['enter', 'exit']) {
       expect(reel, contains('${phase}Duration: Duration(milliseconds: 440)'));
       expect(reel, contains('${phase}Curve: Curves.easeInOut'));
@@ -193,7 +193,7 @@ void main() {
     expect(prism, contains('showLineLights: false'));
   });
 
-  test('Mist edits preserve its text styles and omit unchanged groups', () {
+  test('Mist retains its styling when edits restore constructor defaults', () {
     final mist = demoPresets.singleWhere((demo) => demo.isMist);
     final code = exportPreset(
       mist,
@@ -202,12 +202,70 @@ void main() {
         text: mist.preset.text.copyWith(showTranslation: true),
       ),
     );
+    final original = exportPreset(mist, mist.preset);
+    expect(original, contains('holdLastLine: true'));
+    expect(original, contains('showTranslation: false'));
+    expect(code, contains('const lyricPreset = LyricPreset('));
+    expect(code, isNot(contains('holdLastLine:')));
+    expect(code, isNot(contains('showTranslation:')));
+    expect(code, contains('fontSize: 56.0'));
+    expect(code, contains('lineTransition: LyricLineTransitions.mist'));
+    expect(code, contains('resumeDelay: null'));
+  });
+
+  test(
+    'standalone code uses final for runtime values and const for defaults',
+    () {
+      final moss = demoPresets.singleWhere((v) => v.id == 'moss');
+      final defaults = exportPreset(moss, const LyricPreset());
+      expect(defaults, contains('const lyricPreset = LyricPreset();'));
+      expect(defaults, isNot(contains('package:flutter/material.dart')));
+      final preset = moss.preset;
+      for (final (draft, expression) in [
+        (
+          preset.copyWith(
+            motion: preset.motion.copyWith(
+              scrollAnimation: LyricScrollAnimation.byDistance(
+                durations: {80: const Duration(milliseconds: 300)},
+              ),
+            ),
+          ),
+          'LyricScrollAnimation.byDistance(',
+        ),
+        (
+          preset.copyWith(
+            text: preset.text.copyWith(
+              selectedTextColor: const Color(
+                0xFF112233,
+              ).withValues(red: .12345),
+            ),
+          ),
+          '.withValues(',
+        ),
+      ]) {
+        final code = exportPreset(moss, draft);
+        expect(code, contains('final lyricPreset = LyricPreset('));
+        expect(code, contains(expression));
+      }
+    },
+  );
+
+  test('Aurora can opt back into Orbit with a motion-only edit', () {
+    final aurora = demoPresets.singleWhere((v) => v.id == 'aurora');
+    final preset = aurora.preset;
+    final code = exportPreset(
+      aurora,
+      preset.copyWith(
+        motion: preset.motion.copyWith(
+          lineTransition: LyricLineTransitions.orbit,
+        ),
+      ),
+    );
     expect(
       code,
-      contains('''final lyricPreset = LyricPresets.mist.copyWith(
-  holdLastLine: false,
-  text: LyricPresets.mist.text.copyWith(
-    showTranslation: true,
+      contains('''final lyricPreset = LyricPresets.aurora.copyWith(
+  motion: LyricPresets.aurora.motion.copyWith(
+    lineTransition: LyricLineTransitions.orbit,
   ),
 );'''),
     );
@@ -230,7 +288,7 @@ void main() {
   test(
     'edits retain precision, nullable clears and distance-based scrolling',
     () {
-      final demo = demoPresets.singleWhere((v) => v.id == 'moss');
+      final demo = demoPresets.singleWhere((v) => v.id == 'aurora');
       final color = const Color(0xFFF49AFF).withValues(alpha: .4137);
       final preset = demo.preset.copyWith(
         text: demo.preset.text.copyWith(
@@ -262,7 +320,7 @@ void main() {
       );
       final code = exportPreset(demo, preset);
       for (final group in ['text', 'layout', 'motion', 'interaction']) {
-        expect(code, contains('$group: LyricPresets.moss.$group.copyWith('));
+        expect(code, contains('$group: LyricPresets.aurora.$group.copyWith('));
       }
       expect(code, isNot(contains('effects:')));
       expect(code, contains('fontSize: 37.125'));

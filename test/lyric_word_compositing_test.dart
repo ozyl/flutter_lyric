@@ -420,7 +420,26 @@ void main() {
     }
   }
 
-  testWidgets('Pulse shares only adjacent masks with equal color and lift',
+  const lifted = LyricPreset(
+    layout: LyricLayoutConfig(layoutMode: LyricLayoutMode.fixed),
+    text: LyricTextConfig(
+      textStyle: TextStyle(fontSize: 30, color: Color(0x80FFFFFF)),
+      activeTextStyle: TextStyle(),
+    ),
+    effects: LyricEffectsConfig(
+      highlight: LyricHighlight.solid(Color(0xFFFFBE98), tailFadeWidth: 16),
+    ),
+    motion: LyricMotionConfig(
+      wordEffects: LyricWordEffects(
+        lift: 5,
+        liftDuration: Duration(milliseconds: 180),
+        simulateTiming: true,
+      ),
+    ),
+  );
+
+  testWidgets(
+      'simulated words share only adjacent masks with equal color and lift',
       (tester) async {
     final controller = LyricController(
         document: LyricDocument(lines: [
@@ -430,8 +449,7 @@ void main() {
           end: const Duration(seconds: 2)),
     ]));
     addTearDown(controller.dispose);
-    await tester
-        .pumpWidget(support.host(controller, preset: LyricPresets.pulse));
+    await tester.pumpWidget(support.host(controller, preset: lifted));
     final s = support.session(tester);
     final line = s.layout!.wordLine(0, true);
     expect(line.segments, hasLength(8));
@@ -447,8 +465,8 @@ void main() {
     // cannot make it part of the preceding run.
     controller.setPosition(const Duration(milliseconds: 750));
     await tester.pumpWidget(support.host(controller,
-        preset: LyricPresets.pulse.copyWith(
-            motion: LyricPresets.pulse.motion.copyWith(
+        preset: lifted.copyWith(
+            motion: lifted.motion.copyWith(
                 wordEffects: const LyricWordEffects(
                     lift: 5,
                     simulateTiming: true,
@@ -462,8 +480,8 @@ void main() {
   testWidgets('wrapped simulated words match per-segment composition',
       (tester) async {
     const base = Color(0x70408020);
-    final preset = LyricPresets.pulse.copyWith(
-        text: LyricPresets.pulse.text.copyWith(
+    final preset = lifted.copyWith(
+        text: lifted.text.copyWith(
             textStyle: const TextStyle(
                 fontFamily: 'Ahem', fontSize: 27.5, color: base)));
     final controller = LyricController()

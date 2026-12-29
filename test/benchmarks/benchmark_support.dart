@@ -1,8 +1,32 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/rendering/lyric_layout.dart';
 import 'package:flutter_lyric/src/rendering/lyric_painter.dart';
 import 'package:flutter_lyric/src/rendering/line_transition.dart';
+
+// Keep the historical left-aligned 30px active text and 40% anchor in
+// both the frame-timing and raster-readback workloads.
+LyricPreset benchmarkScrollPreset(
+    {required bool highlight, required double fade}) {
+  const base = LyricPresets.aurora;
+  return base.copyWith(
+    text: base.text.copyWith(
+        activeTextStyle: base.text.activeTextStyle.copyWith(fontSize: 30)),
+    layout: base.layout.copyWith(
+      textAlign: TextAlign.start,
+      contentAlignment: LyricContentAlignment.start,
+      activeAnchor:
+          const LyricAnchor.fraction(.4, target: LyricAnchorTarget.mainText),
+    ),
+    motion: base.motion.copyWith(lineTransition: LyricLineTransitions.none),
+    effects: base.effects.copyWith(
+      highlight:
+          highlight ? base.effects.highlight : const LyricHighlight.none(),
+      edgeFade: LyricEdgeFade.pixels(top: fade, bottom: fade),
+    ),
+  );
+}
 
 class BenchmarkPaintState {
   final ValueListenable<int> playIndex;

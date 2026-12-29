@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_presets.dart';
+import 'example_presets.dart';
 import 'lyric_sizing.dart';
 import 'mist_backdrop.dart';
 import 'playback_controls.dart';
@@ -33,7 +34,7 @@ class MistPaletteButton extends StatelessWidget {
     tooltip: jade
         ? context.tr('Switch to violet mist', '切换到紫雾')
         : context.tr('Switch to jade with a light beam', '切换到青绿光束'),
-    color: jade ? mistJade : LyricPresets.mist.text.activeTextStyle.color,
+    color: jade ? mistJade : ExamplePresets.mist.text.activeTextStyle.color,
     onPressed: onPressed,
     icon: const Icon(Icons.palette_outlined),
   );
