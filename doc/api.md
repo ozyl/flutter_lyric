@@ -478,7 +478,7 @@ final mist = base.copyWith(
 
 开启逐字高亮或上弹后，入场时跳过分行倾斜，保留淡化、对焦和已配置的悬浮。在 `scrollable` 模式下，`LyricLineTransitions.mist` 只改变透明度和模糊程度。单句模式下启用[空间运镜](#lyriccamera)时由镜头接管切句。
 
-系统开启「减少动态效果」时会跳过雾光切句。Studio 的[云雾背景和进度条光束](../example/lib/mist_backdrop.dart)由示例应用绘制，此时背景静止，光束隐藏。
+正文和可见译文均为空白时，单句雾光会隐藏该行，不响应点击。系统开启「减少动态效果」时会跳过雾光切句。Studio 的[云雾背景和进度条光束](../example/lib/mist_backdrop.dart)由示例应用绘制，此时背景静止，光束隐藏。
 
 ## Builder 上下文
 

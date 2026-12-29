@@ -365,6 +365,48 @@ void main() {
     }
   });
 
+  for (final reduced in [false, true]) {
+    testWidgets('Mist ignores taps on silence with reduced motion $reduced',
+        (tester) async {
+      final controller = LyricController(
+          document: LyricDocument(lines: [
+        LyricLine(start: Duration.zero, text: 'A'),
+        LyricLine(
+            start: const Duration(seconds: 2), text: '', translation: 'B'),
+        LyricLine(
+            start: const Duration(seconds: 4), text: ' ', translation: ' '),
+        LyricLine(start: const Duration(seconds: 6), text: ''),
+      ]));
+      addTearDown(controller.dispose);
+      final taps = <int>[];
+      Future<void> show(bool translate) => tester.pumpWidget(MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: host(controller,
+              preset: mist.copyWith(
+                  holdLastLine: false,
+                  text: mist.text.copyWith(showTranslation: translate)),
+              onLineTap: (details) => taps.add(details.index))));
+
+      Future<void> seekAndTap(int seconds, int? expected) async {
+        controller.setPosition(Duration(seconds: seconds));
+        await tester.pump();
+        taps.clear();
+        await tester.tapAt(tester.getCenter(find.byType(LyricViewport)));
+        expect(taps, [if (expected != null) expected]);
+        expect(session(tester).displayLine != null, expected != null);
+      }
+
+      await show(true);
+      await seekAndTap(1, 0);
+      await seekAndTap(3, 1);
+      await seekAndTap(8, null);
+      await seekAndTap(5, null);
+      await show(false);
+      await seekAndTap(3, null);
+      await seekAndTap(1, 0);
+    });
+  }
+
   testWidgets('Holding across blanks is local to the view and keeps word time',
       (tester) async {
     final controller = LyricController(

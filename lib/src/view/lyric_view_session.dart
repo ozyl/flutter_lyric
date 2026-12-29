@@ -162,6 +162,10 @@ class LyricViewSession extends ChangeNotifier
   // at each timestamp can become active, even when that entry is blank.
   int get _lastLyricIndex => _lastLyric ??= _findLastLyric();
 
+  static bool _isBlank(LyricLine line, bool includeTranslation) =>
+      line.text.trim().isEmpty &&
+      (!includeTranslation || line.translation?.trim().isNotEmpty != true);
+
   int _findLastLyric() {
     final lines = controller.document!.lines;
     // A camera exit follows the source timestamps. A hold instead looks
@@ -170,9 +174,7 @@ class LyricViewSession extends ChangeNotifier
         !preset.holdLastLine || preset.text.showTranslation;
     for (var i = lines.length - 1; i >= 0; i--) {
       final line = lines[i];
-      final translated =
-          includeTranslation && line.translation?.trim().isNotEmpty == true;
-      if (line.text.trim().isEmpty && !translated) continue;
+      if (_isBlank(line, includeTranslation)) continue;
       if (i + 1 == lines.length || line.start != lines[i + 1].start) return i;
       if (!preset.holdLastLine) break;
     }
@@ -331,6 +333,10 @@ class LyricViewSession extends ChangeNotifier
     if (mist == null || _active < 0) return null;
     final lines = controller.document!.lines;
     final line = lines[_active];
+    // Silence markers advance playback but must not leave a tappable row.
+    if (_isBlank(line, preset.text.showTranslation)) {
+      return MistFrame.hidden;
+    }
     Duration? end;
     if (preset.holdLastLine && _active == _lastLyricIndex) {
       end = null;
