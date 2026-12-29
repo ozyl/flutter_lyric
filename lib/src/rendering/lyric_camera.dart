@@ -30,12 +30,7 @@ class LyricCameraShot {
     int endOf(int i) {
       if (i < lastIndex) return lines[i + 1].start.inMicroseconds;
       final last = lines[i];
-      // Some QRC headers end before the final sung word. Never move a
-      // syllable off screen while it is still being highlighted.
-      var end = last.end ?? last.start;
-      for (final word in last.words ?? const <LyricWord>[]) {
-        if (word.end != null && word.end! > end) end = word.end!;
-      }
+      final end = latestLyricEnd(last);
       if (end > last.start) return end.inMicroseconds;
       final fallback = last.start + const Duration(seconds: 4);
       // An LRC silence marker can end the last line early, but cannot

@@ -131,6 +131,17 @@ Duration? lyricWordEnd(LyricWord word, Duration? nextStart) {
   return nextStart != null && nextStart > word.start ? nextStart : null;
 }
 
+// A QRC header can end before the last sung word, and overlapping words
+// can finish out of text order. A return value of start means no timed end.
+Duration latestLyricEnd(LyricLine line) {
+  var end = line.end ?? line.start;
+  for (final word in line.words ?? const <LyricWord>[]) {
+    final wordEnd = lyricWordEnd(word, null);
+    if (wordEnd != null && wordEnd > end) end = wordEnd;
+  }
+  return end > line.start ? end : line.start;
+}
+
 // Resolve open words identically for the countdown and both paint paths.
 // Only the next distinct line bounds this line. If it has already started,
 // a word with no later boundary highlights instantly.

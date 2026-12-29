@@ -289,7 +289,9 @@ class LyricGeometry {
     final padding =
         (sigma * 3 + preset.motion.wordEffects.extent) * state.scale;
     final padded = padding == 0 ? bounds : bounds.inflate(padding);
-    final projectFirst = preset.hasCamera || lineRoll != null;
+    // Mist can move an out-of-bounds pixel anchor back into a shorter view.
+    final projectFirst =
+        preset.hasCamera || style.mist != null || lineRoll != null;
     if (cull && !projectFirst && !padded.overlaps(flatViewport(following))) {
       return null;
     }

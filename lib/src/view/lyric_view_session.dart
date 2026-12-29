@@ -78,6 +78,7 @@ class LyricViewSession extends ChangeNotifier
   LyricGap? _countdownGap;
   int? _previewIndex;
   int? _lastLyric;
+  Duration? _lastLineEnd;
   ValueChanged<LyricLineDetails>? onLineTap;
   ValueChanged<LyricLineDetails?>? onSelectionChanged;
   ValueChanged<bool>? onFollowChanged;
@@ -126,13 +127,26 @@ class LyricViewSession extends ChangeNotifier
   int? get countdownNextIndex => _previewIndex ?? _countdownGap?.nextIndex;
   // A preview has a paragraph and a camera, but no playback activity.
   int get displayIndex => _previewIndex ?? _active;
+
+  // A paragraph can disappear without the controller changing lines. A
+  // trailing blank can also become active while the last lyric is leaving.
+  int get semanticIndex {
+    if (!activeOnly) return controller.activeLineIndex ?? -1;
+    if (_mist?.visual.opacity == 0) return -1;
+    final camera = cameraFrame;
+    if (camera == null) return displayIndex;
+    if (camera.textOffscreen) return -1;
+    return camera.contains(displayIndex) ? displayIndex : camera.first;
+  }
+
   LyricLine? get displayLine {
-    // Semantics can be queried while the previous document's animations
-    // are finishing. Resolve the index against the new document.
-    final index = _previewIndex ?? _playbackIndex;
-    return index < 0
-        ? controller.activeLine
-        : controller.document!.lines[index];
+    // Never pair the previous document's animation state with new lyrics.
+    if (_documentRevision != connection.documentRevision ||
+        _viewport.awaitingDocument) {
+      return null;
+    }
+    final index = semanticIndex;
+    return index < 0 ? null : controller.document!.lines[index];
   }
 
   bool get activeOnly => preset.displayMode == LyricDisplayMode.activeLine;
@@ -288,7 +302,7 @@ class LyricViewSession extends ChangeNotifier
     if (mist == null || _active < 0 || !_enabled) return null;
     final lines = controller.document!.lines;
     final line = lines[_active];
-    Duration? end = line.end;
+    Duration? end;
     if (preset.holdLastLine && _active == _lastLyricIndex) {
       end = null;
     } else if (_active + 1 < lines.length) {
@@ -297,8 +311,10 @@ class LyricViewSession extends ChangeNotifier
       final gap =
           _gaps?.at(end - const Duration(microseconds: 1), preset.countdown);
       if (gap != null) end = gap.displayStart(preset.countdown);
-    } else if (end != null && end <= line.start) {
-      end = null;
+    } else {
+      // Scan the final line's words once, including for an untimed ending.
+      final last = _lastLineEnd ??= latestLyricEnd(line);
+      if (last > line.start) end = last;
     }
     final position = controller.effectivePosition;
     if (reduceMotion) {
@@ -597,6 +613,7 @@ class LyricViewSession extends ChangeNotifier
     if (documentChanged) {
       _gaps = null;
       _lastLyric = null;
+      _lastLineEnd = null;
     }
     final countdownChanged = _updateCountdown();
     final next = _playbackIndex;

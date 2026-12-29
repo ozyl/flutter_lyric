@@ -488,6 +488,10 @@ void main() {
       testWidgets(
           'dots exclusively own focus through entry, seek and reconfiguration in $mode/$layoutMode',
           (tester) async {
+        final semantics = tester.ensureSemantics();
+        String label() =>
+            tester.semantics.find(find.byType(LyricViewport)).label;
+        final duringGap = mode == LyricDisplayMode.activeLine ? '' : 'Lyric';
         final controller =
             LyricController(document: song(), initialPosition: seconds(18));
         addTearDown(controller.dispose);
@@ -504,11 +508,13 @@ void main() {
         await tester.pumpAndSettle();
         final state = session(tester);
         expect(state.activity(0), 1);
+        expect(label(), 'Lyric');
         controller.setPosition(seconds(19));
         await tester.pump();
         expect(controller.activeLineIndex, 0);
         expect(state.activeIndex, -1);
         expect(state.hasCountdown, isTrue);
+        expect(label(), duringGap);
         for (var frame = 0; frame < 30; frame++) {
           expect(state.activity(0), 0);
           expect(state.activity(1), 0);
@@ -521,6 +527,7 @@ void main() {
         expect(state.hasCountdown, isFalse);
         expect(state.activeIndex, 1);
         expect(state.activity(1), 1);
+        expect(label(), 'Lyric');
         controller.setPosition(seconds(20));
         await tester.pump();
         expect(state.activity(1), 0);
@@ -530,10 +537,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(state.activeIndex, 0);
         expect(state.activity(0), 1);
+        expect(label(), 'Lyric');
         await tester.pumpWidget(host(controller, preset: preset));
         await tester.pump();
         expect(state.hasCountdown, isTrue);
         expect(state.activity(0), 0);
+        expect(label(), duringGap);
+        semantics.dispose();
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       });

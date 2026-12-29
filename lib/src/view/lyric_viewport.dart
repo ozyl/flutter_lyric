@@ -43,14 +43,15 @@ class RenderLyricViewport extends RenderBox {
 
   void _changed() {
     if (_layingOut) return;
-    if (_semanticIndex != session.displayIndex) {
-      _semanticIndex = session.displayIndex;
-      markNeedsSemanticsUpdate();
-    }
     if (session.needsLayout) {
       markNeedsLayout();
       markNeedsSemanticsUpdate();
     } else {
+      final index = session.semanticIndex;
+      if (_semanticIndex != index) {
+        _semanticIndex = index;
+        markNeedsSemanticsUpdate();
+      }
       markNeedsPaint();
     }
   }
@@ -86,6 +87,8 @@ class RenderLyricViewport extends RenderBox {
     _layingOut = true;
     try {
       session.layoutViewport(size);
+      // The spatial frame is sampled during layout, after the active cue changes.
+      _semanticIndex = session.semanticIndex;
     } finally {
       _layingOut = false;
     }

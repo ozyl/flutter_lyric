@@ -289,6 +289,33 @@ void main() {
     expect(tapped, 0);
   });
 
+  testWidgets('spatial semantics follow the preview, final word and departure',
+      (tester) async {
+    final controller = LyricController()..load('[6000,1000]Here(6000,3000)');
+    addTearDown(controller.dispose);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    Future<String> label(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+      return tester.semantics.find(find.byType(LyricViewport)).label;
+    }
+
+    expect(await label(5000), 'Here');
+    expect(s.hasCountdown, isTrue);
+    expect(await label(8000), 'Here');
+    expect(s.cameraFrame!.textOffscreen, isFalse);
+    expect(await label(9750), isEmpty);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+    expect(await label(8000), 'Here');
+    controller.load('[00:00]Last\n[00:02]');
+    expect(await label(2200), 'Last');
+    expect(controller.activeLineIndex, 1);
+    expect(await label(2750), isEmpty);
+    semantics.dispose();
+  });
+
   testWidgets('holding the final lyric skips only the camera exit',
       (tester) async {
     final controller = LyricController()

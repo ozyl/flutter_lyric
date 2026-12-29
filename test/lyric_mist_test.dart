@@ -245,6 +245,8 @@ void main() {
           text: 'There'),
     ]));
     addTearDown(controller.dispose);
+    final semantics = tester.ensureSemantics();
+    String label() => tester.semantics.find(find.byType(LyricViewport)).label;
     await tester.pumpWidget(host(controller, preset: mist));
     final s = session(tester);
     controller.setPosition(const Duration(milliseconds: 2875));
@@ -254,6 +256,7 @@ void main() {
     await tester.pump();
     expect(s.hasCountdown, isTrue);
     expect(s.paintRows, isEmpty);
+    expect(label(), isEmpty);
     controller.setPosition(const Duration(milliseconds: 8875));
     await tester.pump();
     expect(s.paintRows.single.visual.opacity, 1);
@@ -262,14 +265,64 @@ void main() {
     expect(s.paintRows.single.index, 1);
     expect(s.paintRows.single.sigma, 0);
     expect(s.characterFloatLift(1, 0), isNot(0));
+    expect(label(), 'There');
 
     controller.setPosition(const Duration(milliseconds: 8875));
     await tester.pumpWidget(
         host(controller, preset: mist.copyWith(holdLastLine: false)));
     expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
+    expect(label(), 'There');
     controller.setPosition(const Duration(seconds: 9));
     await tester.pump();
     expect(s.paintRows, isEmpty);
+    expect(label(), isEmpty);
+    controller.setPosition(const Duration(seconds: 8));
+    await tester.pump();
+    expect(label(), 'There');
+    semantics.dispose();
+  });
+
+  testWidgets('Mist uses the latest known end of the final lyric on each song',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[0,1000]One(0,3000) two(500,500)')
+      ..setPosition(const Duration(milliseconds: 1500));
+    addTearDown(controller.dispose);
+    final preset = mist.copyWith(
+      holdLastLine: false,
+      effects: mist.effects
+          .copyWith(highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+    );
+    await tester.pumpWidget(host(controller, preset: preset));
+    final s = session(tester);
+    final word = s.layout!.wordLine(0, true).segments.first;
+    expect(word.progress(s.positionFor(0)), .5);
+    expect(s.paintRows.single.visual.opacity, 1);
+    controller.setPosition(const Duration(milliseconds: 2875));
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
+    controller.setPosition(const Duration(seconds: 3));
+    await tester.pump();
+    expect(s.paintRows, isEmpty);
+
+    controller.load('[0,4000]Long(0,1000)');
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, 1);
+    controller.loadDocument(LyricDocument(lines: [
+      LyricLine(start: Duration.zero, text: 'Short', words: const [
+        LyricWord(
+            start: Duration.zero, end: Duration(seconds: 2), text: 'Short')
+      ]),
+    ]));
+    await tester.pump();
+    expect(s.paintRows, isEmpty);
+    await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: host(controller, preset: preset)));
+    expect(session(tester).paintRows, isEmpty);
+    controller.load('[00:00]Untimed');
+    await tester.pump();
+    expect(session(tester).paintRows.single.visual.opacity, 1);
   });
 
   testWidgets('Holding across blanks is local to the view and keeps word time',
@@ -466,6 +519,28 @@ void main() {
       expect(bounds.bottom, lessThanOrEqualTo(size.height - 89.99));
       expect(bounds.center.dy, closeTo((size.height - 45) / 2, .01));
       expect(bounds.width, greaterThan(0));
+    }
+  });
+
+  testWidgets('Mist fits a pixel anchor before culling and hit testing',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]Hi');
+    addTearDown(controller.dispose);
+    final preset = mist.copyWith(
+        layout:
+            mist.layout.copyWith(activeAnchor: const LyricAnchor.pixels(200)));
+    int? tapped;
+    for (final height in [320.0, 100.0]) {
+      await tester.pumpWidget(host(controller,
+          preset: preset,
+          size: Size(320, height),
+          onLineTap: (details) => tapped = details.index));
+      final s = session(tester);
+      expect(s.lineRect(0).bottom, lessThanOrEqualTo(height));
+      expect(s.paintRows.single.index, 0);
+      tapped = null;
+      s.tapAt(s.lineRect(0).center);
+      expect(tapped, 0);
     }
   });
 }
