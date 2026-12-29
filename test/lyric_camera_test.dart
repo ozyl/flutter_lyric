@@ -704,6 +704,51 @@ void main() {
     expect(paint().lines, isEmpty);
   });
 
+  testWidgets('the opening fits the time before the next countdown',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[0,200]Oh(0,200)\n[4800,1000]Next(4800,1000)');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    expect(s.cameraFrame!.entrance, 0);
+    // Breathing and dots occupy the final 4.6s. Only 200ms remain for Oh.
+    controller.setPosition(const Duration(milliseconds: 67));
+    await tester.pump();
+    expect(s.cameraFrame!.entrance, 1);
+    expect(s.paintRows.single.index, 0);
+    controller.setPosition(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(s.countdownNextIndex, 1);
+  });
+
+  testWidgets('a short cue before a countdown skips the camera turn',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[0,2000]One(0,2000)\n[2000,200]Oh(2000,200)\n'
+          '[6800,1000]Next(6800,1000)');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    Future<void> seek(int ms) async {
+      controller.setPosition(Duration(milliseconds: ms));
+      await tester.pump();
+    }
+
+    await seek(1999);
+    expect(s.visibleIndices, [0]);
+    await seek(2000);
+    expect(s.visibleIndices, [1]);
+    await seek(2200);
+    expect(s.countdownNextIndex, 2);
+
+    // Without dots the short word stays on screen until the next lyric.
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(countdown: const LyricCountdown.none())));
+    await seek(2000);
+    expect(s.visibleIndices, [1, 0]);
+  });
+
   testWidgets('spatial dots share the next lyric and lines through each gap',
       (tester) async {
     final controller = LyricController()
