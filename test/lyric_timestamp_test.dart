@@ -1,19 +1,19 @@
 import 'dart:convert';
 
 import 'package:flutter_lyric/flutter_lyric.dart';
-import 'package:flutter_lyric/src/model/pair.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ShiftedQrcParser extends QrcParser {
   final markers = <String>[];
 
   @override
-  Pair<Duration, Duration> extractTime(String time) {
+  ({Duration start, Duration duration}) extractTime(String time) {
     markers.add(time);
-    final parsed = super.extractTime(time);
-    return Pair(
-        first: parsed.first + const Duration(milliseconds: 100),
-        second: parsed.second + const Duration(milliseconds: 50));
+    final (:start, :duration) = super.extractTime(time);
+    return (
+      start: start + const Duration(milliseconds: 100),
+      duration: duration + const Duration(milliseconds: 50),
+    );
   }
 }
 
@@ -105,11 +105,21 @@ void main() {
     }
   });
 
-  test('QRC extractTime still returns a start and a duration', () {
+  test('LRC line records preserve repeated timestamps and lyric spacing', () {
+    final (:durations, :text) = LrcParser.extractLine('[00:01][00:03] A')!;
+    expect(durations, [const Duration(seconds: 1), const Duration(seconds: 3)]);
+    expect(text, ' A');
+  });
+
+  test('QRC line and word markers return named start and duration records', () {
     final parser = QrcParser();
-    final pair = parser.extractTime('[1000,500]');
-    expect(pair.first.inMilliseconds, 1000);
-    expect(pair.second.inMilliseconds, 500);
+    const timing = (
+      start: Duration(seconds: 1),
+      duration: Duration(milliseconds: 500),
+    );
+    expect(parser.extractTime('[1000,500]'), timing);
+    expect(parser.extractTime('(1000,500)'), timing);
+    expect(() => parser.extractTime('invalid'), throwsFormatException);
     expect(() => parser.extractTime('($limit,1)'), throwsFormatException);
   });
 

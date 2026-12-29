@@ -106,9 +106,9 @@ void main() {
       final picture = recorder.endRecording();
       final values = await tester.runAsync(() async {
         final image = await picture.toImage(400, 240);
-        disposeNative(picture);
+        picture.dispose();
         final data = (await image.toByteData())!.buffer.asUint8List();
-        disposeNative(image);
+        image.dispose();
         return List.generate(12, (i) {
           final x = 60 + (i % 6) * 56;
           final top = (i ~/ 6) * 120;
@@ -295,8 +295,8 @@ void main() {
     expect(held.paintRows.single.visual.opacity, 1);
     expect(normal.activeIndex, 3);
     expect(controller.activeLineIndex, 3);
-    // ignore: deprecated_member_use
-    expect(tester.getSemantics(find.byType(LyricViewport).first).label, 'Last');
+    expect(
+        tester.semantics.find(find.byType(LyricViewport).first).label, 'Last');
     semantics.dispose();
     controller.setPosition(const Duration(seconds: 1));
     await tester.pump();
@@ -366,9 +366,7 @@ void main() {
       final s = session(tester);
       final layout = s.layout!;
       final line = layout.metric(0);
-      // The replacement SemanticsController API is unavailable in Flutter 2.
-      // ignore: deprecated_member_use
-      final label = tester.getSemantics(find.byType(LyricViewport)).label;
+      final label = tester.semantics.find(find.byType(LyricViewport)).label;
       expect(label, preset.showTranslation ? 'A\nHello' : 'A');
       expect(line.hasTranslation, preset.showTranslation);
       expect(

@@ -1,4 +1,6 @@
-## [Unreleased]
+## [5.0.0]
+
+* **Breaking** Require Flutter 3.10 and Dart 3.0. QRC timing and LRC line helpers return named records. See [parser migration](doc/migration.md#parser-records).
 
 * Add Mist, playback-driven spatial lyrics, curved scrolling lists and single-line rolls. Each view can hide translations or keep the final lyric through the outro.
 * Configure these effects with `LyricPreset.configured` or `withOptions`. Existing `implements` classes and `copyWith` overrides keep the 4.2 interface. See the [migration guide](doc/migration.md#spatial-presets-after-420-unreleased).

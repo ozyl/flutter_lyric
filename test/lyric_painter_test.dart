@@ -90,8 +90,8 @@ Future<Uint8List> _render(
     (_size.height * scale).ceil(),
   );
   final bytes = await image.toByteData();
-  disposeNative(image);
-  disposeNative(picture);
+  image.dispose();
+  picture.dispose();
   return bytes!.buffer.asUint8List();
 }
 

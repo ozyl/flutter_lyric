@@ -1,5 +1,4 @@
 import '../model/lyric_document.dart' show LyricDocument, LyricLine, LyricWord;
-import '../model/pair.dart';
 
 import 'lrc_parser.dart';
 import 'lyric_parser.dart' show LyricParser;
@@ -171,8 +170,7 @@ class QrcParser extends LyricParser {
       if (header == null || (xml != null && !_isQrcRow(line))) continue;
       final timing = _readTime(header[0]!);
       if (timing == null) continue;
-      final startTime = timing.first;
-      final endTime = startTime + timing.second;
+      final (:start, :duration) = timing;
       final text = StringBuffer();
       final words = <LyricWord>[];
       var offset = header.end;
@@ -183,16 +181,18 @@ class QrcParser extends LyricParser {
         if (time == null) continue;
         text.write(wordText);
         words.add(LyricWord(
-            text: wordText, start: time.first, end: time.first + time.second));
+            text: wordText,
+            start: time.start,
+            end: time.start + time.duration));
       }
       if (words.isEmpty) continue;
       lines.add(LyricLine(
-        start: startTime,
-        end: endTime,
+        start: start,
+        end: start + duration,
         text: text.toString(),
         words: words,
-        translation: LrcParser.findTranslation(
-            translationMap, startTime.inMilliseconds, 10),
+        translation:
+            LrcParser.findTranslation(translationMap, start.inMilliseconds, 10),
       ));
     }
     return LyricDocument(lines: lines, tags: idTags);
@@ -200,7 +200,7 @@ class QrcParser extends LyricParser {
 
   // Only invoke subclasses when consuming the selected track. Detection and
   // XML track selection use the built-in validation without calling user code.
-  Pair<Duration, Duration>? _readTime(String marker) {
+  ({Duration start, Duration duration})? _readTime(String marker) {
     try {
       return extractTime(marker);
     } on FormatException {
@@ -208,19 +208,17 @@ class QrcParser extends LyricParser {
     }
   }
 
-  Pair<Duration, Duration> extractTime(String time) =>
-      _tryExtractTime(time) ??
-      (throw FormatException('Invalid QRC time', time));
-
-  static Pair<Duration, Duration>? _tryExtractTime(String time) {
-    final match = _timeParts.firstMatch(time);
-    if (match == null) return null;
-    final start = parseLyricMilliseconds(match[1]!);
-    if (start == null) return null;
-    final duration = parseLyricMilliseconds(match[2]!, base: start);
-    if (duration == null) return null;
-    return Pair(
-        first: Duration(milliseconds: start),
-        second: Duration(milliseconds: duration));
+  /// Parses a QRC line or word marker into its absolute start and duration.
+  /// Throws [FormatException] if the marker has no usable time range.
+  ({Duration start, Duration duration}) extractTime(String time) {
+    Never invalid() => throw FormatException('Invalid QRC time', time);
+    final match = _timeParts.firstMatch(time) ?? invalid();
+    final start = parseLyricMilliseconds(match[1]!) ?? invalid();
+    final duration =
+        parseLyricMilliseconds(match[2]!, base: start) ?? invalid();
+    return (
+      start: Duration(milliseconds: start),
+      duration: Duration(milliseconds: duration),
+    );
   }
 }

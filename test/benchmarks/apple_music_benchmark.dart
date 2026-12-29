@@ -24,7 +24,7 @@ void main() {
             Duration(milliseconds: (count - 10) * 1000 + frame % 100 * 5));
         final recorder = ui.PictureRecorder();
         s.painter!.paint(Canvas(recorder), s.size);
-        support.disposeNative(recorder.endRecording());
+        recorder.endRecording().dispose();
       }
 
       for (var i = 0; i < 100; i++) {

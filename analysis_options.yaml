@@ -1,5 +1,4 @@
-# Keep analysis usable on the minimum Dart 2.12 SDK as well as current Flutter.
-# Newer SDK-specific lints should not force a higher package SDK minimum.
+# Analyze against both the Dart 3.0 minimum and current Flutter.
 analyzer:
   exclude:
     - build/**

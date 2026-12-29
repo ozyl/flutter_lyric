@@ -227,9 +227,8 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
   }
 
   @override
-  void removeListener(VoidCallback listener) {
-    if (!_disposed) _changes.removeListener(listener);
-  }
+  void removeListener(VoidCallback listener) =>
+      _changes.removeListener(listener);
 
   void dispose() {
     if (_disposed) return;
@@ -305,13 +304,10 @@ class LyricViewConnection {
 class _ProgressSampler with WidgetsBindingObserver {
   final LyricController controller;
   late final Ticker _ticker;
-  late final WidgetsBinding _binding;
+  final WidgetsBinding _binding = WidgetsBinding.instance;
   bool _foreground = true;
 
   _ProgressSampler(this.controller) {
-    // Explicit nullable type supports Flutter 2's nullable binding singleton.
-    final WidgetsBinding? binding = WidgetsBinding.instance;
-    _binding = binding!;
     _foreground = _binding.lifecycleState == null ||
         _binding.lifecycleState == AppLifecycleState.resumed;
     _ticker = Ticker((_) => controller._sample());

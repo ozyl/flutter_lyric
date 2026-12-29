@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../model/lyric_document.dart' show LyricTag, LyricWord, lyricWordEnd;
+import '../model/lyric_document.dart' show LyricWord, lyricWordEnd;
 
 String stripLyricBom(String source) =>
     source.startsWith('\uFEFF') ? source.substring(1) : source;
@@ -62,10 +62,10 @@ Iterable<String> splitLyricLines(String source) =>
     LineSplitter.split(stripLyricBom(source));
 
 /// 解析标签，不是标签返回 null。
-LyricTag? extractLyricTag(String line) {
+({String tag, String value})? extractLyricTag(String line) {
   final match = RegExp(r'^\[(\D*?):(.*?)\]').firstMatch(line);
   if (match == null) return null;
-  return LyricTag(tag: match.group(1)!, value: match.group(2)!);
+  return (tag: match[1]!, value: match[2]!);
 }
 
 // Duration uses microseconds. Keep the sum exact on the web and prevent

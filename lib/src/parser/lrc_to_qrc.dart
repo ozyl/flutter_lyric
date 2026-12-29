@@ -14,7 +14,7 @@ abstract class LrcToQrcUtil {
       'totalDuration or lastDuration must be provided',
     );
     final tags = <String>[];
-    final entries = <_LrcEntry>[];
+    final entries = <({Duration start, String text})>[];
 
     for (final raw in splitLyricLines(lrc)) {
       final line = raw.trimLeft();
@@ -25,10 +25,11 @@ abstract class LrcToQrcUtil {
 
       final parsed = LrcParser.extractLine(line);
       if (parsed == null) continue;
-      if (parsed.text.trim().isEmpty) continue;
+      final text = parsed.text.trim();
+      if (text.isEmpty) continue;
 
-      for (final d in parsed.durations) {
-        entries.add(_LrcEntry(start: d, text: parsed.text.trim()));
+      for (final start in parsed.durations) {
+        entries.add((start: start, text: text));
       }
     }
 
@@ -63,11 +64,4 @@ abstract class LrcToQrcUtil {
 
     return buffer.toString().trim();
   }
-}
-
-class _LrcEntry {
-  final Duration start;
-  final String text;
-
-  _LrcEntry({required this.start, required this.text});
 }

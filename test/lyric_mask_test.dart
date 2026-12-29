@@ -104,7 +104,7 @@ void main() {
       return (await tester.runAsync(() async {
         final image = await boundary.toImage();
         final data = await image.toByteData();
-        disposeNative(image);
+        image.dispose();
         return data!.getUint8(4 * (dot.dy.floor() * 200 + dot.dx.floor()) + 3);
       }))!;
     }
@@ -168,7 +168,7 @@ void main() {
               key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
           final image = await boundary.toImage(pixelRatio: 1.5);
           final data = await image.toByteData();
-          disposeNative(image);
+          image.dispose();
           return data!.buffer.asUint8List();
         }))!;
       }

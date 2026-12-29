@@ -1,7 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import '../model/lyric_document.dart';
-import '../compat/painting.dart';
 import 'lyric_word_layout.dart';
 
 // 单行测量结果
@@ -228,7 +227,7 @@ class LineMetrics {
   void dispose() {
     if (_disposed) return;
     for (final painter in _initializedPainters) {
-      disposeTextPainter(painter);
+      painter.dispose();
     }
     _clearWordLines();
     _disposed = true;

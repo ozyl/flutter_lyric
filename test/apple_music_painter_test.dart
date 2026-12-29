@@ -17,10 +17,10 @@ Future<Uint8List> pixels(
     final data = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!
         .buffer
         .asUint8List();
-    support.disposeNative(image);
+    image.dispose();
     return data;
   });
-  support.disposeNative(picture);
+  picture.dispose();
   return result!;
 }
 
@@ -73,7 +73,7 @@ void main() {
                 style:
                     style.textStyle.copyWith(color: const Color(0xFFFFFFFF))))
           ..layout(maxWidth: 352);
-        addTearDown(() => support.disposeNative(referencePainter));
+        addTearDown(referencePainter.dispose);
         final expected = await pixels(tester, (c) {
           // Independent flat-color reference: one neutral glyph mask, then replace
           // its color once. Colored glyph rasterization can use different AA.

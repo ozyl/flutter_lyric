@@ -112,7 +112,7 @@ flutter run -d DEVICE_ID --profile --no-pub -t benchmark/apple_music_switch.dart
 
 - 对纯色底色或完整纯色高亮的浮动字素，按视图 DPR 缓存中性字形图集，逐帧直接双线性采样。每字使用独立图集单元和透明边界，防止浮动时采到相邻字形；Word Pop、Float 的轨迹、时钟、字素与换行规则不变。
 - 正在经过高亮边界的字、自定义渐变、未匹配时间的原色文本仍走现有绘制路径。保留尾部渐隐、透明颜色、RTL、距离模糊、行透明度和边缘遮罩。
-- 图集使用 `Picture.toImageSync` 返回的图片句柄，不做逐帧 RGBA 回读。该 API 在 GPU 环境下可直接产生 GPU 图片，实际栅格化异步执行，详见 [Flutter API](https://api.flutter.dev/flutter/dart-ui/Picture/toImageSync.html)。不支持此 API 的旧引擎继续使用原路径，不提高 Flutter 2 / Dart 2.12 的库最低版本。
+- 图集使用 `Picture.toImageSync` 返回的图片句柄，不做逐帧 RGBA 回读。该 API 在 GPU 环境下可直接产生 GPU 图片，实际栅格化异步执行，详见 [Flutter API](https://api.flutter.dev/flutter/dart-ui/Picture/toImageSync.html)。5.0 起直接调用该 API，在不支持同步栅格化的后端仍可回退到段落绘制。
 - 每视图最多保留 4 张图集，RGBA 像素预算合计 32 MiB、单张 8 MiB、边长最多 4096。这里不包含后端纹理/图层的额外开销。超限或图片生成失败时稳定回退，避免新旧长行相互驱逐、每帧重建。DPR、尺寸、字体、文字样式、文档变更和视图销毁会清理缓存。
 - 将活动字号测量限制到需要字号过渡的旧式动画；复用与字素范围完全一致的词裁剪框，并预先缓存换行行段的左右边界。
 

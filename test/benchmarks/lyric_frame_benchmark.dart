@@ -13,11 +13,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-SchedulerBinding get _binding {
-  final SchedulerBinding? binding = SchedulerBinding.instance;
-  return binding!;
-}
-
 void main() => runApp(const MaterialApp(home: _Benchmark()));
 
 class _Benchmark extends StatefulWidget {
@@ -59,7 +54,7 @@ class _BenchmarkState extends State<_Benchmark>
   void initState() {
     super.initState();
     _configure();
-    _binding.addTimingsCallback(_onTimings);
+    SchedulerBinding.instance.addTimingsCallback(_onTimings);
     _ticker = createTicker(_tick)..start();
   }
 
@@ -97,7 +92,8 @@ class _BenchmarkState extends State<_Benchmark>
 
   void _tick(Duration elapsed) {
     if (_end != null) return;
-    final timestamp = _binding.currentSystemFrameTimeStamp.inMicroseconds;
+    final timestamp =
+        SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds;
     if (_frame == 90) _start = timestamp;
     if (_frame == 330) {
       _end = timestamp;
@@ -138,7 +134,7 @@ class _BenchmarkState extends State<_Benchmark>
     _case++;
     if (_case == 4) {
       _ticker.stop();
-      _binding.removeTimingsCallback(_onTimings);
+      SchedulerBinding.instance.removeTimingsCallback(_onTimings);
       // ignore: avoid_print
       print('COMPOSITING done');
       return;
@@ -171,7 +167,7 @@ class _BenchmarkState extends State<_Benchmark>
 
   @override
   void dispose() {
-    _binding.removeTimingsCallback(_onTimings);
+    SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     _ticker.dispose();
     _layout.dispose();
     _play.dispose();

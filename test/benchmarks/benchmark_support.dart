@@ -38,9 +38,3 @@ class BenchmarkPainter extends CustomPainter {
   bool shouldRepaint(BenchmarkPainter old) =>
       old.layout != layout || old.state != state;
 }
-
-void disposeNative(dynamic resource) {
-  try {
-    resource.dispose();
-  } on NoSuchMethodError {/* Old engine GC. */}
-}

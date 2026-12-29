@@ -15,11 +15,11 @@ Lyric Studio follows your system language. The top-right menu lets you switch be
 
 ## Quick start
 
-Add the dependency to `pubspec.yaml` and run `flutter pub get`. The library requires Flutter 2.0 or later and Dart 2.12 or later.
+Add the dependency to `pubspec.yaml` and run `flutter pub get`. The library requires Flutter 3.10 or later and Dart 3.0 or later.
 
 ```yaml
 dependencies:
-  flutter_lyric: ^4.2.0
+  flutter_lyric: ^5.0.0
 ```
 
 Paste this example into `lib/main.dart` and run `flutter run`. A `Ticker` simulates playback without an audio file. The lyrics advance every four seconds and loop after 12 seconds. Each translation matches the original line by timestamp.

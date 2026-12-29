@@ -92,7 +92,7 @@ void main() {
             final image = await boundary.toImage(pixelRatio: 2);
             final bytes = await image.toByteData();
             expect(bytes, isNotNull);
-            disposeNative(image);
+            image.dispose();
           });
         }
 

@@ -12,11 +12,9 @@ import 'qrc_parser.dart';
 import 'ttml_parser.dart';
 import 'yrc_parser.dart';
 
-export '../model/pair.dart' show Pair;
 export 'fallback_parser.dart' show FallbackParser;
 export 'inline_lrc_parser.dart' show EnhancedLrcParser, EslrcParser, SplParser;
 export 'krc_parser.dart' show KrcParser;
-export 'lrc_line.dart' show LrcLine;
 export 'lrc_parser.dart' show LrcParser;
 export 'lyricify_parser.dart' show LylParser, LysParser;
 export 'qrc_parser.dart' show QrcParser;

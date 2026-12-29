@@ -63,7 +63,7 @@ class LyricViewportLayout {
         old.contentWidth !=
             math.max(0, viewport.width - style.padding.horizontal);
     final previous = !activeOnly && !rebuild && !changedSize
-        ? transitions.captureReflow(old!)
+        ? transitions.captureReflow(old)
         : const <int, double>{};
     _size = viewport;
     if (document == null ||
@@ -77,7 +77,7 @@ class LyricViewportLayout {
           LyricLayout.compute(document, style, size,
               onlyIndex: activeOnly ? active : null);
     } else {
-      _current = old!.restyle(style, size);
+      _current = old.restyle(style, size);
     }
 
     final current = _current;

@@ -77,28 +77,6 @@ class _FailingImageCanvas extends _CountingCanvas {
   }
 }
 
-bool _syncImagesSupported() {
-  final recorder = ui.PictureRecorder();
-  Canvas(recorder);
-  final picture = recorder.endRecording();
-  try {
-    support.disposeNative((picture as dynamic).toImageSync(1, 1));
-    return true;
-  } on NoSuchMethodError {
-    return false;
-  } finally {
-    support.disposeNative(picture);
-  }
-}
-
-void _expectDisposed(ui.Image image) {
-  try {
-    expect((image as dynamic).debugDisposed, isTrue);
-  } on NoSuchMethodError {
-    // Native disposal inspection is unavailable on older Flutter engines.
-  }
-}
-
 LyricWordLine _line(String text, {double fontSize = 24}) => LyricWordLine(
     LyricLine(start: Duration.zero, text: text),
     ResolvedWordStyle(
@@ -135,10 +113,10 @@ Future<Uint8List> _render(WidgetTester tester, void Function(Canvas) paint,
     final image =
         await picture.toImage((400 * scale).ceil(), (300 * scale).ceil());
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    support.disposeNative(image);
+    image.dispose();
     return data!.buffer.asUint8List();
   });
-  support.disposeNative(picture);
+  picture.dispose();
   return result!;
 }
 
@@ -303,7 +281,6 @@ void main() {
 
   testWidgets('steady float prepares just the next long line across frames',
       (tester) async {
-    if (!_syncImagesSupported()) return;
     final controller = LyricController(
         document: longLines(), initialPosition: const Duration(seconds: 2));
     addTearDown(controller.dispose);
@@ -350,12 +327,11 @@ void main() {
     final state = support.session(tester);
     final layout = state.layout!;
     final cache = state.wordRasterCache;
-    final supported = _syncImagesSupported();
-    if (supported) expect(cache.debugEntryCount, 2);
+    expect(cache.debugEntryCount, 2);
     LyricWordRaster? atlas(int i) =>
         cache.get(layout.wordLine(i, true), state.devicePixelRatio);
-    final current = supported ? atlas(1) : null;
-    final next = supported ? atlas(2) : null;
+    final current = atlas(1);
+    final next = atlas(2);
     final anchor = preset.activeAnchor;
     final center =
         layout.lineTop(1, 1) + layout.anchorOffsetY(1, true, anchor.target);
@@ -366,24 +342,19 @@ void main() {
       expect(state.following, isTrue);
       expect(center - state.scrollY, closeTo(anchor.resolve(height), .001));
       expect(state.scrollController.position.viewportDimension, height);
-      if (supported) {
-        expect(cache.debugEntryCount, 2);
-        expect(atlas(1), same(current));
-        expect(atlas(2), same(next));
-      }
+      expect(cache.debugEntryCount, 2);
+      expect(atlas(1), same(current));
+      expect(atlas(2), same(next));
     }
     await resize(300, width: 320);
     expect(state.layout, isNot(same(layout)));
-    if (supported) {
-      _expectDisposed(current!.image);
-      _expectDisposed(next!.image);
-    }
+    expect(current!.image.debugDisposed, isTrue);
+    expect(next!.image.debugDisposed, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('replacing the document between preparation frames is safe',
       (tester) async {
-    if (!_syncImagesSupported()) return;
     final controller = LyricController(
         document: longLines(), initialPosition: const Duration(seconds: 2));
     addTearDown(controller.dispose);
@@ -403,7 +374,6 @@ void main() {
 
   testWidgets('scaled long lines reuse coverage through the highlight tail',
       (tester) async {
-    if (!_syncImagesSupported()) return;
     final controller = LyricController(
         document: longLines(), initialPosition: const Duration(seconds: 2));
     addTearDown(controller.dispose);
@@ -448,7 +418,6 @@ void main() {
 
   testWidgets('failed transition image draws resume with balanced layers',
       (tester) async {
-    if (!_syncImagesSupported()) return;
     final controller = LyricController(
         document: longLines(), initialPosition: const Duration(seconds: 2));
     addTearDown(controller.dispose);
@@ -477,7 +446,6 @@ void main() {
 
   testWidgets('scaled partial highlights retain coverage at fractional DPR',
       (tester) async {
-    if (!_syncImagesSupported()) return;
     final controller = LyricController(document: longLines());
     addTearDown(controller.dispose);
     await tester.pumpWidget(support.host(controller,
@@ -513,7 +481,6 @@ void main() {
 
   testWidgets('unclaimed ink is retained and invalidated on span changes',
       (tester) async {
-    if (!_syncImagesSupported()) return;
     final line = _line('A' * 24, fontSize: 12);
     addTearDown(line.dispose);
     // A shaping gap not claimed by any moving glyph stays in place.
@@ -584,11 +551,6 @@ void main() {
     final lines = List.generate(6, (i) => _line('ABCD $i'));
     addTearDown(() => lines.forEach((line) => line.dispose()));
     final first = cache.get(lines[0], 1);
-    if (!_syncImagesSupported()) {
-      expect(first, isNull);
-      expect(cache.debugBytes, 0);
-      return;
-    }
     expect(first, isNotNull);
     expect(cache.get(lines[0], 1), same(first));
     final second = cache.get(lines[1], 1)!;
@@ -600,18 +562,18 @@ void main() {
     expect(cache.debugEntryCount, LyricWordRasterCache.maxEntries);
     expect(
         cache.debugBytes, inInclusiveRange(1, LyricWordRasterCache.maxBytes));
-    _expectDisposed(second.image);
+    expect(second.image.debugDisposed, isTrue);
     expect(cache.get(lines[0], 1), same(first));
     final beforeDprChange = first!;
     final larger = cache.get(lines[0], 2)!;
     expect(larger, isNot(same(beforeDprChange)));
     expect(larger.bytes, greaterThan(beforeDprChange.bytes));
     expect(cache.debugEntryCount, 1);
-    _expectDisposed(beforeDprChange.image);
+    expect(beforeDprChange.image.debugDisposed, isTrue);
     cache.clear();
     expect(cache.debugEntryCount, 0);
     expect(cache.debugBytes, 0);
-    _expectDisposed(larger.image);
+    expect(larger.image.debugDisposed, isTrue);
   });
 
   test('oversized and invalid requests fall back without retaining images', () {
@@ -629,13 +591,12 @@ void main() {
     expect(cache.debugEntryCount, 0);
     expect(cache.debugBytes, 0);
     final raster = cache.get(normal, 1);
-    if (!_syncImagesSupported()) return;
     expect(raster, isNotNull);
     cache.reject(normal);
     expect(cache.get(normal, 1), isNull);
     expect(cache.debugEntryCount, 0);
     expect(cache.debugBytes, 0);
-    _expectDisposed(raster!.image);
+    expect(raster!.image.debugDisposed, isTrue);
     cache.clear();
     expect(cache.get(normal, 1), isNotNull);
   });
@@ -661,19 +622,14 @@ void main() {
       LyricWordPainter(state).paint(fallback, line, 0, .65);
       expect(fallback.images, 0);
       expect(fallback.layers, count);
-      if (_syncImagesSupported()) {
-        expect(optimized.images + optimized.layers, count);
-        if (position == 500) {
-          expect(optimized.layers, greaterThan(0));
-          expect(optimized.layers, lessThan(count));
-          expect(optimized.images, greaterThan(0));
-        } else {
-          expect(optimized.images, count);
-          expect(optimized.layers, 0);
-        }
+      expect(optimized.images + optimized.layers, count);
+      if (position == 500) {
+        expect(optimized.layers, greaterThan(0));
+        expect(optimized.layers, lessThan(count));
+        expect(optimized.images, greaterThan(0));
       } else {
-        expect(optimized.layers, count);
-        expect(optimized.images, 0);
+        expect(optimized.images, count);
+        expect(optimized.layers, 0);
       }
     }
     await tester.pumpWidget(const SizedBox.shrink());
@@ -693,7 +649,7 @@ void main() {
     final canvas = _FailingImageCanvas();
     for (var frame = 1; frame <= 2; frame++) {
       LyricWordPainter(state, rasterCache: cache).paint(canvas, line, 0, 1);
-      expect(canvas.imageAttempts, _syncImagesSupported() ? 1 : 0);
+      expect(canvas.imageAttempts, 1);
       expect(canvas.layers, count * frame);
       expect(canvas.saveDepth, 0);
       expect(cache.debugEntryCount, 0);
@@ -722,13 +678,10 @@ void main() {
     // Only the cutouts for the full paragraph and disjoint graphemes need paths.
     expect(
         canvas.pathClips, 1 + visible.where((c) => c.clips.length > 1).length);
-    if (_syncImagesSupported()) {
-      expect(canvas.images, visible.length);
-      expect(canvas.layers, 0);
-      expect(cache.debugEntryCount, 1);
-      expect(
-          cache.debugBytes, lessThanOrEqualTo(LyricWordRasterCache.maxBytes));
-    }
+    expect(canvas.images, visible.length);
+    expect(canvas.layers, 0);
+    expect(cache.debugEntryCount, 1);
+    expect(cache.debugBytes, lessThanOrEqualTo(LyricWordRasterCache.maxBytes));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -754,7 +707,6 @@ void main() {
     final cache = LyricWordRasterCache();
     addTearDown(cache.clear);
     final atlas = cache.get(line, 2.75);
-    if (!_syncImagesSupported()) return;
     atlas!.paintCharacter(canvas, 0, .5, Paint());
     expect(canvas.pathClips, 2);
     expect(canvas.rectClips, 0);
@@ -803,12 +755,8 @@ void main() {
     final canvas = _CountingCanvas();
     LyricWordPainter(state, rasterCache: cache).paint(canvas, line, 0, 1);
     final characters = line.characters.where((c) => c.clips.isNotEmpty);
-    if (_syncImagesSupported()) {
-      expect(canvas.layers, characters.where((c) => c.segment == null).length);
-      expect(canvas.images, characters.where((c) => c.segment != null).length);
-    } else {
-      expect(canvas.layers, characters.length);
-    }
+    expect(canvas.layers, characters.where((c) => c.segment == null).length);
+    expect(canvas.images, characters.where((c) => c.segment != null).length);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -831,10 +779,8 @@ void main() {
     await show(2);
     expect(state.layout, same(firstLayout));
     expect(state.devicePixelRatio, 2);
-    if (_syncImagesSupported()) {
-      expect(cache.debugEntryCount, 1);
-      _expectDisposed(first!.image);
-    }
+    expect(cache.debugEntryCount, 1);
+    expect(first!.image.debugDisposed, isTrue);
     await show(2, width: 240);
     expect(state.layout, isNot(same(firstLayout)));
     final resized = state.layout!;

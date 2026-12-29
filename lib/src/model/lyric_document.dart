@@ -157,10 +157,3 @@ int lyricWordOffset(String text, LyricWord word, int from) {
   }
   return text.indexOf(word.text, from);
 }
-
-/// Internal parser result for an LRC metadata tag.
-class LyricTag {
-  final String tag;
-  final String value;
-  const LyricTag({required this.tag, required this.value});
-}

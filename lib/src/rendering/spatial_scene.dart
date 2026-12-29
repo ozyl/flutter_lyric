@@ -26,7 +26,6 @@ class SpatialScene extends ChangeNotifier {
   bool _manual = true;
   bool _hasPlayed = false;
   bool _showLines = false;
-  bool _disposed = false;
 
   SpatialScene({required this.vsync, required this.repaint});
 
@@ -163,15 +162,7 @@ class SpatialScene extends ChangeNotifier {
   }
 
   @override
-  void removeListener(VoidCallback listener) {
-    // A builder can detach after a preset switch disposed its old scene.
-    // Flutter 2 disallows removing listeners from a closed notifier.
-    if (!_disposed) super.removeListener(listener);
-  }
-
-  @override
   void dispose() {
-    _disposed = true;
     clear();
     _reveal?.dispose();
     super.dispose();

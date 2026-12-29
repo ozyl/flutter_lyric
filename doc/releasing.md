@@ -9,7 +9,7 @@ incompatible public API changes increment MAJOR. Compare against the actual
 [published versions](https://pub.dev/packages/flutter_lyric/versions).
 
 Run package and example analysis/tests on the configured Flutter SDK. CI also
-checks the library in isolation on Flutter 2.0.6 / Dart 2.12.3, so the newer
+checks the library in isolation on Flutter 3.10.0 / Dart 3.0.0, so the newer
 example dependencies do not raise the library minimum.
 
 ```sh
@@ -53,6 +53,6 @@ report checks release readiness; pub.dev runs its own analysis after upload.
 
 Publish only as part of the actual release. Then create an
 [annotated Git tag](https://git-scm.com/docs/git-tag) matching the uploaded
-version, for example `git tag -a v4.2.0 -m "v4.2.0"`. Release preparation and
+version, for example `git tag -a v5.0.0 -m "v5.0.0"`. Release preparation and
 ordinary commits do not create tags. Commit messages follow
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).

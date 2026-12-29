@@ -1,4 +1,26 @@
-# Migrating to 4.x
+# Migration guide
+
+## Upgrading to 5.0.0
+
+The library now requires Flutter 3.10 and Dart 3.0. Keep the 4.x dependency
+constraint on older SDKs. The Studio example has its own SDK requirements.
+
+### Parser records
+
+If you use the low-level parser methods directly, replace QRC timing
+`.first` and `.second` with `.start` and `.duration`. Overrides of
+`QrcParser.extractTime` must now return `({Duration start, Duration duration})`.
+`LrcParser.extractLine` returns a nullable record with the same `durations`
+and `text` fields as before. Remove imports of the internal `Pair` and
+`LrcLine` classes. Loading lyrics via the controller works as before.
+
+```dart
+final (:start, :duration) = QrcParser().extractTime('[1000,500]');
+final end = start + duration;
+if (LrcParser.extractLine('[00:01]Hello') case (:final durations, :final text)) {
+  debugPrint('${durations.first} $text');
+}
+```
 
 ## Spatial presets after 4.2.0 (unreleased)
 

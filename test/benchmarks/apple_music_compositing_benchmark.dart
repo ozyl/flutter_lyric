@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import '../apple_music_test_support.dart';
-import '../test_support.dart' as support;
 
 // flutter test test/benchmarks/apple_music_compositing_benchmark.dart --reporter expanded
 // Includes the edge mask, blur, rasterization and RGBA readback at 3x DPR.
@@ -56,7 +55,7 @@ void main() {
           final image = await boundary.toImage(pixelRatio: 3);
           expect(await image.toByteData(format: ui.ImageByteFormat.rawRgba),
               isNotNull);
-          support.disposeNative(image);
+          image.dispose();
         });
       }
 

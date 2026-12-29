@@ -4,52 +4,31 @@ import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/view/lyric_viewport.dart';
 import 'package:flutter_lyric/src/view/lyric_view_session.dart';
 
-// Test resource disposal and independent pixel math on both Flutter generations.
-void disposeNative(dynamic object) {
-  try {
-    object.dispose();
-  } on NoSuchMethodError {/* Flutter 2 GC ownership. */}
-}
-
-final bool _floatColors = _detectFloatColors();
-bool _detectFloatColors() {
-  try {
-    (const Color(0xFFFFFFFF) as dynamic).withValues(alpha: 1.0);
-    return true;
-  } on NoSuchMethodError {
-    return false;
-  }
-}
-
-double channel(Color color, String name) {
-  if (_floatColors) {
-    final dynamic value = color;
-    switch (name) {
-      case 'a':
-        return value.a as double;
-      case 'r':
-        return value.r as double;
-      case 'g':
-        return value.g as double;
-      default:
-        return value.b as double;
-    }
-  }
+// Keep the pixel oracle independent of the renderer's color helpers.
+// SDKs with floating-point channels use the native Color members instead.
+extension TestColorCompatibility on Color {
   // ignore: deprecated_member_use
-  final packed = color.value;
-  final shift = name == 'a'
-      ? 24
-      : name == 'r'
-          ? 16
-          : name == 'g'
-              ? 8
-              : 0;
-  return ((packed >> shift) & 255) / 255;
+  double get a => alpha / 255;
+  // ignore: deprecated_member_use
+  double get r => red / 255;
+  // ignore: deprecated_member_use
+  double get g => green / 255;
+  // ignore: deprecated_member_use
+  double get b => blue / 255;
+
+  Color withValues({required double alpha}) => withAlpha((alpha * 255).round());
 }
 
-Color withAlphaValue(Color color, double alpha) => _floatColors
-    ? (color as dynamic).withValues(alpha: alpha) as Color
-    : color.withAlpha((alpha * 255).round());
+double channel(Color color, String name) => switch (name) {
+      'a' => color.a,
+      'r' => color.r,
+      'g' => color.g,
+      'b' => color.b,
+      _ => throw ArgumentError.value(name, 'name'),
+    };
+
+Color withAlphaValue(Color color, double alpha) =>
+    color.withValues(alpha: alpha);
 
 // Paint stores colors at engine precision; allow one channel step when
 // comparing a recorded Canvas color with a framework Color.
@@ -69,8 +48,6 @@ class PaintedDot {
   const PaintedDot(this.center, this.radius, this.color);
 }
 
-// Flutter 2 does not export the modern `paints` matcher. Record the viewport's
-// Canvas calls directly so the same assertions exercise both SDK generations.
 class _DotRecordingCanvas implements Canvas {
   final List<PaintedDot> dots = [];
   @override

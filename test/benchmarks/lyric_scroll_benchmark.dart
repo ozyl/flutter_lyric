@@ -1,4 +1,3 @@
-import 'benchmark_support.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/rendering/resolved_preset.dart';
 import 'package:flutter_lyric/src/rendering/lyric_layout.dart';
@@ -62,7 +61,7 @@ void main() {
           ),
           isSelecting: false,
         ).paint(Canvas(recorder), size);
-        disposeNative(recorder.endRecording());
+        recorder.endRecording().dispose();
       }
 
       for (var i = 0; i < 300; i++) {

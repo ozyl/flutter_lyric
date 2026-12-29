@@ -31,10 +31,10 @@ Future<Uint8List> _pixels(WidgetTester tester) async {
   final bytes = await tester.runAsync(() async {
     final image = await picture.toImage(100, 100);
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    disposeNative(image);
+    image.dispose();
     return data!.buffer.asUint8List();
   });
-  disposeNative(picture);
+  picture.dispose();
   return bytes!;
 }
 

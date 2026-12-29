@@ -1,4 +1,3 @@
-import 'benchmark_support.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/rendering/resolved_preset.dart';
 import 'package:flutter_lyric/src/rendering/lyric_layout.dart';
@@ -82,7 +81,7 @@ void main() {
           ),
           isSelecting: false,
         ).paint(Canvas(recorder), size);
-        disposeNative(recorder.endRecording());
+        recorder.endRecording().dispose();
         watch.stop();
         if (run >= 10) samples.add(watch.elapsedMicroseconds / 1000);
         layout.dispose();

@@ -23,13 +23,11 @@ class LyricViewport extends LeafRenderObjectWidget {
 class RenderLyricViewport extends RenderBox {
   LyricViewSession session;
   ViewportOffset _offset;
-  late final Listenable _fonts;
+  final Listenable _fonts = PaintingBinding.instance.systemFonts;
   bool _layingOut = false;
   int? _semanticIndex;
   RenderLyricViewport(this.session, ViewportOffset offset) : _offset = offset {
     session.attachOffset(offset);
-    final PaintingBinding? binding = PaintingBinding.instance;
-    _fonts = binding!.systemFonts;
   }
   void update(LyricViewSession value, ViewportOffset offset) {
     if (!identical(session, value)) {

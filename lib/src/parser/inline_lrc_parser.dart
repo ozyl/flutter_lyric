@@ -297,12 +297,7 @@ abstract class _InlineLrcParser extends LyricParser {
   }
 }
 
-class _WordMarker {
-  final int offset;
-  final Duration time;
-
-  _WordMarker(this.offset, this.time);
-}
+typedef _WordMarker = ({int offset, Duration time});
 
 class _Entry {
   final Duration start;
@@ -339,11 +334,11 @@ class _Entry {
       }
 
       final limit = end ?? (spl ? next : null);
-      for (final marker in boundaries) {
+      for (final (index, marker) in boundaries.indexed) {
         final time = marker.time;
         if (time <= wordStart || (limit != null && time > limit)) continue;
         // A word cannot start at the closing timestamp itself.
-        if (time == limit && (end == null || marker != boundaries.last)) {
+        if (time == limit && (end == null || index != boundaries.length - 1)) {
           continue;
         }
         finishWord(marker.offset, time);
@@ -387,7 +382,7 @@ class _Entry {
       text.write(line.substring(offset, stamp.start));
       offset = stamp.end;
       final time = stamp.shiftedBy(shift);
-      if (time != null) markers.add(_WordMarker(text.length, time));
+      if (time != null) markers.add((offset: text.length, time: time));
     }
     text.write(tail);
     return _Entry(start, end, text.toString(), markers);

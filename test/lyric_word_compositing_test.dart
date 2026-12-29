@@ -161,10 +161,10 @@ Future<Uint8List> render(
     final image =
         await picture.toImage((400 * scale).ceil(), (300 * scale).ceil());
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    support.disposeNative(image);
+    image.dispose();
     return data!.buffer.asUint8List();
   });
-  support.disposeNative(picture);
+  picture.dispose();
   return pixels!;
 }
 
@@ -271,7 +271,7 @@ void main() {
           text: TextSpan(text: text, style: style),
           textDirection: TextDirection.ltr)
         ..layout();
-      addTearDown(() => disposeTextPainter(painter));
+      addTearDown(painter.dispose);
       return painter;
     }
 

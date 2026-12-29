@@ -67,8 +67,8 @@ void main() {
           textAlign: preset.textAlign)
         ..layout(maxWidth: 120);
       addTearDown(() {
-        disposeNative(normal);
-        disposeNative(active);
+        normal.dispose();
+        active.dispose();
       });
       final metric = layout.metrics.single;
       expect(metric.height, normal.height);

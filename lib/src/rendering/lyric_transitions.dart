@@ -164,9 +164,9 @@ class LyricTransitions {
     if (_outgoing.isNotEmpty) {
       // Restarting the entrance must not restart older exits. Use the frame
       // clock, not song time, so seeks in either direction age them equally.
-      final SchedulerBinding? binding = SchedulerBinding.instance;
+      final binding = SchedulerBinding.instance;
       // Like Ticker.start, defer a post-frame seek to the next frame.
-      final phase = binding!.schedulerPhase;
+      final phase = binding.schedulerPhase;
       final now = phase == SchedulerPhase.idle ||
               phase == SchedulerPhase.postFrameCallbacks
           ? null

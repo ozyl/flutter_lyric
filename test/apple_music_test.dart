@@ -242,7 +242,7 @@ void main() {
     final recorder = ui.PictureRecorder();
     final painter = s.painter!;
     painter.paint(Canvas(recorder), s.size);
-    support.disposeNative(recorder.endRecording());
+    recorder.endRecording().dispose();
     expect(painter.debugPaintedLines, lessThan(20));
     controller.setPosition(const Duration(milliseconds: 4900500));
     await tester.pump();

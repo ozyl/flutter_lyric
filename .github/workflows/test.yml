@@ -6,7 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flutter: ['2.0.6', '3.44.9']
+        flutter: ['3.10.0', '3.44.9']
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

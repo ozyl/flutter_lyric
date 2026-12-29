@@ -15,11 +15,11 @@ Lyric Studio 默认跟随系统语言，可在右上角切换简体中文或英�
 
 ## 快速上手
 
-在 `pubspec.yaml` 中添加依赖，运行 `flutter pub get`。组件库最低支持 Flutter 2.0 和 Dart 2.12。
+在 `pubspec.yaml` 中添加依赖，运行 `flutter pub get`。组件库最低支持 Flutter 3.10 和 Dart 3.0。
 
 ```yaml
 dependencies:
-  flutter_lyric: ^4.2.0
+  flutter_lyric: ^5.0.0
 ```
 
 将下面的代码放入 `lib/main.dart`，运行 `flutter run`。示例用 `Ticker` 模拟播放进度，每 4 秒切换一句，12 秒后循环，无需音频文件。原文和译文按时间戳匹配。

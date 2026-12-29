@@ -229,7 +229,7 @@ void main() {
     final calls = resolutions;
     final recorder = ui.PictureRecorder();
     s.painter!.paint(Canvas(recorder), s.size);
-    disposeNative(recorder.endRecording());
+    recorder.endRecording().dispose();
     s.tapAt(rect.center);
     expect(taps, [1]);
     // A tap can start a wave, but plain paint and geometry do not re-resolve.

@@ -46,7 +46,7 @@ class LyricViewSession extends ChangeNotifier
   SpatialScene? get spatialScene => _scene;
   LyricCameraFrame? get cameraFrame => _scene?.frame;
   bool paintLinesInScene = false;
-  final ValueNotifier<int> presentation = _PresentationNotifier();
+  final presentation = ValueNotifier<int>(0);
   late final LyricViewConnection connection;
   ScrollController get scrollController => _scroll.controller;
   LyricWordRasterCache get wordRasterCache => _words.cache;
@@ -371,7 +371,7 @@ class LyricViewSession extends ChangeNotifier
     }
     if (changed) {
       _viewport.invalidate(
-          replace: remeasure || value.displayMode != old?.preset.displayMode);
+          replace: remeasure || value.displayMode != old.preset.displayMode);
       if (!value.interactive || activeOnly) {
         _setFollowing(true);
         _select(null);
@@ -515,11 +515,6 @@ class LyricViewSession extends ChangeNotifier
     _offset?.removeListener(_scrolled);
     _offset = null;
     _syncFloatTicker();
-  }
-
-  @override
-  void removeListener(VoidCallback listener) {
-    if (!_disposed) super.removeListener(listener);
   }
 
   void fontsChanged() {
@@ -1096,15 +1091,14 @@ class LyricViewSession extends ChangeNotifier
   }
 
   void _afterFrame(VoidCallback callback) {
-    final SchedulerBinding? binding = SchedulerBinding.instance;
-    binding!.addPostFrameCallback((_) {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!_disposed) callback();
     });
   }
 
   void _emit(VoidCallback callback, {int? selection}) {
-    final SchedulerBinding? binding = SchedulerBinding.instance;
-    if (binding!.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
       _afterFrame(() {
         // An earlier post-frame callback can replace the lyrics or selection.
         if (selection == null || selection == _selectionRevision) {
@@ -1136,8 +1130,8 @@ class LyricViewSession extends ChangeNotifier
 
   void _present() {
     if (_disposed || _presentationScheduled) return;
-    final SchedulerBinding? binding = SchedulerBinding.instance;
-    if (binding!.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
       _presentationScheduled = true;
       _afterFrame(() {
         _presentationScheduled = false;
@@ -1165,23 +1159,6 @@ class LyricViewSession extends ChangeNotifier
     _transitions.dispose();
     _viewport.dispose();
     presentation.dispose();
-    super.dispose();
-  }
-}
-
-// Flutter 2 does not allow removing a listener after notifier disposal. A child
-// builder may detach during didUpdateWidget after its old session was closed.
-class _PresentationNotifier extends ValueNotifier<int> {
-  bool _closed = false;
-  _PresentationNotifier() : super(0);
-  @override
-  void removeListener(VoidCallback listener) {
-    if (!_closed) super.removeListener(listener);
-  }
-
-  @override
-  void dispose() {
-    _closed = true;
     super.dispose();
   }
 }

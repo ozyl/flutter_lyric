@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
-import '../compat/painting.dart';
 import '../model/lyric_document.dart';
 import '../preset/lyric_effects.dart';
 
@@ -273,10 +272,10 @@ class LyricWordLine {
 
   void dispose() {
     if (_ownsParagraphs) {
-      disposeTextPainter(text);
-      if (translation != null) disposeTextPainter(translation!);
+      text.dispose();
+      translation?.dispose();
     }
-    if (_mask != null) disposeTextPainter(_mask!);
+    _mask?.dispose();
   }
 }
 

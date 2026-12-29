@@ -40,10 +40,10 @@ Future<Uint8List> _pixels(WidgetTester tester) async {
     final image = await picture.toImage(
         view.size.width.toInt(), view.size.height.toInt());
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    disposeNative(image);
+    image.dispose();
     return data!.buffer.asUint8List();
   });
-  disposeNative(picture);
+  picture.dispose();
   return pixels!;
 }
 
@@ -70,7 +70,7 @@ void main() {
 
   test('mixed word retains a ligature and different shaped advances', () {
     final paragraph = _LigaturePainter()..layout(maxWidth: 200);
-    addTearDown(() => disposeNative(paragraph));
+    addTearDown(paragraph.dispose);
     final line = timedLine('fiא12', TextDirection.ltr, paragraph: paragraph);
     addTearDown(line.dispose);
     ui.TextBox box(int start, int end) => paragraph

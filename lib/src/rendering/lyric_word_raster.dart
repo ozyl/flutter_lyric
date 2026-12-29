@@ -113,9 +113,7 @@ class LyricWordRasterCache {
     }
     final picture = recorder.endRecording();
     try {
-      // Flutter 2 uses the existing paragraph path. Modern engines return a
-      // handle immediately and rasterize on the raster thread, without readback.
-      final image = (picture as dynamic).toImageSync(width, height) as ui.Image;
+      final image = picture.toImageSync(width, height);
       final remainder = transition != null && transition.state(false).scale < 1
           ? _Remainder.capture(line, pixelRatio, entryBytes - bytes)
           : null;
@@ -123,9 +121,6 @@ class LyricWordRasterCache {
       _entries[line] = raster;
       _bytes += raster.bytes;
       return raster;
-    } on NoSuchMethodError {
-      _supported = false;
-      return null;
     } on UnsupportedError {
       _supported = false;
       return null;
@@ -133,7 +128,7 @@ class LyricWordRasterCache {
       reject(line);
       return null;
     } finally {
-      _disposeNative(picture);
+      picture.dispose();
     }
   }
 
@@ -202,7 +197,7 @@ class _Remainder {
         ..clipPath(line.characterCutouts, doAntiAlias: false);
       line.text.paint(canvas, Offset.zero);
       picture = recorder.endRecording();
-      final image = (picture as dynamic).toImageSync(width, height) as ui.Image;
+      final image = picture.toImageSync(width, height);
       return _Remainder(
           image,
           Rect.fromLTWH(
@@ -217,7 +212,7 @@ class _Remainder {
       return null;
     } finally {
       if (recorder.isRecording) picture = recorder.endRecording();
-      if (picture != null) _disposeNative(picture);
+      picture?.dispose();
     }
   }
 }
@@ -270,9 +265,8 @@ class LyricWordRaster {
   }
 
   void dispose() {
-    _disposeNative(image);
-    final extra = _remainder?.image;
-    if (extra != null) _disposeNative(extra);
+    image.dispose();
+    _remainder?.image?.dispose();
   }
 }
 
@@ -304,13 +298,5 @@ class _Slice {
     } else {
       canvas.clipPath(path, doAntiAlias: false);
     }
-  }
-}
-
-void _disposeNative(dynamic object) {
-  try {
-    object.dispose();
-  } on NoSuchMethodError {
-    // Older engines release native resources when Dart drops the reference.
   }
 }

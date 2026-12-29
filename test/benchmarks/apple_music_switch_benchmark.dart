@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 
 import '../apple_music_test_support.dart';
-import '../test_support.dart' as support;
 
 // flutter test test/benchmarks/apple_music_switch_benchmark.dart \
 //   --concurrency=1 --reporter expanded
@@ -79,7 +78,7 @@ void main() {
           final picture = recorder.endRecording();
           watch.stop();
           samples.recordUs.add(watch.elapsedMicroseconds.toDouble());
-          support.disposeNative(picture);
+          picture.dispose();
 
           final counts = _CountingCanvas();
           state.painter!.paint(counts, state.size);
@@ -94,7 +93,7 @@ void main() {
               final image = await boundary.toImage(pixelRatio: 3);
               expect(await image.toByteData(format: ui.ImageByteFormat.rawRgba),
                   isNotNull);
-              support.disposeNative(image);
+              image.dispose();
             });
             watch.stop();
             samples.rasterMs.add(watch.elapsedMicroseconds / 1000);

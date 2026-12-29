@@ -201,9 +201,8 @@ class _ParagraphPainter {
       updated = source.copyWith(foreground: tinted);
     }
     painter.text = TextSpan(text: span.text, style: updated);
-    // Replacing foreground invalidates geometry even on engines that keep
-    // layout for color-only changes. Width is read immediately after this.
-    if (foreground != null || paintChangesNeedLayout) {
+    // A new foreground Paint invalidates geometry. A color change keeps it.
+    if (foreground != null) {
       painter.layout(maxWidth: layout.contentWidth);
     }
   }
@@ -320,7 +319,7 @@ class _ParagraphPainter {
                 effects.liftDuration > Duration.zero &&
                 !source.reduceMotion) ||
             source.characterFloatEnabled)) {
-      final line = row!.layout.wordLine(index, isActive);
+      final line = row.layout.wordLine(index, isActive);
       LyricWordPainter(source,
               baseColor: targetColor,
               rasterCache: source.wordRasterCache,

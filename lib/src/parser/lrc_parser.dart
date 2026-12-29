@@ -1,6 +1,5 @@
 import '../model/lyric_document.dart' show LyricDocument, LyricLine;
 
-import 'lrc_line.dart';
 import 'lyric_parser.dart' show LyricParser;
 import 'parser_utils.dart';
 
@@ -37,24 +36,20 @@ class LrcParser extends LyricParser {
     final idTags = <String, String>{};
     final lines = <LyricLine>[];
     // 提取翻译歌词
-    var translationMap = extractTranslationMap(translationLyric);
+    final translationMap = extractTranslationMap(translationLyric);
     for (final raw in splitLyricLines(mainLyric)) {
       final line = raw.trimLeft();
       // 提取标签内容
-      final tagInfo = extractLyricTag(line);
-      if (tagInfo != null) {
-        final tag = tagInfo;
-        idTags[tag.tag] = tag.value;
+      if (extractLyricTag(line) case (:final tag, :final value)) {
+        idTags[tag] = value;
         continue;
       }
-      final lineInfo = extractLine(line);
-      if (lineInfo != null) {
-        final lrcLine = lineInfo;
-        for (var duration in lrcLine.durations) {
+      if (extractLine(line) case (:final durations, :final text)) {
+        for (final duration in durations) {
           lines.add(
             LyricLine(
               start: duration,
-              text: lrcLine.text,
+              text: text,
               translation: translationMap[duration.inMilliseconds],
             ),
           );
@@ -66,14 +61,12 @@ class LrcParser extends LyricParser {
 
   static Map<int, String> extractTranslationMap(String? translationLyric) {
     // 提取翻译歌词
-    var translationMap = <int, String>{};
+    final translationMap = <int, String>{};
     for (final line in splitLyricLines(translationLyric ?? '')) {
-      final lineInfo = LrcParser.extractLine(line);
-      if (lineInfo != null) {
-        final lrcLine = lineInfo;
-        if (isTranslationPlaceholder(lrcLine.text)) continue;
-        for (var duration in lrcLine.durations) {
-          translationMap[duration.inMilliseconds] = lrcLine.text;
+      if (extractLine(line) case (:final durations, :final text)) {
+        if (isTranslationPlaceholder(text)) continue;
+        for (final duration in durations) {
+          translationMap[duration.inMilliseconds] = text;
         }
       }
     }
@@ -97,7 +90,9 @@ class LrcParser extends LyricParser {
     return null;
   }
 
-  static LrcLine? extractLine(String line) {
+  /// Extracts all leading timestamps and the lyric text, or null for an
+  /// untimed line.
+  static ({List<Duration> durations, String text})? extractLine(String line) {
     line = line.trimLeft();
     final durations = <Duration>[];
     final text = StringBuffer();
@@ -115,6 +110,6 @@ class LrcParser extends LyricParser {
     }
     if (durations.isEmpty) return null;
     text.write(line.substring(offset));
-    return LrcLine(durations: durations, text: text.toString());
+    return (durations: durations, text: text.toString());
   }
 }
