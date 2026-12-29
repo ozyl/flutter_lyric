@@ -50,6 +50,7 @@ class StudioState extends ChangeNotifier {
   int _index = 0;
   _Draft? _gestureStart;
   String? _gestureId;
+  LyricPreset? get gestureStart => _gestureStart?.preset;
   DemoPreset get selected => catalog[_index];
   _Draft get _draft =>
       _drafts[selected.id] ?? (preset: selected.preset, otherMode: null);
@@ -69,7 +70,7 @@ class StudioState extends ChangeNotifier {
 
   // Keep the preview width fixed while a signed slider passes through zero.
   bool get showArtwork {
-    final start = _gestureStart?.preset ?? preset;
+    final start = gestureStart ?? preset;
     return start.displayMode == LyricDisplayMode.scrollable &&
         (selected.preset.hasPerspective || start.hasPerspective);
   }
@@ -101,7 +102,8 @@ class StudioState extends ChangeNotifier {
     _gestureId = null;
     if (start != null && id == selected.id && start != _draft) {
       _remember(start);
-      notifyListeners();
+      // A deferred finish from the editor can outlive the whole studio.
+      if (hasListeners) notifyListeners();
     }
   }
 

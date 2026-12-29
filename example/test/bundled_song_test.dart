@@ -544,6 +544,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Mist in scrolling mode stays interactive after completion', (
+    tester,
+  ) async {
+    final player = await _mount(tester, const Size(1440, 1000));
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.isMist));
+    player.complete(controls(tester).duration);
+    await tester.pumpAndSettle();
+    expect(find.byType(SpatialOutro), findsOneWidget);
+
+    state.setDisplayMode(LyricDisplayMode.scrollable);
+    state.update(
+      state.preset.copyWith(
+        interaction: state.preset.interaction.copyWith(interactive: true),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(SpatialOutro), findsNothing);
+    final viewport = find.byType(LyricViewport);
+    expect(viewport.hitTestable(), findsOneWidget);
+    await tester.drag(viewport, const Offset(0, 80));
+    await tester.pump();
+    expect(_viewport(tester).session.following, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Mist beam and transport use the same clock in plain LRC', (
     tester,
   ) async {
@@ -1004,6 +1032,35 @@ void main() {
     await waitFor(tester, () => !controls(tester).loading);
     expect(player.position, Duration.zero);
     expect(tester.widget<Slider>(slider).value, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('changing the progress layout keeps a live seek gesture', (
+    tester,
+  ) async {
+    final player = await _mount(tester, const Size(620, 844));
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.id == 'spatial'));
+    await tester.tap(find.byKey(const ValueKey('preset-filter-immersive')));
+    await tester.pumpAndSettle();
+    final slider = find.byKey(const ValueKey('playback-slider'));
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(30, 0));
+    await tester.pump();
+    final preview = tester.widget<Slider>(slider).value;
+    expect(preview, greaterThan(0));
+    await tester.tap(find.byKey(const ValueKey('preset-mist')));
+    await tester.pump();
+    expect(state.selected.isMist, isTrue);
+    expect(player.position, Duration.zero);
+    await drag.up();
+    await tester.pump();
+    expect(player.position.inMilliseconds, preview.round());
+    controls(tester).onSeek(const Duration(seconds: 11));
+    await tester.pump();
+    expect(tester.widget<Slider>(slider).value, 11000);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

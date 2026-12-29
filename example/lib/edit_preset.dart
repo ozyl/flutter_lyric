@@ -34,8 +34,9 @@ class EditPreset extends StatefulWidget {
 
 class _EditPresetState extends State<EditPreset> {
   int _tab = 0;
-  PresetControl? _dragging;
-  LyricScrollAnimation? _scrollStart;
+  PresetControl? _dragControl;
+  PresetControl? get _dragging =>
+      widget.state.gestureStart == null ? null : _dragControl;
   LyricPreset? _copiedPreset;
   LyricPreset get p => widget.state.preset;
   TextStyle get _activeText => p.text.textStyle.merge(p.text.activeTextStyle);
@@ -58,6 +59,23 @@ class _EditPresetState extends State<EditPreset> {
       update(p.copyWith(interaction: value));
   void _updateCountdown(LyricCountdown value) =>
       update(p.copyWith(countdown: value));
+
+  void _finishDrag() {
+    if (_dragging == null) return;
+    _dragControl = null;
+    widget.state.endGesture();
+  }
+
+  @override
+  void dispose() {
+    // A resize or sheet dismissal can remove the slider before onChangeEnd.
+    // Notify the remaining studio widgets after the tree has been finalized.
+    if (_dragging != null) {
+      final state = widget.state;
+      WidgetsBinding.instance.addPostFrameCallback((_) => state.endGesture());
+    }
+    super.dispose();
+  }
 
   Future<bool> _copyCode(
     BuildContext context,
@@ -207,7 +225,11 @@ class _EditPresetState extends State<EditPreset> {
                         child: InkWell(
                           key: ValueKey('inspector-tab-$i'),
                           borderRadius: BorderRadius.circular(9),
-                          onTap: () => setState(() => _tab = i),
+                          onTap: () {
+                            if (_tab == i) return;
+                            _finishDrag();
+                            setState(() => _tab = i);
+                          },
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             decoration: BoxDecoration(
@@ -647,52 +669,6 @@ class _EditPresetState extends State<EditPreset> {
     ),
   ];
 
-  void _wordEffects({
-    double? lift,
-    double? floatAmplitude,
-    Duration? liftDuration,
-    Duration? floatPeriod,
-    Duration? floatStagger,
-    LyricFloatMode? floatMode,
-    bool? simulateTiming,
-  }) {
-    final current = p.motion.wordEffects;
-    _updateMotion(
-      p.motion.copyWith(
-        wordEffects: LyricWordEffects(
-          lift: lift ?? current.lift,
-          liftDuration: liftDuration ?? current.liftDuration,
-          floatAmplitude: floatAmplitude ?? current.floatAmplitude,
-          floatPeriod: floatPeriod ?? current.floatPeriod,
-          floatStagger: floatStagger ?? current.floatStagger,
-          floatMode: floatMode ?? current.floatMode,
-          simulateTiming: simulateTiming ?? current.simulateTiming,
-        ),
-      ),
-    );
-  }
-
-  void _lineMotion({
-    Duration? delay,
-    Duration? maxDelay,
-    Duration? waveDuration,
-    double? waveAmplitude,
-    double? maxLag,
-  }) {
-    final current = p.motion.lineMotion;
-    _updateMotion(
-      p.motion.copyWith(
-        lineMotion: LyricLineMotion(
-          delay: delay ?? current.delay,
-          maxDelay: maxDelay ?? current.maxDelay,
-          waveDuration: waveDuration ?? current.waveDuration,
-          waveAmplitude: waveAmplitude ?? current.waveAmplitude,
-          maxLag: maxLag ?? current.maxLag,
-        ),
-      ),
-    );
-  }
-
   List<Widget> _edgeTransform() {
     final transform = p.effects.edgeTransform;
     void apply(LyricEdgeTransform value) =>
@@ -938,18 +914,21 @@ class _EditPresetState extends State<EditPreset> {
   }
 
   List<Widget> _scrollMotion() {
+    final lines = p.motion.lineMotion;
+    void apply(LyricLineMotion value) =>
+        _updateMotion(p.motion.copyWith(lineMotion: value));
+
     // Keep a slider mounted until onChangeEnd records the edit, even when
     // dragging to zero disables the motion that normally shows it.
     final showWave =
-        p.motion.lineMotion.waveAmplitude > 0 ||
-        _dragging == PresetControl.waveAmplitude;
+        lines.waveAmplitude > 0 || _dragging == PresetControl.waveAmplitude;
     return [
       _section(context.tr('Line and word motion', '行间与逐字运动')),
       _choice(
         PresetControl.lineMotion,
-        p.motion.lineMotion.waveAmplitude > 0
+        lines.waveAmplitude > 0
             ? 2
-            : p.motion.lineMotion.maxLag > 0
+            : lines.maxLag > 0
             ? 1
             : 0,
         {
@@ -971,49 +950,54 @@ class _EditPresetState extends State<EditPreset> {
           ),
         ),
       ),
-      if (p.motion.lineMotion.maxLag > 0 ||
+      if (lines.maxLag > 0 ||
           showWave ||
           _dragging == PresetControl.maxLag) ...[
         _slider(
           PresetControl.lineDelay,
-          p.motion.lineMotion.delay.inMilliseconds.toDouble(),
+          lines.delay.inMilliseconds.toDouble(),
           0,
           100,
-          (v) => _lineMotion(delay: Duration(milliseconds: v.round())),
+          (v) =>
+              apply(lines.copyWith(delay: Duration(milliseconds: v.round()))),
           unit: 'ms',
         ),
         _slider(
           PresetControl.maxDelay,
-          p.motion.lineMotion.maxDelay.inMilliseconds.toDouble(),
+          lines.maxDelay.inMilliseconds.toDouble(),
           0,
           500,
-          (v) => _lineMotion(maxDelay: Duration(milliseconds: v.round())),
+          (v) => apply(
+            lines.copyWith(maxDelay: Duration(milliseconds: v.round())),
+          ),
           unit: 'ms',
         ),
         _slider(
           PresetControl.maxLag,
-          p.motion.lineMotion.maxLag,
+          lines.maxLag,
           0,
           120,
-          (v) => _lineMotion(maxLag: v),
+          (v) => apply(lines.copyWith(maxLag: v)),
           unit: 'px',
         ),
       ],
       if (showWave) ...[
         _slider(
           PresetControl.waveAmplitude,
-          p.motion.lineMotion.waveAmplitude,
+          lines.waveAmplitude,
           0,
           24,
-          (v) => _lineMotion(waveAmplitude: v),
+          (v) => apply(lines.copyWith(waveAmplitude: v)),
           unit: 'px',
         ),
         _slider(
           PresetControl.waveDuration,
-          p.motion.lineMotion.waveDuration.inMilliseconds.toDouble(),
+          lines.waveDuration.inMilliseconds.toDouble(),
           0,
           1500,
-          (v) => _lineMotion(waveDuration: Duration(milliseconds: v.round())),
+          (v) => apply(
+            lines.copyWith(waveDuration: Duration(milliseconds: v.round())),
+          ),
           unit: 'ms',
         ),
       ],
@@ -1031,99 +1015,96 @@ class _EditPresetState extends State<EditPreset> {
   }
 
   List<Widget> _distanceBlur() {
+    final blur = p.effects.distanceBlur;
+    void apply(LyricDistanceBlur value) =>
+        _updateEffects(p.effects.copyWith(distanceBlur: value));
+
     return [
       _slider(
         PresetControl.distanceBlur,
-        p.effects.distanceBlur.maxSigma,
+        blur.maxSigma,
         0,
         8,
-        (value) => _updateEffects(
-          p.effects.copyWith(
-            distanceBlur: LyricDistanceBlur(
-              maxSigma: value,
-              sigmaPerLine: p.effects.distanceBlur.sigmaPerLine,
-              whenBrowsing: p.effects.distanceBlur.whenBrowsing,
-            ),
-          ),
-        ),
+        (value) => apply(blur.copyWith(maxSigma: value)),
         unit: 'σ',
       ),
-      if (p.displayMode == LyricDisplayMode.scrollable &&
-          p.effects.distanceBlur.maxSigma > 0)
+      if (p.displayMode == LyricDisplayMode.scrollable && blur.maxSigma > 0)
         _toggle(
           PresetControl.clearWhenBrowsing,
-          !p.effects.distanceBlur.whenBrowsing,
-          (value) => _updateEffects(
-            p.effects.copyWith(
-              distanceBlur: LyricDistanceBlur(
-                maxSigma: p.effects.distanceBlur.maxSigma,
-                sigmaPerLine: p.effects.distanceBlur.sigmaPerLine,
-                whenBrowsing: !value,
-              ),
-            ),
-          ),
+          !blur.whenBrowsing,
+          (value) => apply(blur.copyWith(whenBrowsing: !value)),
         ),
     ];
   }
 
   List<Widget> _wordsAndHighlight() {
+    final words = p.motion.wordEffects;
+    void apply(LyricWordEffects value) =>
+        _updateMotion(p.motion.copyWith(wordEffects: value));
+
     return [
       _slider(
         PresetControl.lift,
-        p.motion.wordEffects.lift,
+        words.lift,
         0,
         12,
-        (value) => _wordEffects(lift: value),
+        (value) => apply(words.copyWith(lift: value)),
         unit: 'px',
       ),
-      if (p.motion.wordEffects.lift > 0)
+      if (words.lift > 0)
         _slider(
           PresetControl.liftDuration,
-          p.motion.wordEffects.liftDuration.inMilliseconds.toDouble(),
+          words.liftDuration.inMilliseconds.toDouble(),
           0,
           1500,
-          (v) => _wordEffects(liftDuration: Duration(milliseconds: v.round())),
+          (v) => apply(
+            words.copyWith(liftDuration: Duration(milliseconds: v.round())),
+          ),
           unit: 'ms',
         ),
       _slider(
         PresetControl.floatAmplitude,
-        p.motion.wordEffects.floatAmplitude,
+        words.floatAmplitude,
         0,
         6,
-        (value) => _wordEffects(floatAmplitude: value),
+        (value) => apply(words.copyWith(floatAmplitude: value)),
         unit: 'px',
       ),
-      if (p.motion.wordEffects.floatAmplitude > 0) ...[
+      if (words.floatAmplitude > 0) ...[
         _choice(
           PresetControl.floatMode,
-          p.motion.wordEffects.floatMode,
+          words.floatMode,
           {
             LyricFloatMode.highlighted: context.tr('Highlighted text', '仅高亮文字'),
             LyricFloatMode.all: context.tr('Entire active line', '当前句全部文字'),
           },
-          (value) => _wordEffects(floatMode: value),
+          (value) => apply(words.copyWith(floatMode: value)),
         ),
         _slider(
           PresetControl.floatPeriod,
-          p.motion.wordEffects.floatPeriod.inMilliseconds.toDouble(),
+          words.floatPeriod.inMilliseconds.toDouble(),
           1000,
           10000,
-          (v) => _wordEffects(floatPeriod: Duration(milliseconds: v.round())),
+          (v) => apply(
+            words.copyWith(floatPeriod: Duration(milliseconds: v.round())),
+          ),
           unit: 'ms',
         ),
         _slider(
           PresetControl.floatStagger,
-          p.motion.wordEffects.floatStagger.inMilliseconds.toDouble(),
+          words.floatStagger.inMilliseconds.toDouble(),
           0,
           500,
-          (v) => _wordEffects(floatStagger: Duration(milliseconds: v.round())),
+          (v) => apply(
+            words.copyWith(floatStagger: Duration(milliseconds: v.round())),
+          ),
           unit: 'ms',
         ),
       ],
       _toggle(
         PresetControl.simulateTiming,
-        p.motion.wordEffects.simulateTiming,
-        (value) => _wordEffects(simulateTiming: value),
+        words.simulateTiming,
+        (value) => apply(words.copyWith(simulateTiming: value)),
       ),
       _section(
         context.tr('Highlighting', '已唱文字高亮'),
@@ -1224,7 +1205,7 @@ class _EditPresetState extends State<EditPreset> {
         (v) => _updateMotion(
           p.motion.copyWith(
             scrollAnimation: tuneScroll(
-              _scrollStart ?? p.motion.scrollAnimation,
+              (widget.state.gestureStart ?? p).motion.scrollAnimation,
               milliseconds: v.round(),
             ),
           ),
@@ -1578,6 +1559,7 @@ class _EditPresetState extends State<EditPreset> {
         SizedBox(
           height: 32,
           child: Semantics(
+            key: ValueKey(widget.state.selected.id),
             label: control.label.of(context),
             child: Slider(
               key: ValueKey('slider-${control.name}'),
@@ -1588,15 +1570,13 @@ class _EditPresetState extends State<EditPreset> {
               label: _sliderValue(value, unit, percent),
               semanticFormatterCallback: (v) => _sliderValue(v, unit, percent),
               onChangeStart: (_) {
-                _dragging = control;
-                _scrollStart = p.motion.scrollAnimation;
+                _finishDrag();
+                _dragControl = control;
                 widget.state.beginGesture();
               },
               onChanged: change,
               onChangeEnd: (_) {
-                _dragging = null;
-                _scrollStart = null;
-                widget.state.endGesture();
+                if (_dragging == control) _finishDrag();
               },
             ),
           ),

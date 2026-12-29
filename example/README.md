@@ -17,7 +17,9 @@ translations come from the song files and stay in their original languages.
 - Try **Spatial**, **Prism** or **Afterglow** for a playback-driven camera.
   Choose **Immersive** to expand the player and toggle the light trails.
   **Mist** uses the same player with a violet or jade backdrop. Pause or
-  seek to see the lyric motion follow playback.
+  seek to see the lyric motion follow playback. Mist fades out at the end of
+  the track in single-line mode. In scrolling mode the list stays visible
+  and you can still browse it with interaction enabled.
 - Try **Reel** in single-line and scrolling modes. On wide landscape screens,
   **Curved 3D**, **Vanishing Point** and **Silk Fan** let you drag the divider
   and swap the artwork and lyric sides. **Vinyl** curves the rows around a
@@ -35,7 +37,8 @@ translations come from the song files and stay in their original languages.
   Plain LRC needs a blank timestamp to mark an interlude.
 - The inspector shows each control's effect and corresponding API field.
   Each style has its own draft, undo history and reset action. Dragging a
-  slider counts as one edit. Drafts last only for the current session.
+  slider counts as one edit, even if you switch tabs or resize the window
+  during the drag. Drafts last only for the current session.
 - On wide screens, Studio displays the gallery, preview and inspector side
   by side. Smaller screens use a bottom sheet for the inspector. Focus mode
   expands the preview. With at least 720 logical pixels of stage width,

@@ -6,6 +6,7 @@
 * **Breaking** Keep Aurora, Apple Music and Cinema in `LyricPresets`. Move Moss, Cascade, Pulse and Drift to the example. Aurora now uses the classic size transition. See [preset migration](doc/migration.md#built-in-presets) to restore Orbit or reuse a moved style.
 * Add the Mist transition, playback-driven spatial lyrics, curved scrolling lists and single-line rolls. Each view can hide translations or keep the final lyric through the outro.
 * Add nine styles to Lyric Studio, including Mist, immersive previews and adjustable 3D layouts. Studio exports edits to the three built-ins with `copyWith` and generates standalone presets for the 17 example styles.
+* Keep seek gestures active across Studio layout changes and preserve undo history if a tab switch or resize interrupts a slider edit.
 
 ## [4.2.0]
 

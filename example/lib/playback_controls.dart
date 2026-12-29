@@ -95,6 +95,8 @@ class PlaybackControls extends StatefulWidget {
 }
 
 class _PlaybackControlsState extends State<PlaybackControls> {
+  // Mist moves the track from a row into a stack. Keep its active gesture.
+  final _sliderKey = GlobalKey();
   double? _drag;
   double get _max => widget.duration.inMilliseconds.toDouble();
   bool get _ready => !widget.loading && widget.error == null && _max > 0;
@@ -403,6 +405,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
     );
     final total = Text(_time(widget.duration), style: timeStyle);
     final slider = SizedBox(
+      key: _sliderKey,
       height: height,
       child: SliderTheme(
         data: SliderTheme.of(context).copyWith(

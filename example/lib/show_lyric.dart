@@ -216,11 +216,11 @@ class ShowLyric extends StatelessWidget {
       selectionForegroundBuilder: selectionForeground,
     );
     Widget wrapLyrics(Widget view) {
-      final hold =
+      final fadeOnCompletion =
           preset.displayMode == LyricDisplayMode.activeLine &&
-          preset.holdLastLine;
+          (demo.isMist || preset.holdLastLine);
       return _withGuide(
-        demo.isMist || hold
+        fadeOnCompletion
             ? SpatialOutro(completed: completed, child: view)
             : view,
       );

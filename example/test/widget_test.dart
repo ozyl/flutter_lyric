@@ -775,6 +775,81 @@ void main() {
     });
   }
 
+  for (final resize in [false, true]) {
+    testWidgets(
+      'interrupting an edit by ${resize ? 'resizing' : 'changing tabs'} preserves undo',
+      (tester) async {
+        const desktop = Size(1440, 1000);
+        final (state, _) = await mount(tester, desktop);
+        final original = state.preset;
+        final slider = find.byKey(const ValueKey('slider-fontSize'));
+        final drag = await tester.startGesture(tester.getCenter(slider));
+        await drag.moveBy(const Offset(37, 0));
+        await tester.pump();
+        final changed = state.preset;
+        expect(changed, isNot(original));
+
+        final layout = find.byKey(const ValueKey('inspector-tab-1'));
+        if (resize) {
+          tester.view.physicalSize = const Size(980, 900);
+        } else {
+          await tester.tap(layout);
+        }
+        await tester.pump();
+        expect(slider, findsNothing);
+        await drag.up();
+        await tester.pump();
+        expect(state.canUndo, isTrue);
+
+        if (resize) {
+          tester.view.physicalSize = desktop;
+          await tester.pump();
+          await tester.tap(layout);
+          await tester.pump();
+        }
+        await tester.tap(
+          find.byKey(const ValueKey('choice-displayMode-activeLine')),
+        );
+        await tester.pump();
+        expect(state.preset.displayMode, LyricDisplayMode.activeLine);
+        state.undo();
+        expect(state.preset, changed);
+        state.undo();
+        expect(state.preset, original);
+        expect(state.canUndo, isFalse);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
+  testWidgets('a held editor slider cannot edit the next preset', (
+    tester,
+  ) async {
+    final (state, _) = await mount(tester, const Size(1440, 1000));
+    final first = state.selected;
+    final slider = find.byKey(const ValueKey('slider-fontSize'));
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(37, 0));
+    await tester.pump();
+    final changed = state.preset;
+    expect(changed, isNot(first.preset));
+
+    state.select(state.catalog[1]);
+    await tester.pump();
+    await drag.moveBy(const Offset(30, 0));
+    await drag.up();
+    await tester.pump();
+    expect(state.preset, state.selected.preset);
+    expect(state.canUndo, isFalse);
+
+    state.select(first);
+    expect(state.preset, changed);
+    state.undo();
+    expect(state.preset, first.preset);
+    expect(state.canUndo, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final control in ['waveAmplitude', 'maxLag']) {
     testWidgets('dragging $control to zero is one undoable edit', (
       tester,
