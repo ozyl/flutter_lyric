@@ -1006,6 +1006,36 @@ void main() {
     },
   );
 
+  for (final id in ['mist', 'spatial', 'cinema']) {
+    testWidgets('landscape editor preserves $id semantics and session', (
+      tester,
+    ) async {
+      final (state, _) = await mount(tester, const Size(844, 390));
+      state.select(demoPresets.singleWhere((item) => item.id == id));
+      await tester.pump();
+      final viewport = find.byType(LyricViewport);
+      final session = tester
+          .renderObject<RenderLyricViewport>(viewport)
+          .session;
+      await tester.tap(find.text('调节'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester.renderObject<RenderLyricViewport>(viewport).session,
+        same(session),
+      );
+      await tester.tap(find.byTooltip('关闭调节面板'));
+      await pumpStudio(tester);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.renderObject<RenderLyricViewport>(viewport).session,
+        same(session),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('phone keeps the lyric session while resizing the editor', (
     tester,
   ) async {

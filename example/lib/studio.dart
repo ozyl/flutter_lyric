@@ -205,27 +205,29 @@ class _LyricStudioState extends State<LyricStudio> {
           listenable: _state,
           builder: (context, _) {
             if (_focus && _immersive) {
-              return SpatialPlayer(
-                lyricViewKey: _spatialViewKey,
-                controller: _controller,
-                preset: _state.preset,
-                demo: _state.selected,
-                coverAsset: widget.song?.coverAsset,
-                completed: widget.completed,
-                playback: _playback,
-                onLineTap: widget.onLineTap,
-                onExit: () => setState(() => _focus = false),
-                onToggleMist: _toggleMist,
-                onToggleLines: () {
-                  final camera = _state.preset.effects.camera;
-                  _state.update(
-                    _state.preset.copyWith(
-                      effects: _state.preset.effects.copyWith(
-                        camera: camera.copyWith(showLines: !camera.showLines),
+              return _stageBoundary(
+                child: SpatialPlayer(
+                  lyricViewKey: _spatialViewKey,
+                  controller: _controller,
+                  preset: _state.preset,
+                  demo: _state.selected,
+                  coverAsset: widget.song?.coverAsset,
+                  completed: widget.completed,
+                  playback: _playback,
+                  onLineTap: widget.onLineTap,
+                  onExit: () => setState(() => _focus = false),
+                  onToggleMist: _toggleMist,
+                  onToggleLines: () {
+                    final camera = _state.preset.effects.camera;
+                    _state.update(
+                      _state.preset.copyWith(
+                        effects: _state.preset.effects.copyWith(
+                          camera: camera.copyWith(showLines: !camera.showLines),
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               );
             }
             return SafeArea(
@@ -554,32 +556,45 @@ class _LyricStudioState extends State<LyricStudio> {
     icon: Icon(icon, size: 18),
   );
 
+  // Keep one semantics parent as the live lyrics move between the landscape
+  // scroll view, the inspector and immersive playback.
+  Widget _stageBoundary({required Widget child, bool original = false}) =>
+      Semantics(
+        key: original ? const ValueKey('original') : _draftKey,
+        container: true,
+        child: child,
+      );
+
   Widget _stage(
     bool original, {
     bool showHeader = true,
     Widget? playback,
     VoidCallback? onExitComparison,
-  }) => ShowLyric(
-    // In side-by-side comparison the original has its own camera. On a
-    // phone the original occupies the only stage until comparison closes.
-    lyricViewKey: original && onExitComparison == null ? null : _spatialViewKey,
-    song: widget.song,
-    completed: widget.completed,
-    showArtwork: original
-        ? _state.selected.preset.hasPerspective
-        : _state.showArtwork,
-    splitLayout: original ? _originalSplit : _draftSplit,
-    showHeader: showHeader,
-    playback: playback,
-    onToggleMist: original || !_state.selected.isMist ? null : _toggleMist,
-    onExitComparison: onExitComparison,
-    key: original ? const ValueKey('original') : _draftKey,
-    controller: _controller,
-    demo: _state.selected,
-    preset: original ? _state.selected.preset : _state.preset,
-    onLineTap: widget.onLineTap,
+  }) => _stageBoundary(
     original: original,
-    showGuide: _guide,
+    child: ShowLyric(
+      // In side-by-side comparison the original has its own camera. On a
+      // phone the original occupies the only stage until comparison closes.
+      lyricViewKey: original && onExitComparison == null
+          ? null
+          : _spatialViewKey,
+      song: widget.song,
+      completed: widget.completed,
+      showArtwork: original
+          ? _state.selected.preset.hasPerspective
+          : _state.showArtwork,
+      splitLayout: original ? _originalSplit : _draftSplit,
+      showHeader: showHeader,
+      playback: playback,
+      onToggleMist: original || !_state.selected.isMist ? null : _toggleMist,
+      onExitComparison: onExitComparison,
+      controller: _controller,
+      demo: _state.selected,
+      preset: original ? _state.selected.preset : _state.preset,
+      onLineTap: widget.onLineTap,
+      original: original,
+      showGuide: _guide,
+    ),
   );
 
   Widget _stages() => LayoutBuilder(
