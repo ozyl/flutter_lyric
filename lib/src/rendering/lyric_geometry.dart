@@ -203,9 +203,8 @@ class LyricGeometry {
       return camera.projection(index, size,
           Offset(size.width / 2, activeAnchorY), rect, _readingInsets);
     }
-    if (style.mist != null ||
-        (preset.hasCamera && reduceMotion) ||
-        countdown != null) {
+    // Both reduced motion and a disabled TickerMode skip the camera frame.
+    if (style.mist != null || preset.hasCamera) {
       return _staticFit(rect);
     }
     final roll = cylinder(following);

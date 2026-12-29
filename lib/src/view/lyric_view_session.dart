@@ -79,6 +79,7 @@ class LyricViewSession extends ChangeNotifier
   int? _previewIndex;
   int? _lastLyric;
   Duration? _lastLineEnd;
+  Duration? _cameraEnd;
   ValueChanged<LyricLineDetails>? onLineTap;
   ValueChanged<LyricLineDetails?>? onSelectionChanged;
   ValueChanged<bool>? onFollowChanged;
@@ -132,7 +133,9 @@ class LyricViewSession extends ChangeNotifier
   // trailing blank can also become active while the last lyric is leaving.
   int get semanticIndex {
     if (!activeOnly) return controller.activeLineIndex ?? -1;
-    if (_mist?.visual.opacity == 0) return -1;
+    if (_mist?.visual.opacity == 0 || _staticCameraExited(_lastPosition)) {
+      return -1;
+    }
     final camera = cameraFrame;
     if (camera == null) return displayIndex;
     if (camera.textOffscreen) return -1;
@@ -150,8 +153,9 @@ class LyricViewSession extends ChangeNotifier
   }
 
   bool get activeOnly => preset.displayMode == LyricDisplayMode.activeLine;
+  bool get _motionEnabled => _enabled && !reduceMotion;
   bool get animateTransitions =>
-      _enabled && !reduceMotion && _scene == null && _style!.mist == null;
+      _motionEnabled && _scene == null && _style!.mist == null;
   bool get uniformActivity => cameraFrame != null;
 
   // Share the same outro boundary with the camera. Only the last entry
@@ -277,24 +281,36 @@ class LyricViewSession extends ChangeNotifier
         cylinder: cylinder,
         fade: fade,
         spatialBounds: _scene == null ? null : _geometry.readingBounds,
-        animate: !reduceMotion && _enabled);
+        animate: _motionEnabled);
   }
 
   void _syncScene({bool newDocument = false}) {
     _scene?.sync(
         camera: preset.effects.camera,
-        enabled: _enabled && !reduceMotion,
+        enabled: _motionEnabled,
         hasActive: displayIndex >= 0,
         manual: controller.progressSource == null,
         advancing: controller.isAdvancing,
         newDocument: newDocument);
   }
 
+  // Without motion there is no camera frame. Cut at the same timestamp
+  // that would start the exit, without creating a shot or a second layout.
+  bool _staticCameraExited(Duration position) {
+    if (_scene == null || _motionEnabled || _active < 0 || _holdLastLine) {
+      return false;
+    }
+    final last = _lastLyricIndex;
+    if (_active != last) return _active > last;
+    final end = _cameraEnd ??=
+        LyricCameraShot.lastLineEnd(controller.document!.lines, last);
+    return position >= end;
+  }
+
   void _sampleCamera() {
     final scene = _scene;
     if (scene == null ||
-        !_enabled ||
-        reduceMotion ||
+        !_motionEnabled ||
         displayIndex < 0 ||
         size.isEmpty ||
         layout == null) {
@@ -307,7 +323,7 @@ class LyricViewSession extends ChangeNotifier
 
   MistFrame? _sampleMist() {
     final mist = _style?.mist;
-    if (mist == null || _active < 0 || !_enabled) return null;
+    if (mist == null || _active < 0) return null;
     final lines = controller.document!.lines;
     final line = lines[_active];
     Duration? end;
@@ -325,7 +341,7 @@ class LyricViewSession extends ChangeNotifier
       if (last > line.start) end = last;
     }
     final position = controller.effectivePosition;
-    if (reduceMotion) {
+    if (!_motionEnabled) {
       return end != null && position >= end
           ? MistFrame.hidden
           : MistFrame.still;
@@ -357,8 +373,8 @@ class LyricViewSession extends ChangeNotifier
     reduceMotion = disableAnimations;
     _enabled = enabled;
     connection.enabled = enabled;
-    _scroll.configure(value, animate: enabled && !reduceMotion);
-    _words.configure(style, animate: enabled && !reduceMotion);
+    _scroll.configure(value, animate: _motionEnabled);
+    _words.configure(style, animate: _motionEnabled);
     if (value.hasCamera) {
       _scene ??= SpatialScene(vsync: _vsync, repaint: _repaint);
     } else {
@@ -386,7 +402,7 @@ class LyricViewSession extends ChangeNotifier
     _syncScene();
     _mist = _sampleMist();
     if (motionChanged && value.hasCamera) _viewport.invalidate();
-    if (changed || (motionChanged && (!enabled || reduceMotion))) {
+    if (changed || (motionChanged && !_motionEnabled)) {
       _finishAnimations();
       if (following) {
         _viewport.invalidate();
@@ -493,6 +509,7 @@ class LyricViewSession extends ChangeNotifier
         if (layout?.contains(displayIndex) == true) yield displayIndex;
         return;
       }
+      if (_staticCameraExited(_lastPosition)) return;
       final camera = cameraFrame;
       if (camera != null) {
         if (camera.second != null) yield camera.second!;
@@ -622,6 +639,7 @@ class LyricViewSession extends ChangeNotifier
       _gaps = null;
       _lastLyric = null;
       _lastLineEnd = null;
+      _cameraEnd = null;
     }
     final countdownChanged = _updateCountdown();
     final next = _playbackIndex;
@@ -675,6 +693,8 @@ class LyricViewSession extends ChangeNotifier
     } else if (!needsLayout &&
         !hasCountdown &&
         cameraFrame == null &&
+        _staticCameraExited(previousPosition) ==
+            _staticCameraExited(_lastPosition) &&
         identical(previousMist, _mist) &&
         !preset.motion.wordEffects.enabled &&
         (!preset.effects.highlight.enabled ||

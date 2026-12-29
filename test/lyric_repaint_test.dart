@@ -101,6 +101,111 @@ void main() {
     expect(state.paintRows.any((row) => row.projection != null), isTrue);
   });
 
+  for (final preset in const [
+    LyricPreset(
+        displayMode: LyricDisplayMode.activeLine,
+        motion: LyricMotionConfig(lineTransition: LyricLineTransitions.mist)),
+    LyricPreset(
+        displayMode: LyricDisplayMode.activeLine,
+        effects: LyricEffectsConfig(camera: LyricCamera.spatial())),
+  ]) {
+    final name = preset.hasCamera ? 'Spatial' : 'Mist';
+    testWidgets('$name keeps the last lyric hidden when motion is disabled',
+        (tester) async {
+      final controller = LyricController(
+          document: LyricDocument(lines: [
+            LyricLine(
+                start: Duration.zero,
+                end: const Duration(seconds: 2),
+                text: 'Final')
+          ]),
+          initialPosition: const Duration(seconds: 5));
+      addTearDown(controller.dispose);
+      final semantics = tester.ensureSemantics();
+      final viewport = find.byType(LyricViewport);
+      String label() => tester.semantics.find(viewport).label;
+      var taps = 0;
+      Future<void> show(
+              {bool reduced = false, bool enabled = true, bool hold = false}) =>
+          tester.pumpWidget(TickerMode(
+              enabled: enabled,
+              child: MediaQuery(
+                  data: MediaQueryData(disableAnimations: reduced),
+                  child: host(controller,
+                      preset: preset.copyWith(holdLastLine: hold),
+                      onLineTap: (_) => taps++))));
+
+      await show();
+      final state = session(tester);
+      expect(state.paintRows, isEmpty);
+      for (final (reduced, enabled) in [(true, true), (false, false)]) {
+        await show(reduced: reduced, enabled: enabled);
+        expect(state.cameraFrame, isNull);
+        expect(state.paintRows, isEmpty);
+        expect(label(), isEmpty);
+
+        // Seeking within a line without word timings must still invalidate
+        // paint and semantics in both directions across the line end.
+        controller.setPosition(const Duration(seconds: 1));
+        await tester.pump();
+        expect(state.paintRows.single.index, 0);
+        expect(label(), 'Final');
+        final center = state.lineRect(0).center;
+        state.tapAt(center);
+        expect(taps, 1);
+        controller.setPosition(const Duration(seconds: 2));
+        await tester.pump();
+        expect(state.paintRows, isEmpty);
+        expect(label(), isEmpty);
+        state.tapAt(center);
+        expect(taps, 1);
+        taps = 0;
+        controller.setPosition(const Duration(seconds: 5));
+        expect(
+            tester.renderObject<RenderLyricViewport>(viewport).debugNeedsPaint,
+            isFalse);
+        await show(reduced: reduced, enabled: enabled, hold: true);
+        expect(state.paintRows.single.index, 0);
+        expect(label(), 'Final');
+        await show();
+        expect(state.paintRows, isEmpty);
+        expect(label(), isEmpty);
+      }
+      semantics.dispose();
+    });
+  }
+
+  testWidgets(
+      'a static camera refits on seek and resets its end on song change',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]First\n[00:10]')
+      ..setPosition(const Duration(seconds: 5));
+    addTearDown(controller.dispose);
+    const preset = LyricPreset(
+      displayMode: LyricDisplayMode.activeLine,
+      layout: LyricLayoutConfig(activeAnchor: LyricAnchor.pixels(200)),
+      effects: LyricEffectsConfig(camera: LyricCamera.spatial()),
+    );
+    await tester.pumpWidget(TickerMode(
+        enabled: false,
+        child: host(controller, preset: preset, size: const Size(320, 100))));
+    final state = session(tester);
+    expect(state.paintRows, isEmpty);
+    controller.timeOffset = const Duration(seconds: -2);
+    await tester.pump();
+    expect(state.paintRows.single.index, 0);
+    expect(state.lineRect(0).bottom, lessThanOrEqualTo(100));
+    controller.timeOffset = Duration.zero;
+    controller.load('[00:00]A<00:05>B\n[00:07]');
+    await tester.pump();
+    expect(state.paintRows.single.index, 0);
+    controller.setPosition(const Duration(seconds: 7));
+    await tester.pump();
+    expect(state.paintRows, isEmpty);
+    expect(state.semanticIndex, -1);
+  });
+
   testWidgets('plain LRC skips progress paints but keeps line transitions',
       (tester) async {
     final controller = LyricController()..load('[00:00]First\n[00:08]Second');
