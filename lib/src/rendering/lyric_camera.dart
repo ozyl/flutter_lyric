@@ -64,6 +64,18 @@ class LyricCameraShot {
     bool hasText(int i) =>
         hasLyricText(lines[i], showTranslation: showTranslation);
 
+    // Only the last cue at a timestamp can be played. A blank or a hidden
+    // translation must not turn one short opening lyric into a credit roll.
+    bool hasOpeningCredits() {
+      var count = 0;
+      for (var i = 0; i <= lastIndex; i++) {
+        if (lines[i].start.inMicroseconds >= _minShot) break;
+        if (!isLastAtTimestamp(lines, i) || !hasText(i)) continue;
+        if (++count == 3) return true;
+      }
+      return false;
+    }
+
     bool connected(int next) {
       if (next <= 0 || next > lastIndex) return false;
       final boundary = lines[next].start;
@@ -101,24 +113,16 @@ class LyricCameraShot {
     final enter = halfTurn(index), exit = halfTurn(index + 1);
     final start = lines[index].start;
     final end = endOf(index);
-    // A cluster of opening credits can occupy just a handful of frames.
-    // A single short lyric at the start still gets its own entrance.
-    final credits =
-        lines.length > 2 && lines[2].start.inMicroseconds < _minShot;
+    final credits = start.inMicroseconds < _minShot && hasOpeningCredits();
     final previewed = followsCountdown(start);
     final current = _Plane(
         index, start.inMicroseconds, end, const _Point(0, 0, 0),
-        intro: !previewed &&
-            credits &&
-            index + 1 < lines.length &&
-            end < _minShot);
+        intro: !previewed && credits && index < lastIndex && end < _minShot);
     // A countdown has already brought the next lyric into view.
     final opening = !current.intro &&
         enter == 0 &&
         !previewed &&
-        (start == lines.first.start ||
-            (credits && current.start < _minShot) ||
-            !hasText(index - 1));
+        (start == lines.first.start || credits || !hasText(index - 1));
     return LyricCameraShot._(
         current,
         neighbor(index - 1, enter),

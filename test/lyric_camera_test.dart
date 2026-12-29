@@ -1055,6 +1055,47 @@ void main() {
     expect(session(tester).cameraFrame, isNotNull);
   });
 
+  for (final (name, source) in [
+    ('a leading blank', '[00:00]\n[00:00.05]Oh\n[00:00.25]Next'),
+    ('a duplicate', '[00:00.05]Skipped\n[00:00.05]Oh\n[00:00.25]Next'),
+    ('trailing blanks', '[00:00]Oh\n[00:00.20]\n[00:00.25]'),
+    (
+      'a blank after credits',
+      '[00:00]A\n[00:00.04]B\n[00:00.08]Oh\n[00:00.20]'
+    ),
+  ]) {
+    testWidgets('$name cannot turn a short opening lyric into credits',
+        (tester) async {
+      final controller = LyricController()
+        ..load(source)
+        ..setPosition(const Duration(milliseconds: 175));
+      addTearDown(controller.dispose);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(host(controller, preset: spatial));
+      expect(controller.activeLine!.text, 'Oh');
+      expect(session(tester).paintRows.map((row) => row.index),
+          [controller.activeLineIndex]);
+      expect(tester.semantics.find(find.byType(LyricViewport)).label, 'Oh');
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('hiding an opening translation restores the short lyric',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]\n[00:00.05]Oh\n[00:00.25]Next',
+          translation: '[00:00]Credit')
+      ..setPosition(const Duration(milliseconds: 175));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller, preset: spatial));
+    final s = session(tester);
+    expect(s.cameraFrame!.textOffscreen, isTrue);
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(
+            text: spatial.text.copyWith(showTranslation: false))));
+    expect(s.paintRows.single.index, 1);
+  });
+
   testWidgets('credits a few frames apart keep one viewpoint', (tester) async {
     final controller = LyricController()
       ..load('[00:00]A\n[00:00.04]B\n[00:00.08]C\n[00:00.12]Song');
