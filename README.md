@@ -22,6 +22,8 @@ dependencies:
   flutter_lyric: ^5.0.0
 ```
 
+Upgrading from 4.x? To use Dart 3 syntax in your app, set the [`environment.sdk` lower bound](doc/migration.md#upgrading-to-500) to at least `3.0.0` before running `flutter pub get`.
+
 Paste this example into `lib/main.dart` and run `flutter run`. A `Ticker` simulates playback without an audio file. The lyrics advance every four seconds and loop after 12 seconds. Each translation matches the original line by timestamp.
 
 ```dart
@@ -197,7 +199,7 @@ The dots stay hidden when the gap is shorter than `dotDuration` (three seconds b
 
 ## Examples and documentation
 
-- [Run Lyric Studio locally](example/README.md) (requires Dart 3.8.1 or later)
+- [Run Lyric Studio locally](example/README.md#run-and-test) (recommended Flutter 3.44.9)
 - [API guide (Chinese)](doc/api.md) · [Migration guide](doc/migration.md) · [Changelog](CHANGELOG.md)
 - [Rendering performance and benchmarks (Chinese)](doc/apple_music_performance.md) · [Report an issue](https://github.com/ozyl/flutter_lyric/issues)
 

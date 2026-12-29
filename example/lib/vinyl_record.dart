@@ -1,5 +1,3 @@
-// @dart=3.8
-
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';

@@ -8,9 +8,10 @@ that preserve the published API increment MINOR; fixes increment PATCH;
 incompatible public API changes increment MAJOR. Compare against the actual
 [published versions](https://pub.dev/packages/flutter_lyric/versions).
 
-Run package and example analysis/tests on the configured Flutter SDK. CI also
-checks the library in isolation on Flutter 3.10.0 / Dart 3.0.0, so the newer
-example dependencies do not raise the library minimum.
+Use Flutter 3.44.9 for the package and [Studio](../example/README.md#run-and-test)
+checks below to match CI. CI also tests the library in isolation on
+Flutter 3.10.0 / Dart 3.0.0 to verify the library minimum independently of
+Studio's newer dependencies.
 
 ```sh
 flutter pub get --no-example

@@ -20,6 +20,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/lyric-package"
           cp -R lib test pubspec.yaml analysis_options.yaml "$RUNNER_TEMP/lyric-package/"
+          # Check the files users can copy from Studio at the library's SDK floor.
+          cp example/lib/{example_presets,vinyl_record}.dart "$RUNNER_TEMP/lyric-package/test/"
       - name: Resolve, analyze and test
         working-directory: ${{ runner.temp }}/lyric-package
         run: |

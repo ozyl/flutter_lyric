@@ -22,6 +22,8 @@ dependencies:
   flutter_lyric: ^5.0.0
 ```
 
+从 4.x 升级后，如果要在应用中使用 Dart 3 语法，请将 [`environment.sdk` 下限](doc/migration.md#upgrading-to-500)设为 `3.0.0` 或更高，再运行 `flutter pub get`。
+
 将下面的代码放入 `lib/main.dart`，运行 `flutter run`。示例用 `Ticker` 模拟播放进度，每 4 秒切换一句，12 秒后循环，无需音频文件。原文和译文按时间戳匹配。
 
 ```dart
@@ -197,7 +199,7 @@ controller.load(text, parser: LyricParser.withTtml());
 
 ## 示例与文档
 
-- [本地运行 Lyric Studio](example/README.md)（需要 Dart 3.8.1 或更高版本）
+- [本地运行 Lyric Studio](example/README.md#run-and-test)（推荐 Flutter 3.44.9）
 - [完整 API](doc/api.md) · [版本迁移](doc/migration.md) · [更新日志](CHANGELOG.md)
 - [渲染性能与测试方法](doc/apple_music_performance.md) · [反馈问题](https://github.com/ozyl/flutter_lyric/issues)
 

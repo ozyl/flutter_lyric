@@ -2,8 +2,23 @@
 
 ## Upgrading to 5.0.0
 
-The library now requires Flutter 3.10 and Dart 3.0. Keep the 4.x dependency
-constraint on older SDKs. The Studio example has its own SDK requirements.
+The library requires Flutter 3.10 and Dart 3.0 or later. Keep the 4.x
+dependency constraint on older SDKs. [Lyric Studio](../example/README.md#run-and-test)
+uses a newer toolchain for its example dependencies.
+
+Updating the installed SDK alone leaves your app's Dart language version
+unchanged. To use record patterns, class modifiers such as `base` or `final`,
+or the copied `example_presets.dart`, check `environment.sdk` in your app's
+`pubspec.yaml`. Raise the lower bound to at least 3.0.0 if it is lower.
+Keep any higher minimum you already require.
+
+```yaml
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+```
+
+Set `flutter_lyric: ^5.0.0` under `dependencies` and run `flutter pub get`
+in the app directory.
 
 ### Parser records
 
@@ -360,14 +375,14 @@ Use `details.line.seekPosition`, not `line.start`, to seek. It already removes b
 
 Do not cache builder actions across view/document replacement. Old actions are deliberately inert. Empty-state content is provided by `preset.emptyBuilder`.
 
-## SDK compatibility
+## SDK compatibility in 4.x
 
-The library keeps the Dart 2.12 minimum and uses Flutter 2-compatible syntax.
+The 4.x library kept the Dart 2.12 minimum and used Flutter 2-compatible syntax.
 TTML uses `xml` in the same package. Pub resolves this dependency for all
 applications. Release builds can discard unused XML code when neither TTML
 entry point nor another XML consumer is reachable.
 Modern native paragraph disposal and
 floating-point color alpha are selected through a capability adapter. Flutter
-2's paint-only invalidation behavior is handled separately. The example needs
-Dart 3.8.1 or later for its audio-player dependencies; this does not change the
-library minimum.
+2's paint-only invalidation behavior is handled separately. The 4.x example required
+Dart 3.8.1 or later for its audio-player dependencies. See the
+[current Studio requirements](../example/README.md#run-and-test) for 5.0.

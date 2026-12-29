@@ -99,8 +99,12 @@ separately before reusing them.
 
 ## Run and test
 
+Use Flutter 3.44.9 to match CI. The dependencies in the current
+[`pubspec.lock`](pubspec.lock) require Flutter 3.44 or later and Dart 3.12
+or later. The `flutter_lyric` library itself supports Flutter 3.10 and Dart 3.0.
+
 From the `example` directory, run `flutter pub get`, then `flutter run -d macos`
-or `flutter run -d chrome`. CI uses Flutter 3.44.9. Run `flutter test` for
+or `flutter run -d chrome`. Run `flutter test` for
 presets, editing history, responsive layouts and interactions.
 
 The macOS integration tests use the real audio backend. Playback tests play
