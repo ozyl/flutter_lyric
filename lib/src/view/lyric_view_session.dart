@@ -183,9 +183,10 @@ class LyricViewSession extends ChangeNotifier
   int get _playbackIndex {
     if (hasCountdown) return -1;
     final index = controller.activeLineIndex ?? -1;
-    if (index < 0 || (!_holdLastLine && !_staticCamera)) return index;
-    // A trailing blank can begin before the final word ends. Without a
-    // camera frame the primary layout must keep that word until the cut.
+    if (index < 0 || (!_holdLastLine && _scene == null)) return index;
+    // An early trailing blank must not interrupt the final entrance or turn.
+    // Keep the lyric in the primary layout until its exit starts so the
+    // camera can still use the other layout for the preceding lyric.
     if (index > _lastLyricIndex &&
         (_holdLastLine || controller.effectivePosition < _cameraExit)) {
       return _lastLyricIndex;

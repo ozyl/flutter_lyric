@@ -240,6 +240,44 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final (motion, lyric, blank, ms) in [
+    ('opening', '[00:00]Solo<00:10>', '[00:00.10]', 100),
+    ('turn', '[00:00]First\n[00:02]Last<00:10>', '[00:02.10]', 2100),
+  ]) {
+    testWidgets('an early trailing blank preserves the final $motion',
+        (tester) async {
+      final boundary = Duration(milliseconds: ms);
+      final controller = LyricController()
+        ..load(lyric)
+        ..setPosition(boundary);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(host(controller, preset: spatial));
+      final s = session(tester);
+
+      // At the same playback time the shot should match the uninterrupted cue.
+      final last = controller.activeLineIndex!;
+      final bounds = s.visibleIndices.map(s.cameraTextBounds).toList();
+      final strokes = _strokes(s);
+      Future<void> checkBoundary() async {
+        controller.setPosition(boundary);
+        await tester.pump();
+        expect(controller.activeLineIndex, last + 1);
+        expect(s.visibleIndices.map(s.cameraTextBounds), bounds);
+        expect(_strokes(s), strokes);
+      }
+
+      controller
+        ..load('$lyric\n$blank')
+        ..setPosition(boundary - const Duration(milliseconds: 1));
+      await tester.pump();
+      await checkBoundary();
+      controller.setPosition(const Duration(milliseconds: 10750));
+      await tester.pump();
+      expect(s.layoutFor(last), isNull);
+      await checkBoundary();
+    });
+  }
+
   testWidgets('trailing silence lets the final lyric finish its flight',
       (tester) async {
     final controller = LyricController()..load('[00:00]Here\n[00:02]\n[00:08]');
