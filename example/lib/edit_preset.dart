@@ -32,11 +32,53 @@ class EditPreset extends StatefulWidget {
   State<EditPreset> createState() => _EditPresetState();
 }
 
+// Sheet resizing and conditional controls can remove a single slider before
+// onChangeEnd, even while the inspector itself stays mounted.
+class _SliderGesture extends StatefulWidget {
+  const _SliderGesture({
+    required super.key,
+    required this.begin,
+    required this.change,
+    required this.builder,
+  });
+  final StudioGesture Function() begin;
+  final ValueChanged<double> change;
+  final Widget Function(_SliderGestureState) builder;
+
+  @override
+  State<_SliderGesture> createState() => _SliderGestureState();
+}
+
+class _SliderGestureState extends State<_SliderGesture> {
+  StudioGesture? _gesture;
+
+  void start(double _) => _gesture = widget.begin();
+
+  void change(double value) {
+    if (mounted && (_gesture?.active ?? true)) widget.change(value);
+  }
+
+  void end(double _) {
+    _gesture?.end();
+    _gesture = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(this);
+
+  @override
+  void dispose() {
+    final gesture = _gesture;
+    if (gesture != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => gesture.end());
+    }
+    super.dispose();
+  }
+}
+
 class _EditPresetState extends State<EditPreset> {
   int _tab = 0;
-  PresetControl? _dragControl;
-  PresetControl? get _dragging =>
-      widget.state.gestureStart == null ? null : _dragControl;
+  PresetControl? get _dragging => widget.state.dragControl;
   LyricPreset? _copiedPreset;
   LyricPreset get p => widget.state.preset;
   TextStyle get _activeText => p.text.textStyle.merge(p.text.activeTextStyle);
@@ -47,6 +89,12 @@ class _EditPresetState extends State<EditPreset> {
           .merge(p.text.translationTextStyle)
           .merge(p.text.activeTranslationTextStyle);
   void update(LyricPreset value) => widget.state.update(value);
+
+  // A second pointer can change another control while a slider is held.
+  void _discreteEdit(VoidCallback edit) {
+    widget.state.endGesture();
+    edit();
+  }
 
   void _updateText(LyricTextConfig value) => update(p.copyWith(text: value));
   void _updateLayout(LyricLayoutConfig value) =>
@@ -59,23 +107,6 @@ class _EditPresetState extends State<EditPreset> {
       update(p.copyWith(interaction: value));
   void _updateCountdown(LyricCountdown value) =>
       update(p.copyWith(countdown: value));
-
-  void _finishDrag() {
-    if (_dragging == null) return;
-    _dragControl = null;
-    widget.state.endGesture();
-  }
-
-  @override
-  void dispose() {
-    // A resize or sheet dismissal can remove the slider before onChangeEnd.
-    // Notify the remaining studio widgets after the tree has been finalized.
-    if (_dragging != null) {
-      final state = widget.state;
-      WidgetsBinding.instance.addPostFrameCallback((_) => state.endGesture());
-    }
-    super.dispose();
-  }
 
   Future<bool> _copyCode(
     BuildContext context,
@@ -227,7 +258,7 @@ class _EditPresetState extends State<EditPreset> {
                           borderRadius: BorderRadius.circular(9),
                           onTap: () {
                             if (_tab == i) return;
-                            _finishDrag();
+                            widget.state.endGesture();
                             setState(() => _tab = i);
                           },
                           child: Container(
@@ -318,7 +349,7 @@ class _EditPresetState extends State<EditPreset> {
             const SizedBox(width: 4),
             TextButton(
               onPressed: widget.state.isModified(widget.state.selected)
-                  ? widget.state.reset
+                  ? () => _discreteEdit(widget.state.reset)
                   : null,
               child: Text(
                 context.tr('Reset', '重置'),
@@ -714,8 +745,10 @@ class _EditPresetState extends State<EditPreset> {
             key: const ValueKey('reset-edge-transform'),
             onPressed: transform.isIdentity
                 ? null
-                : () => apply(
-                    LyricEdgeTransform(rotateFade: transform.rotateFade),
+                : () => _discreteEdit(
+                    () => apply(
+                      LyricEdgeTransform(rotateFade: transform.rotateFade),
+                    ),
                   ),
             child: Text(
               context.tr('Flatten', '归零'),
@@ -1559,25 +1592,24 @@ class _EditPresetState extends State<EditPreset> {
         SizedBox(
           height: 32,
           child: Semantics(
-            key: ValueKey(widget.state.selected.id),
             label: control.label.of(context),
-            child: Slider(
-              key: ValueKey('slider-${control.name}'),
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              divisions: divisions,
-              label: _sliderValue(value, unit, percent),
-              semanticFormatterCallback: (v) => _sliderValue(v, unit, percent),
-              onChangeStart: (_) {
-                _finishDrag();
-                _dragControl = control;
-                widget.state.beginGesture();
-              },
-              onChanged: change,
-              onChangeEnd: (_) {
-                if (_dragging == control) _finishDrag();
-              },
+            child: _SliderGesture(
+              key: ValueKey((widget.state.selected.id, control)),
+              begin: () => widget.state.beginGesture(control),
+              change: change,
+              builder: (gesture) => Slider(
+                key: ValueKey('slider-${control.name}'),
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                divisions: divisions,
+                label: _sliderValue(value, unit, percent),
+                semanticFormatterCallback: (v) =>
+                    _sliderValue(v, unit, percent),
+                onChangeStart: gesture.start,
+                onChanged: gesture.change,
+                onChangeEnd: gesture.end,
+              ),
             ),
           ),
         ),
@@ -1609,7 +1641,7 @@ class _EditPresetState extends State<EditPreset> {
       message: context.tr('Reset $label', '复原「$label」'),
       child: InkWell(
         key: ValueKey('reset-${control.name}'),
-        onTap: reset,
+        onTap: () => _discreteEdit(reset),
         borderRadius: radius,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 48, minHeight: 32),
@@ -1652,7 +1684,7 @@ class _EditPresetState extends State<EditPreset> {
                     'choice-${control.name}-${_choiceKey(entry.key)}',
                   ),
                   borderRadius: BorderRadius.circular(8),
-                  onTap: () => change(entry.key),
+                  onTap: () => _discreteEdit(() => change(entry.key)),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -1706,7 +1738,7 @@ class _EditPresetState extends State<EditPreset> {
             Switch.adaptive(
               key: ValueKey('toggle-${control.name}'),
               value: value,
-              onChanged: change,
+              onChanged: (next) => _discreteEdit(() => change(next)),
             ),
           ],
         ),
@@ -1741,7 +1773,7 @@ class _EditPresetState extends State<EditPreset> {
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 showCheckmark: false,
                 selected: color == null,
-                onSelected: (_) => onInherit(),
+                onSelected: (_) => _discreteEdit(onInherit),
               ),
             for (final (name, swatch) in [
               (context.tr('White', '白色'), const Color(0xFFFFFFFF)),
@@ -1759,7 +1791,7 @@ class _EditPresetState extends State<EditPreset> {
                   label: '${control.label.of(context)} · $name',
                   button: true,
                   child: InkWell(
-                    onTap: () => change(swatch),
+                    onTap: () => _discreteEdit(() => change(swatch)),
                     customBorder: const CircleBorder(),
                     child: Container(
                       width: 26,

@@ -822,6 +822,48 @@ void main() {
     );
   }
 
+  testWidgets('expanding the sheet mid-drag keeps slider edits undoable', (
+    tester,
+  ) async {
+    final (state, _) = await mount(tester, const Size(390, 844));
+    state.select(demoPresets.singleWhere((item) => item.id == 'aurora'));
+    await tester.pump();
+    await tester.tap(find.text('调节'));
+    await pumpStudio(tester);
+    final original = state.preset;
+    final slider = find.byKey(const ValueKey('slider-fontSize'));
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(55, 0));
+    await tester.pump();
+    final changed = state.preset;
+    expect(changed, isNot(original));
+    expect(state.gestureStart, original);
+
+    final list = find.descendant(
+      of: find.byType(EditPreset),
+      matching: find.byType(ListView),
+    );
+    final expand = await tester.startGesture(
+      tester.getRect(list).centerLeft + const Offset(8, 0),
+    );
+    await expand.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await expand.moveBy(const Offset(0, -90));
+    await tester.pump();
+    await expand.up();
+    await drag.up();
+    await tester.pump();
+    expect(state.gestureStart, isNull);
+    expect(state.canUndo, isTrue);
+    state.reset();
+    state.undo();
+    expect(state.preset, changed);
+    state.undo();
+    expect(state.preset, original);
+    expect(state.canUndo, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('a held editor slider cannot edit the next preset', (
     tester,
   ) async {

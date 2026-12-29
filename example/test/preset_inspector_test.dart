@@ -160,6 +160,77 @@ void main() {
     },
   );
 
+  test('a delayed slider finish cannot close a newer gesture', () async {
+    final state = StudioState();
+    addTearDown(state.dispose);
+    final first = state.beginGesture();
+    final delayed = Future.microtask(first.end);
+    final next = state.beginGesture();
+    await delayed;
+    expect(next.active, isTrue);
+    next.end();
+  });
+
+  testWidgets('changing anchor units cancels the old slider updates', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    await tester.tap(find.byKey(const ValueKey('inspector-tab-1')));
+    await tester.pumpAndSettle();
+    final original = state.preset;
+    final slider = find.byKey(const ValueKey('slider-activeAnchorPosition'));
+    await tester.scrollUntilVisible(slider, 150);
+    await Scrollable.ensureVisible(tester.element(slider), alignment: .5);
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(45, 0));
+    await tester.pump();
+    final moved = state.preset;
+    expect(moved, isNot(original));
+    await tester.tap(
+      find.byKey(const ValueKey('choice-activeAnchorUnit-false')),
+    );
+    await tester.pump();
+    expect(slider, findsOneWidget);
+    await drag.moveBy(const Offset(40, 0));
+    await drag.up();
+    await tester.pump();
+    expect(state.preset.layout.activeAnchor.position, 160);
+    state.undo();
+    expect(state.preset, moved);
+    state.undo();
+    expect(state.preset, original);
+    expect(state.canUndo, isFalse);
+  });
+
+  testWidgets('hiding a held translation slider leaves two undoable edits', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    final original = state.preset;
+    final slider = find.byKey(const ValueKey('slider-translationFontSize'));
+    await tester.scrollUntilVisible(slider, 150);
+    await Scrollable.ensureVisible(tester.element(slider), alignment: .5);
+    await tester.pumpAndSettle();
+    expect(slider.hitTestable(), findsOneWidget);
+    final drag = await tester.startGesture(tester.getCenter(slider));
+    await drag.moveBy(const Offset(45, 0));
+    await tester.pump();
+    final resized = state.preset;
+    expect(resized, isNot(original));
+    await tester.tap(find.byKey(const ValueKey('toggle-showTranslation')));
+    await tester.pump();
+    expect(slider, findsNothing);
+    await drag.up();
+    await tester.pump();
+    expect(state.gestureStart, isNull);
+    state.undo();
+    expect(state.preset, resized);
+    state.undo();
+    expect(state.preset, original);
+    expect(state.canUndo, isFalse);
+  });
+
   testWidgets('Mist exports translation visibility and adjusted focus timing', (
     tester,
   ) async {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'demo_line_transitions.dart';
 import 'demo_presets.dart';
+import 'preset_help.dart';
 
 enum PresetFilter {
   all,
@@ -25,6 +26,20 @@ enum PresetFilter {
 // A timing edit can equal the other mode's default. Keep the paired
 // transition with the draft so undo and redo preserve that distinction.
 typedef _Draft = ({LyricPreset preset, LyricLineTransition? otherMode});
+
+/// An interrupted slider can still receive callbacks after another edit.
+class StudioGesture {
+  StudioGesture._(this._state, this.control) : _start = _state._draft;
+  final StudioState _state;
+  final _Draft _start;
+  final PresetControl? control;
+
+  bool get active => _state._gesture == this;
+
+  void end() {
+    if (active) _state.endGesture();
+  }
+}
 
 LyricLineTransition _applyTimingEdits(
   LyricLineTransition target,
@@ -48,9 +63,9 @@ class StudioState extends ChangeNotifier {
   final Map<String, List<_Draft>> _undo = {};
   final Map<String, List<_Draft>> _redo = {};
   int _index = 0;
-  _Draft? _gestureStart;
-  String? _gestureId;
-  LyricPreset? get gestureStart => _gestureStart?.preset;
+  StudioGesture? _gesture;
+  LyricPreset? get gestureStart => _gesture?._start.preset;
+  PresetControl? get dragControl => _gesture?.control;
   DemoPreset get selected => catalog[_index];
   _Draft get _draft =>
       _drafts[selected.id] ?? (preset: selected.preset, otherMode: null);
@@ -90,17 +105,15 @@ class StudioState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void beginGesture() {
-    _gestureStart = _draft;
-    _gestureId = selected.id;
+  StudioGesture beginGesture([PresetControl? control]) {
+    endGesture();
+    return _gesture = StudioGesture._(this, control);
   }
 
   void endGesture() {
-    final start = _gestureStart;
-    final id = _gestureId;
-    _gestureStart = null;
-    _gestureId = null;
-    if (start != null && id == selected.id && start != _draft) {
+    final start = _gesture?._start;
+    _gesture = null;
+    if (start != null && start != _draft) {
       _remember(start);
       // A deferred finish from the editor can outlive the whole studio.
       if (hasListeners) notifyListeners();
@@ -161,7 +174,7 @@ class StudioState extends ChangeNotifier {
 
   void _save(_Draft value) {
     if (value == _draft) return;
-    if (_gestureStart == null) _remember(_draft);
+    if (_gesture == null) _remember(_draft);
     _drafts[selected.id] = value;
     notifyListeners();
   }
