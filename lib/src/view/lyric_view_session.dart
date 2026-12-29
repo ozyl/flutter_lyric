@@ -180,12 +180,21 @@ class LyricViewSession extends ChangeNotifier
   }
 
   bool get _holdLastLine => _style != null && activeOnly && preset.holdLastLine;
+  bool get _staticCamera => _scene != null && !_motionEnabled;
+  Duration get _cameraExit => _cameraEnd ??=
+      LyricCameraShot.lastLineEnd(controller.document!.lines, _lastLyricIndex);
 
   int get _playbackIndex {
     if (hasCountdown) return -1;
     final index = controller.activeLineIndex ?? -1;
-    if (index < 0 || !_holdLastLine) return index;
-    return math.min(index, _lastLyricIndex);
+    if (index < 0 || (!_holdLastLine && !_staticCamera)) return index;
+    // A trailing blank can begin before the final word ends. Without a
+    // camera frame the primary layout must keep that word until the cut.
+    if (index > _lastLyricIndex &&
+        (_holdLastLine || controller.effectivePosition < _cameraExit)) {
+      return _lastLyricIndex;
+    }
+    return index;
   }
 
   LyricLayout? layoutFor(int index) {
@@ -296,16 +305,12 @@ class LyricViewSession extends ChangeNotifier
 
   // Without motion there is no camera frame. Cut at the same timestamp
   // that would start the exit, without creating a shot or a second layout.
-  bool _staticCameraExited(Duration position) {
-    if (_scene == null || _motionEnabled || _active < 0 || _holdLastLine) {
-      return false;
-    }
-    final last = _lastLyricIndex;
-    if (_active != last) return _active > last;
-    final end = _cameraEnd ??=
-        LyricCameraShot.lastLineEnd(controller.document!.lines, last);
-    return position >= end;
-  }
+  bool _staticCameraExited(Duration position) =>
+      _staticCamera &&
+      !_holdLastLine &&
+      _active >= 0 &&
+      _active >= _lastLyricIndex &&
+      position >= _cameraExit;
 
   void _sampleCamera() {
     final scene = _scene;
@@ -579,7 +584,9 @@ class LyricViewSession extends ChangeNotifier
       _geometry = LyricGeometry(_style!, viewportSize, reduceMotion);
     }
     _viewport.layout(controller.document, _style!, viewportSize, _transitions,
-        _scene, countdownNextIndex);
+        _scene, countdownNextIndex,
+        lastLyricIndex:
+            _scene != null && displayIndex >= 0 ? _lastLyricIndex : null);
     _sampleCamera();
     // A countdown row can appear or disappear while the host seeks from
     // a selection callback. Recompute the requested row's offset after layout.

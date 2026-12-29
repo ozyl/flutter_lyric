@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import '../model/lyric_document.dart';
 import '../preset/lyric_effects.dart';
 import 'line_metrics.dart';
+import 'lyric_camera.dart';
 import 'resolved_preset.dart';
 import 'lyric_word_layout.dart';
 
@@ -29,7 +30,7 @@ class LyricLayout {
 
   factory LyricLayout.compute(
       LyricDocument document, ResolvedPreset style, Size viewSize,
-      {int? onlyIndex}) {
+      {int? onlyIndex, int? lastLyricIndex}) {
     final lines =
         onlyIndex == null ? document.lines : [document.lines[onlyIndex]];
     final width = math.max(0.0, viewSize.width - style.padding.horizontal);
@@ -52,28 +53,36 @@ class LyricLayout {
     }
 
     final nextStarts = <int, Duration?>{};
-    Duration? next;
     if (onlyIndex != null) {
+      final line = document.lines[onlyIndex];
       var low = onlyIndex + 1;
       var high = document.lines.length;
       while (low < high) {
         final middle = low + ((high - low) >> 1);
-        if (document.lines[middle].start <= document.lines[onlyIndex].start) {
+        if (document.lines[middle].start <= line.start) {
           low = middle + 1;
         } else {
           high = middle;
         }
       }
-      if (low < document.lines.length) next = document.lines[low].start;
-    }
-    for (var i = onlyIndex ?? document.lines.length - 1;
-        i >= (onlyIndex ?? 0);
-        i--) {
-      if (i + 1 < document.lines.length &&
-          document.lines[i + 1].start > document.lines[i].start) {
-        next = document.lines[i + 1].start;
+      if (low < document.lines.length) {
+        // A late silence marker can outlast the shot. Bound only simulated
+        // graphemes, leaving real words and unbounded lines unchanged.
+        final limit = onlyIndex == lastLyricIndex &&
+            style.simulateUntilCameraExit &&
+            line.words?.isNotEmpty != true;
+        nextStarts[onlyIndex] = limit
+            ? LyricCameraShot.lastLineEnd(document.lines, onlyIndex)
+            : document.lines[low].start;
       }
-      nextStarts[i] = next;
+    } else {
+      Duration? next;
+      for (var i = lines.length - 1; i >= 0; i--) {
+        if (i + 1 < lines.length && lines[i + 1].start > lines[i].start) {
+          next = lines[i + 1].start;
+        }
+        nextStarts[i] = next;
+      }
     }
     return LyricLayout._(
         lines

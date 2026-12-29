@@ -135,8 +135,15 @@ class ResolvedPreset {
       mist != null ||
       (preset.hasCamera && preset.effects.distanceBlur.maxSigma == 0);
 
+  // Simulated word segments are cached with the paragraph.
+  bool get simulateUntilCameraExit =>
+      preset.hasCamera &&
+      !preset.holdLastLine &&
+      preset.motion.wordEffects.simulateTiming;
+
   bool needsTextLayout(ResolvedPreset old) {
     if (singleStyle != old.singleStyle ||
+        simulateUntilCameraExit != old.simulateUntilCameraExit ||
         preset.text.showTranslation != old.preset.text.showTranslation ||
         preset.layout.layoutMode != old.preset.layout.layoutMode ||
         preset.motion.wordEffects.lift != old.preset.motion.wordEffects.lift ||

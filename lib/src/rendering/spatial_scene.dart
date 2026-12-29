@@ -68,7 +68,8 @@ class SpatialScene extends ChangeNotifier {
     _peer?.dispose();
     _peer = neighbor == null
         ? null
-        : LyricLayout.compute(document, style, size, onlyIndex: neighbor);
+        : LyricLayout.compute(document, style, size,
+            onlyIndex: neighbor, lastLyricIndex: lastLyricIndex);
   }
 
   bool get hasLineLayer => _showLines || _reveal?.isDismissed == false;

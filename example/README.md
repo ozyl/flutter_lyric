@@ -28,8 +28,10 @@ translations come from the song files and stay in their original languages.
   share one set of playback controls. If loading fails, use **Retry**.
 - Switch between **Original word timing** and **Plain LRC** without losing
   your place. The LRC preview keeps the vocal start but drops word timings
-  and explicit line ends. Presets with simulated timing use the next line
-  as the end and highlight the last line all at once.
+  and explicit line ends. Simulated timing runs until the next timestamp.
+  If a trailing blank comes after the spatial camera starts its exit,
+  the highlight finishes when the exit begins. With no later timestamp,
+  the last line lights up all at once.
 - In the Motion inspector, try the 18 line transitions, tune word lift and
   float, or adjust the countdown dots. Single-line camera presets show
   spatial line settings in place of the transition picker. Optional breathing

@@ -175,6 +175,54 @@ void main() {
     });
   }
 
+  testWidgets('a static camera keeps a sung word past a trailing blank',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[0,2000]Here(0,6000)\n[3000,0](3000,0)')
+      ..setPosition(const Duration(seconds: 4));
+    addTearDown(controller.dispose);
+    final semantics = tester.ensureSemantics();
+    const preset = LyricPreset(
+        displayMode: LyricDisplayMode.activeLine,
+        effects: LyricEffectsConfig(camera: LyricCamera.spatial()));
+    final taps = <int>[];
+    String label() => tester.semantics.find(find.byType(LyricViewport)).label;
+    for (final (reduced, enabled) in [
+      (false, true),
+      (true, true),
+      (false, false)
+    ]) {
+      await tester.pumpWidget(TickerMode(
+          enabled: enabled,
+          child: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: host(controller,
+                  preset: preset, onLineTap: (line) => taps.add(line.index)))));
+      final state = session(tester);
+      expect(controller.activeLineIndex, 1);
+      expect(label(), 'Here');
+      expect(state.paintRows.single.index, 0);
+      if (!reduced && enabled) continue;
+
+      expect(state.cameraFrame, isNull);
+      final center = state.lineRect(0).center;
+      taps.clear();
+      state.tapAt(center);
+      expect(taps, [0]);
+      controller.setPosition(const Duration(seconds: 6));
+      await tester.pump();
+      expect(state.paintRows, isEmpty);
+      expect(label(), isEmpty);
+      state.tapAt(center);
+      expect(taps, [0]);
+      controller.setPosition(const Duration(seconds: 4));
+      await tester.pump();
+      expect(label(), 'Here');
+      expect(state.paintRows.single.index, 0);
+    }
+    semantics.dispose();
+  });
+
   testWidgets(
       'a static camera refits on seek and resets its end on song change',
       (tester) async {

@@ -349,6 +349,62 @@ void main() {
     expect(s.cameraFrame!.textOffscreen, isTrue);
   });
 
+  testWidgets('simulated words finish when the spatial outro starts',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]First\n[00:06]Last\n[00:26]')
+      ..setPosition(const Duration(milliseconds: 5900));
+    addTearDown(controller.dispose);
+    final simulated = spatial.copyWith(
+        motion: spatial.motion.copyWith(
+            wordEffects: const LyricWordEffects(simulateTiming: true)));
+    Future<void> show(LyricPreset preset) =>
+        tester.pumpWidget(host(controller, preset: preset));
+    await show(simulated);
+    final state = session(tester);
+    Duration end(int index) =>
+        state.layoutFor(index)!.wordLine(index, true).segments.last.end;
+
+    // The camera lays out the incoming lyric before its timestamp.
+    expect(end(0), const Duration(seconds: 6));
+    expect(end(1), const Duration(seconds: 10));
+    controller.setPosition(const Duration(seconds: 10));
+    await tester.pump();
+    expect(state.paintRows.single.index, 1);
+    final words = state.layout!.wordLine(1, true).segments;
+    expect(words.last.progress(state.positionFor(1)), 1);
+    expect(controller.document!.lines[1].end, isNull);
+
+    // Reusing the same paragraph must not reuse an obsolete simulated end.
+    await show(simulated.copyWith(holdLastLine: true));
+    expect(end(1), const Duration(seconds: 26));
+    await show(simulated);
+    expect(end(1), const Duration(seconds: 10));
+    await show(simulated.copyWith(
+        effects: simulated.effects.copyWith(camera: const LyricCamera.none())));
+    expect(end(1), const Duration(seconds: 26));
+  });
+
+  testWidgets('spatial simulation respects shorter gaps and source timing',
+      (tester) async {
+    final controller = LyricController()..load('[00:00]Last\n[00:02]');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(controller,
+        preset: spatial.copyWith(
+            motion: spatial.motion.copyWith(
+                wordEffects: const LyricWordEffects(simulateTiming: true)))));
+    final state = session(tester);
+    expect(state.layout!.wordLine(0, true).segments.last.end,
+        const Duration(seconds: 2));
+    controller.load('[00:00]Last');
+    await tester.pump();
+    expect(state.layout!.wordLine(0, true).segments, isEmpty);
+    controller.load('[0,2000]Here(0,6000)\n[20000,0](20000,0)');
+    await tester.pump();
+    final words = state.layout!.wordLine(0, true).segments;
+    expect(words.single.end, const Duration(seconds: 6));
+  });
+
   testWidgets('holding the final lyric skips only the camera exit',
       (tester) async {
     final controller = LyricController()
