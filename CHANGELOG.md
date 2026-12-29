@@ -1,7 +1,8 @@
 ## [5.0.0]
 
 * **Breaking** Require Flutter 3.10 and Dart 3.0. QRC timing and LRC line helpers return named records. See [parser migration](doc/migration.md#parser-records).
-* **Breaking** Group `LyricPreset` fields under `text`, `layout`, `motion`, `effects` and `interaction`. Compose final preset values and edit groups with `copyWith`. `LyricView` is a base class and exposes `sceneBuilder`. See the [5.0 migration guide](doc/migration.md#preset-fields-in-50).
+* **Breaking** Group `LyricPreset` fields under `text`, `layout`, `motion`, `effects` and `interaction`. Compose final preset values and use `copyWith` to adjust groups, line motion, word effects and distance blur. `LyricView` is a base class and exposes `sceneBuilder`. See the [5.0 migration guide](doc/migration.md#preset-fields-in-50).
+* **Breaking** Remove `AppleMusicLyricView` and `AppleMusicLyricStyle`, including `toPreset()`. Use `LyricView(controller: controller, preset: LyricPresets.appleMusic)`. See the [Apple Music field mapping](doc/migration.md#apple-music).
 * **Breaking** Keep Aurora, Apple Music and Cinema in `LyricPresets`. Move Moss, Cascade, Pulse and Drift to the example. Aurora now uses the classic size transition. See [preset migration](doc/migration.md#built-in-presets) to restore Orbit or reuse a moved style.
 * Add the Mist transition, playback-driven spatial lyrics, curved scrolling lists and single-line rolls. Each view can hide translations or keep the final lyric through the outro.
 * Add nine styles to Lyric Studio, including Mist, immersive previews and adjustable 3D layouts. Studio exports edits to the three built-ins with `copyWith` and generates standalone presets for the 17 example styles.

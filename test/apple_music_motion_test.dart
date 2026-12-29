@@ -12,16 +12,18 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines());
     addTearDown(controller.dispose);
-    const style = AppleMusicLyricStyle(
-        characterFloatAmplitude: 0,
-        resumeDelay: null,
-        selectionSnapMode: LyricSelectionSnapMode.none);
-    await tester.pumpWidget(host(controller, style: style));
+    const base = LyricPresets.appleMusic;
+    final preset = base.copyWith(
+      motion: base.motion.copyWith(
+          wordEffects: base.motion.wordEffects.copyWith(floatAmplitude: 0)),
+      interaction: base.interaction.copyWith(clearResumeDelay: true),
+    );
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     final s = session(tester);
     final layout = s.layout!;
     double target(int index) =>
-        layout.offsetFor(index, style.activeAnchor, s.size.height);
+        layout.offsetFor(index, preset.layout.activeAnchor, s.size.height);
 
     for (final indices in [
       [1, 20],
@@ -63,20 +65,22 @@ void main() {
                 (i) =>
                     LyricLine(start: Duration(seconds: i), text: 'Line $i'))));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        textStyle: const TextStyle(fontFamily: 'Ahem', fontSize: 20, height: 1),
-        lineSpacing: 40,
-        lineAnimation:
-            const LyricAnimation(duration: Duration(milliseconds: 250)),
-        scrollAnimation: const LyricScrollAnimation.fixed(
-            duration: Duration(milliseconds: 500)),
-        maxLineLag: 64,
-        waveAmplitude: 12);
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+      text: quiet.text.copyWith(
+          textStyle:
+              const TextStyle(fontFamily: 'Ahem', fontSize: 20, height: 1)),
+      layout: quiet.layout.copyWith(lineSpacing: 40),
+      motion: quiet.motion.copyWith(
+        lineTransition: LyricLineTransitions.appleMusic,
+        scrollAnimation: LyricPresets.appleMusic.motion.scrollAnimation,
+        lineMotion: LyricPresets.appleMusic.motion.lineMotion,
+      ),
+    );
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     final s = session(tester);
-    double target(int index) =>
-        s.layout!.offsetFor(index, style.selectionAnchor, s.size.height);
+    double target(int index) => s.layout!
+        .offsetFor(index, preset.layout.selectionAnchor, s.size.height);
     final start = s.scrollY;
     expect(target(6) - start, s.size.height);
 
@@ -117,15 +121,11 @@ void main() {
   });
 
   test('float travels smoothly above and below zero within its amplitude', () {
-    const style = AppleMusicLyricStyle();
+    final words = LyricPresets.appleMusic.motion.wordEffects;
     double sample(int ms, int character) =>
-        style.characterFloatAmplitude *
-        lyricCharacterFloat(
-            Duration(milliseconds: ms),
-            style.characterFloatPeriod,
-            style.characterFloatStagger,
-            character,
-            0);
+        words.floatAmplitude *
+        lyricCharacterFloat(Duration(milliseconds: ms), words.floatPeriod,
+            words.floatStagger, character, 0);
     var min = double.infinity;
     var max = 0.0;
     var maxNeighborDelta = 0.0;
@@ -136,29 +136,27 @@ void main() {
       if (value < min) min = value;
       if (value > max) max = value;
       expect(
-          value,
-          inInclusiveRange(
-              -style.characterFloatAmplitude, style.characterFloatAmplitude));
+          value, inInclusiveRange(-words.floatAmplitude, words.floatAmplitude));
       // No jumps at cycle seams, including when a delayed phase is negative.
       expect((sample(ms + 16, 0) - value).abs(),
-          lessThan(style.characterFloatAmplitude * .04));
+          lessThan(words.floatAmplitude * .04));
       final neighborDelta = (sample(ms, 1) - value).abs();
       if (neighborDelta > maxNeighborDelta) maxNeighborDelta = neighborDelta;
       expect(neighborDelta, lessThan(.5));
       if (ms >= 1400) {
         sum += value;
         samples++;
-        expect(sample(ms + style.characterFloatStagger.inMilliseconds, 1),
+        expect(sample(ms + words.floatStagger.inMilliseconds, 1),
             closeTo(value, 1e-9));
       }
     }
     expect(sample(0, 0), 0);
-    expect(min, lessThan(-style.characterFloatAmplitude * .9));
-    expect(max, greaterThan(style.characterFloatAmplitude * .9));
-    expect(sum / samples, closeTo(0, style.characterFloatAmplitude * .05));
+    expect(min, lessThan(-words.floatAmplitude * .9));
+    expect(max, greaterThan(words.floatAmplitude * .9));
+    expect(sum / samples, closeTo(0, words.floatAmplitude * .05));
     expect(maxNeighborDelta, greaterThan(.01));
-    final cycles = List.generate(6,
-        (i) => sample(2000 + i * style.characterFloatPeriod.inMilliseconds, 0));
+    final cycles = List.generate(
+        6, (i) => sample(2000 + i * words.floatPeriod.inMilliseconds, 0));
     expect(cycles.toSet().length, 6);
     expect((cycles[0] - cycles[1]).abs(), greaterThan(.002));
   });
@@ -182,15 +180,15 @@ void main() {
   });
 
   test('completed pop remains the center of the signed float range', () {
-    const style = AppleMusicLyricStyle();
+    final words = LyricPresets.appleMusic.motion.wordEffects;
     double combined(int ms) {
       final elapsed = Duration(milliseconds: ms);
-      return style.characterFloatAmplitude *
-              lyricCharacterFloat(elapsed, style.characterFloatPeriod,
-                  style.characterFloatStagger, 0, 0) +
-          style.wordLift *
+      return words.floatAmplitude *
+              lyricCharacterFloat(
+                  elapsed, words.floatPeriod, words.floatStagger, 0, 0) +
+          words.lift *
               lyricWordPop(
-                  elapsed, const Duration(seconds: 2), style.wordPopDuration);
+                  elapsed, const Duration(seconds: 2), words.liftDuration);
     }
 
     var min = double.infinity;
@@ -201,12 +199,11 @@ void main() {
       if (value > max) max = value;
       expect(
           value,
-          inInclusiveRange(style.wordLift - style.characterFloatAmplitude,
-              style.wordLift + style.characterFloatAmplitude));
+          inInclusiveRange(words.lift - words.floatAmplitude,
+              words.lift + words.floatAmplitude));
     }
-    expect(min, lessThan(style.wordLift - style.characterFloatAmplitude * .9));
-    expect(
-        max, greaterThan(style.wordLift + style.characterFloatAmplitude * .9));
+    expect(min, lessThan(words.lift - words.floatAmplitude * .9));
+    expect(max, greaterThan(words.lift + words.floatAmplitude * .9));
   });
 
   test('Word Pop rises monotonically then holds, independent of float', () {
@@ -243,30 +240,38 @@ void main() {
         ]),
         initialPosition: const Duration(seconds: 2));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        wordLift: 6,
-        characterFloatAmplitude: 1,
-        characterFloatMode: LyricFloatMode.all);
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        motion: quiet.motion.copyWith(
+            wordEffects: quiet.motion.wordEffects.copyWith(
+                lift: 6, floatAmplitude: 1, floatMode: LyricFloatMode.all)));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pump(const Duration(seconds: 2));
     final s = session(tester);
     double pop() => s.wordPopLift(0, s.layout!.lines.first.segments.single);
     final drift = s.characterFloatLift(0, 0);
     expect(drift.abs(), greaterThan(.1));
     expect(pop(), 6);
-    await tester.pumpWidget(
-        host(controller, style: style.copyWith(characterFloatAmplitude: 3)));
+    await tester.pumpWidget(host(controller,
+        preset: preset.copyWith(
+            motion: preset.motion.copyWith(
+                wordEffects:
+                    preset.motion.wordEffects.copyWith(floatAmplitude: 3)))));
     expect(pop(), 6);
     expect(s.characterFloatLift(0, 0), closeTo(drift * 3, 1e-9));
-    await tester
-        .pumpWidget(host(controller, style: style.copyWith(wordLift: 9)));
+    await tester.pumpWidget(host(controller,
+        preset: preset.copyWith(
+            motion: preset.motion.copyWith(
+                wordEffects: preset.motion.wordEffects.copyWith(lift: 9)))));
     expect(pop(), 9);
     expect(s.characterFloatLift(0, 0), closeTo(drift, 1e-9));
-    await tester.pumpWidget(
-        host(controller, style: style.copyWith(characterFloatAmplitude: 0)));
+    await tester.pumpWidget(host(controller,
+        preset: preset.copyWith(
+            motion: preset.motion.copyWith(
+                wordEffects:
+                    preset.motion.wordEffects.copyWith(floatAmplitude: 0)))));
     expect(pop(), 6);
     expect(s.characterFloatLift(0, 0), 0);
-    await tester.pumpWidget(host(controller, style: style));
+    await tester.pumpWidget(host(controller, preset: preset));
     controller.setPosition(const Duration(seconds: 10));
     await tester.pump();
     expect(pop(), 0);
@@ -279,15 +284,20 @@ void main() {
       LyricLine(start: Duration.zero, text: 'A', translation: 'Translation'),
       LyricLine(start: const Duration(seconds: 2), text: 'B'),
     ]);
-    final style =
-        quiet.copyWith(characterFloatAmplitude: 8, translationSpacing: 0);
-    final layout = appleLayout(doc, style, 400);
+    final preset = quiet.copyWith(
+        layout: quiet.layout.copyWith(translationSpacing: 0),
+        motion: quiet.motion.copyWith(
+            wordEffects: quiet.motion.wordEffects.copyWith(floatAmplitude: 8)));
+    final layout = appleLayout(doc, preset, 400);
     addTearDown(layout.dispose);
     final first = layout.lines.first;
     expect(
-        first.translationY - (style.textMotionExtent + first.text.height), 8);
+        first.translationY -
+            (preset.motion.wordEffects.extent + first.text.height),
+        8);
     final last = layout.lines.last;
-    expect(last.height - (style.textMotionExtent + last.text.height), 8);
+    expect(
+        last.height - (preset.motion.wordEffects.extent + last.text.height), 8);
   });
 
   test('float geometry splits timed words into whole graphemes and is lazy',
@@ -301,7 +311,7 @@ void main() {
           ]),
           LyricLine(start: const Duration(seconds: 4), text: '未激活'),
         ]),
-        const AppleMusicLyricStyle(),
+        LyricPresets.appleMusic,
         400);
     addTearDown(layout.dispose);
     final line = layout.lines.first;
@@ -322,9 +332,11 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines());
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        characterFloatAmplitude: 1.8, characterFloatMode: LyricFloatMode.all);
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        motion: quiet.motion.copyWith(
+            wordEffects: quiet.motion.wordEffects
+                .copyWith(floatAmplitude: 1.8, floatMode: LyricFloatMode.all)));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pump(const Duration(seconds: 1));
     final s = session(tester);
     final layout = s.layout;
@@ -340,9 +352,11 @@ void main() {
     expect(s.presentation.value, presentation);
     // Timing controls do not remeasure or reset the continuous float clock.
     await tester.pumpWidget(host(controller,
-        style: style.copyWith(
-            wordPopDuration: const Duration(milliseconds: 800),
-            characterFloatPeriod: const Duration(seconds: 5))));
+        preset: preset.copyWith(
+            motion: preset.motion.copyWith(
+                wordEffects: preset.motion.wordEffects.copyWith(
+                    liftDuration: const Duration(milliseconds: 800),
+                    floatPeriod: const Duration(seconds: 5))))));
     expect(s.layout, same(layout));
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.binding.transientCallbackCount, 0);
@@ -352,20 +366,22 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines(count: 100));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        characterFloatAmplitude: 1.8, characterFloatMode: LyricFloatMode.all);
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        motion: quiet.motion.copyWith(
+            wordEffects: quiet.motion.wordEffects
+                .copyWith(floatAmplitude: 1.8, floatMode: LyricFloatMode.all)));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pump(const Duration(seconds: 1));
     final s = session(tester);
     expect(s.characterFloatLift(0, 0), greaterThan(0));
-    await tester.pumpWidget(host(controller, style: style, reduced: true));
+    await tester.pumpWidget(host(controller, preset: preset, reduced: true));
     await tester.pumpAndSettle();
     expect(s.characterFloatLift(0, 0), 0);
     expect(tester.binding.transientCallbackCount, 0);
-    await tester.pumpWidget(host(controller, style: style, enabled: false));
+    await tester.pumpWidget(host(controller, preset: preset, enabled: false));
     await tester.pumpAndSettle();
     expect(tester.binding.transientCallbackCount, 0);
-    await tester.pumpWidget(host(controller, style: style));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.binding.transientCallbackCount, greaterThan(0));
     await controller.scrollToLine(90, animate: false);
@@ -385,12 +401,17 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines());
     addTearDown(controller.dispose);
-    for (final style in [
-      quiet.copyWith(characterFloatAmplitude: 0),
+    for (final preset in [
       quiet.copyWith(
-          characterFloatAmplitude: 2, characterFloatPeriod: Duration.zero),
+          motion: quiet.motion.copyWith(
+              wordEffects:
+                  quiet.motion.wordEffects.copyWith(floatAmplitude: 0))),
+      quiet.copyWith(
+          motion: quiet.motion.copyWith(
+              wordEffects: quiet.motion.wordEffects
+                  .copyWith(floatAmplitude: 2, floatPeriod: Duration.zero))),
     ]) {
-      await tester.pumpWidget(host(controller, style: style));
+      await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
       expect(session(tester).characterFloatLift(0, 0), 0);
       expect(tester.binding.transientCallbackCount, 0);

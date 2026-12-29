@@ -38,7 +38,8 @@ void main() {
     expect(value.displacementBound, greaterThan(inactive.offset.distance));
     expect(value.state(true), const LyricLineVisualState(activity: 1));
     expect(value.copyWith().effects, value.effects);
-    expect(const AppleMusicLyricStyle().toPreset(), LyricPresets.appleMusic);
+    expect(LyricPresets.appleMusic.motion.lineTransition,
+        LyricLineTransitions.appleMusic);
     final original = quietPreset.copyWith(
       motion: quietPreset.motion.copyWith(
         lineTransition: value,

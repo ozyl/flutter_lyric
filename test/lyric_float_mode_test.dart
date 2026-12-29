@@ -6,25 +6,21 @@ import 'package:flutter_lyric/src/rendering/lyric_word_layout.dart';
 import 'apple_music_test_support.dart';
 
 void main() {
-  test(
-      'float mode defaults and compatibility conversion retain value semantics',
-      () {
+  test('float mode defaults and copies retain value semantics', () {
     const effects = LyricWordEffects(floatAmplitude: 2);
     expect(effects.floatMode, LyricFloatMode.highlighted);
     expect(
         effects,
         isNot(const LyricWordEffects(
             floatAmplitude: 2, floatMode: LyricFloatMode.all)));
-    expect(LyricPresets.appleMusic.motion.wordEffects.floatMode,
-        LyricFloatMode.highlighted);
-    const style = AppleMusicLyricStyle();
-    expect(style.characterFloatMode, LyricFloatMode.highlighted);
-    final all = style.copyWith(characterFloatMode: LyricFloatMode.all);
-    expect(all, isNot(style));
+    final words = LyricPresets.appleMusic.motion.wordEffects;
+    expect(words.floatMode, LyricFloatMode.highlighted);
+    final all = words.copyWith(floatMode: LyricFloatMode.all);
+    expect(all, isNot(words));
     expect(all.copyWith(), all);
     expect(all.copyWith().hashCode, all.hashCode);
-    expect(all.toPreset().motion.wordEffects.floatMode, LyricFloatMode.all);
-    expect(all.copyWith(characterFloatMode: LyricFloatMode.highlighted), style);
+    expect(all.floatMode, LyricFloatMode.all);
+    expect(all.copyWith(floatMode: LyricFloatMode.highlighted), words);
   });
 
   for (final direction in [TextDirection.ltr, TextDirection.rtl]) {
@@ -85,10 +81,12 @@ void main() {
       ]),
     ]));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        characterFloatAmplitude: 2,
-        highlight: const LyricHighlight.solid(Color(0xFFFFFFFF)));
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        effects: quiet.effects
+            .copyWith(highlight: const LyricHighlight.solid(Color(0xFFFFFFFF))),
+        motion: quiet.motion.copyWith(
+            wordEffects: quiet.motion.wordEffects.copyWith(floatAmplitude: 2)));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     final s = session(tester);
     final layout = s.layout;
@@ -108,13 +106,16 @@ void main() {
       expect(s.characterFloatLift(0, i), 0);
     }
     await tester.pumpWidget(host(controller,
-        style: style.copyWith(characterFloatMode: LyricFloatMode.all)));
+        preset: preset.copyWith(
+            motion: preset.motion.copyWith(
+                wordEffects: preset.motion.wordEffects
+                    .copyWith(floatMode: LyricFloatMode.all)))));
     expect(s.layout, same(layout));
     expect(s.characterFloatLift(0, 0), closeTo(first, 1e-9));
     expect(s.characterFloatLift(0, 1), closeTo(partial * 2, 1e-9));
     expect(s.characterFloatLift(0, 3).abs(), greaterThan(.01));
     expect(s.characterFloatLift(0, 5).abs(), greaterThan(.01));
-    await tester.pumpWidget(host(controller, style: style));
+    await tester.pumpWidget(host(controller, preset: preset));
     expect(s.characterFloatLift(0, 3), 0);
     controller.setPosition(Duration.zero);
     await tester.pumpAndSettle();
@@ -135,8 +136,10 @@ void main() {
         ]),
         initialPosition: const Duration(milliseconds: 500));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(characterFloatAmplitude: 2);
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        motion: quiet.motion.copyWith(
+            wordEffects: quiet.motion.wordEffects.copyWith(floatAmplitude: 2)));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pump(const Duration(milliseconds: 1700));
     final s = session(tester);
     expect(s.layout!.wordLine(0, true).characters, hasLength(3));
@@ -152,19 +155,27 @@ void main() {
     expect(s.characterFloatLift(0, 1).abs(), greaterThan(.01));
     expect(s.characterFloatLift(0, 2).abs(), greaterThan(.01));
 
-    await tester.pumpWidget(
-        host(controller, style: style.copyWith(simulateWordTiming: false)));
+    await tester.pumpWidget(host(controller,
+        preset: preset.copyWith(
+            motion: preset.motion.copyWith(
+                wordEffects: preset.motion.wordEffects
+                    .copyWith(simulateTiming: false)))));
     expect(s.layout!.wordLine(0, true).segments, isEmpty);
     expect(s.characterFloatLift(0, 2).abs(), greaterThan(.01));
     await tester.pumpWidget(host(controller,
-        style: style.copyWith(highlight: const LyricHighlight.none())));
+        preset: preset.copyWith(
+            effects: preset.effects
+                .copyWith(highlight: const LyricHighlight.none()))));
     await tester.pumpAndSettle();
     expect(s.characterFloatLift(0, 0), 0);
     expect(tester.binding.transientCallbackCount, 0);
     await tester.pumpWidget(host(controller,
-        style: style.copyWith(
-            highlight: const LyricHighlight.none(),
-            characterFloatMode: LyricFloatMode.all)));
+        preset: preset.copyWith(
+            effects:
+                preset.effects.copyWith(highlight: const LyricHighlight.none()),
+            motion: preset.motion.copyWith(
+                wordEffects: preset.motion.wordEffects
+                    .copyWith(floatMode: LyricFloatMode.all)))));
     // A floating character can cross its baseline on any single frame.
     final resumed = s.characterFloatLift(0, 2);
     await tester.pump(const Duration(milliseconds: 500));

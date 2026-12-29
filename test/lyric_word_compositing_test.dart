@@ -209,8 +209,9 @@ void main() {
     final layout = appleLayout(
         LyricDocument.parse('[0,3000]yjg (0,1000)be(2000,1000)'),
         quiet.copyWith(
-            textStyle:
-                const TextStyle(fontFamily: 'Ahem', fontSize: 42, height: .95)),
+            text: quiet.text.copyWith(
+                textStyle: const TextStyle(
+                    fontFamily: 'Ahem', fontSize: 42, height: .95))),
         210);
     addTearDown(layout.dispose);
     final line = layout.wordLine(0, true);
@@ -308,10 +309,11 @@ void main() {
       ]));
       controller.setPosition(end);
       await tester.pumpWidget(host(controller,
-          style: quiet.copyWith(
-              highlight: highlight,
-              wordLift: 3,
-              characterFloatAmplitude: floating ? 1 : 0)));
+          preset: quiet.copyWith(
+              effects: quiet.effects.copyWith(highlight: highlight),
+              motion: quiet.motion.copyWith(
+                  wordEffects: quiet.motion.wordEffects
+                      .copyWith(lift: 3, floatAmplitude: floating ? 1 : 0)))));
       final s = session(tester);
       final line = s.layout!.wordLine(0, true);
       expect(line.segments, hasLength(parts.length));
@@ -359,16 +361,18 @@ void main() {
               const Color(0xFF408020)
             ]) {
               await tester.pumpWidget(host(controller,
-                  style: quiet.copyWith(
-                      inactiveScale: 1,
-                      wordLift: 2.5,
-                      characterFloatAmplitude: floating ? 2.7 : 0,
-                      textStyle: TextStyle(
-                          fontFamily: 'Ahem',
-                          fontSize: 27.5,
-                          height: 1.25,
-                          color: base),
-                      highlight: highlight)));
+                  preset: unscaled.copyWith(
+                      text: unscaled.text.copyWith(
+                          textStyle: TextStyle(
+                              fontFamily: 'Ahem',
+                              fontSize: 27.5,
+                              height: 1.25,
+                              color: base)),
+                      effects: unscaled.effects.copyWith(highlight: highlight),
+                      motion: unscaled.motion.copyWith(
+                          wordEffects: unscaled.motion.wordEffects.copyWith(
+                              lift: 2.5,
+                              floatAmplitude: floating ? 2.7 : 0)))));
               await tester.pump(const Duration(milliseconds: 1370));
               final s = session(tester);
               final line = s.layout!.wordLine(0, true);
@@ -523,10 +527,13 @@ void main() {
     ]));
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller,
-        style: quiet.copyWith(
-            characterFloatAmplitude: 1.4,
-            highlight: const LyricHighlight.solid(Color(0xFFFFFFFF),
-                tailFadeWidth: 16))));
+        preset: quiet.copyWith(
+            effects: quiet.effects.copyWith(
+                highlight: const LyricHighlight.solid(Color(0xFFFFFFFF),
+                    tailFadeWidth: 16)),
+            motion: quiet.motion.copyWith(
+                wordEffects:
+                    quiet.motion.wordEffects.copyWith(floatAmplitude: 1.4)))));
     final s = session(tester);
     final line = s.layout!.wordLine(0, true);
     for (final position in [0, 170, 750, 1000]) {

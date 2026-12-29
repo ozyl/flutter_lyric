@@ -25,5 +25,3 @@ export 'src/preset/lyric_presets.dart';
 export 'src/preset/lyric_preset_scope.dart';
 export 'src/view/lyric_details.dart';
 export 'src/view/lyric_view.dart';
-export 'src/apple_music/apple_music_lyric_style.dart';
-export 'src/apple_music/apple_music_lyric_view.dart';

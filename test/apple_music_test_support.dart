@@ -8,20 +8,35 @@ import 'package:flutter_lyric/src/rendering/lyric_word_layout.dart';
 import 'package:flutter_lyric/src/rendering/resolved_preset.dart';
 import 'test_support.dart' as support;
 
-const quiet = AppleMusicLyricStyle(
-  textStyle:
-      TextStyle(fontFamily: 'Ahem', fontSize: 24, color: Color(0x66808080)),
-  translationTextStyle: TextStyle(fontFamily: 'Ahem', fontSize: 12),
-  lineAnimation: LyricAnimation(duration: Duration.zero),
-  scrollAnimation: LyricScrollAnimation.none(),
-  edgeFade: LyricEdgeFade.none(),
-  waveAmplitude: 0,
-  maxLineLag: 0,
-  wordLift: 0,
-  characterFloatAmplitude: 0,
-  maxBlurSigma: 0,
-  selectionSnapMode: LyricSelectionSnapMode.none,
-  resumeDelay: null,
+const _apple = LyricPresets.appleMusic;
+
+// Keep Apple Music's wrapping and timing, with deterministic fonts and no motion.
+final quiet = _apple.copyWith(
+  text: _apple.text.copyWith(
+    textStyle: const TextStyle(
+        fontFamily: 'Ahem', fontSize: 24, color: Color(0x66808080)),
+    translationTextStyle: const TextStyle(fontFamily: 'Ahem', fontSize: 12),
+  ),
+  motion: _apple.motion.copyWith(
+    scrollAnimation: const LyricScrollAnimation.none(),
+    lineTransition: LyricLineTransitions.appleMusic
+        .copyWith(enterDuration: Duration.zero, exitDuration: Duration.zero),
+    lineMotion: _apple.motion.lineMotion.copyWith(waveAmplitude: 0, maxLag: 0),
+    wordEffects: _apple.motion.wordEffects.copyWith(lift: 0, floatAmplitude: 0),
+  ),
+  effects: _apple.effects.copyWith(
+    edgeFade: const LyricEdgeFade.none(),
+    distanceBlur: _apple.effects.distanceBlur.copyWith(maxSigma: 0),
+  ),
+  interaction: _apple.interaction.copyWith(clearResumeDelay: true),
+);
+
+final unscaled = quiet.copyWith(
+  motion: quiet.motion.copyWith(
+    lineTransition: const LyricLineTransition.effects(
+        [LyricLineEffect.fade(.45)],
+        enterDuration: Duration.zero, exitDuration: Duration.zero),
+  ),
 );
 
 // Count explicit offscreen surfaces without invoking the host raster backend.
@@ -38,7 +53,7 @@ LyricViewSession session(WidgetTester tester) => tester
     .session;
 
 Widget host(LyricController controller,
-        {AppleMusicLyricStyle style = quiet,
+        {LyricPreset? preset,
         ValueChanged<LyricLineDetails>? onTap,
         bool reduced = false,
         bool enabled = true,
@@ -62,9 +77,9 @@ Widget host(LyricController controller,
                   enabled: enabled,
                   child: Row(children: [
                     Expanded(
-                        child: AppleMusicLyricView(
+                        child: LyricView(
                             controller: controller,
-                            style: style,
+                            preset: preset ?? quiet,
                             viewId: id,
                             onLineTap: onTap,
                             onSelectionChanged: onSelection)),
@@ -81,9 +96,8 @@ Widget host(LyricController controller,
 
 // Preserve the original Apple regression assertions against the shared layout.
 LyricLayout appleLayout(
-        LyricDocument document, AppleMusicLyricStyle style, double width) =>
-    LyricLayout.compute(
-        document, ResolvedPreset(style.toPreset()), Size(width, 360));
+        LyricDocument document, LyricPreset preset, double width) =>
+    LyricLayout.compute(document, ResolvedPreset(preset), Size(width, 360));
 
 extension AppleLayoutAssertions on LyricLayout {
   List<LyricWordLine> get lines =>

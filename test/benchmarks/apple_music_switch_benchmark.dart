@@ -53,7 +53,8 @@ void main() {
                         height: 640,
                         child: RepaintBoundary(
                             key: boundaryKey,
-                            child: AppleMusicLyricView(
+                            child: LyricView(
+                                preset: LyricPresets.appleMusic,
                                 controller: controller)))))));
         await tester.pump(const Duration(seconds: 1));
         final state = session(tester);

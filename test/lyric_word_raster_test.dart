@@ -609,7 +609,10 @@ void main() {
     final cache = LyricWordRasterCache();
     addTearDown(cache.clear);
     await tester.pumpWidget(apple.host(controller,
-        style: apple.quiet.copyWith(characterFloatAmplitude: 1.4)));
+        preset: apple.quiet.copyWith(
+            motion: apple.quiet.motion.copyWith(
+                wordEffects: apple.quiet.motion.wordEffects
+                    .copyWith(floatAmplitude: 1.4)))));
     final state = apple.session(tester);
     final line = state.layout!.wordLine(0, true);
     final count = line.characters.where((c) => c.clips.isNotEmpty).length;
@@ -642,7 +645,10 @@ void main() {
     final cache = LyricWordRasterCache();
     addTearDown(cache.clear);
     await tester.pumpWidget(apple.host(controller,
-        style: apple.quiet.copyWith(characterFloatAmplitude: 1.4)));
+        preset: apple.quiet.copyWith(
+            motion: apple.quiet.motion.copyWith(
+                wordEffects: apple.quiet.motion.wordEffects
+                    .copyWith(floatAmplitude: 1.4)))));
     final state = apple.session(tester);
     final line = state.layout!.wordLine(0, true);
     final count = line.characters.where((c) => c.clips.isNotEmpty).length;
@@ -725,10 +731,11 @@ void main() {
       final cache = LyricWordRasterCache();
       addTearDown(cache.clear);
       await tester.pumpWidget(apple.host(controller,
-          style: apple.quiet.copyWith(
-              characterFloatAmplitude: 1.4,
-              characterFloatMode: LyricFloatMode.all,
-              highlight: highlight)));
+          preset: apple.quiet.copyWith(
+              effects: apple.quiet.effects.copyWith(highlight: highlight),
+              motion: apple.quiet.motion.copyWith(
+                  wordEffects: apple.quiet.motion.wordEffects.copyWith(
+                      floatAmplitude: 1.4, floatMode: LyricFloatMode.all)))));
       final state = apple.session(tester);
       final line = state.layout!.wordLine(0, true);
       final canvas = _CountingCanvas();
@@ -749,7 +756,10 @@ void main() {
     final cache = LyricWordRasterCache();
     addTearDown(cache.clear);
     await tester.pumpWidget(apple.host(controller,
-        style: apple.quiet.copyWith(characterFloatAmplitude: 1.4)));
+        preset: apple.quiet.copyWith(
+            motion: apple.quiet.motion.copyWith(
+                wordEffects: apple.quiet.motion.wordEffects
+                    .copyWith(floatAmplitude: 1.4)))));
     final state = apple.session(tester);
     final line = state.layout!.wordLine(0, true);
     final canvas = _CountingCanvas();
@@ -813,17 +823,19 @@ void main() {
         const Color(0x70408020),
       ]) {
         await tester.pumpWidget(apple.host(controller,
-            style: apple.quiet.copyWith(
-                textStyle: TextStyle(
-                    fontFamily: 'Ahem',
-                    fontSize: 27.5,
-                    height: 1.25,
-                    color: base),
-                inactiveScale: 1,
-                wordLift: 2.5,
-                characterFloatAmplitude: 2.7,
-                highlight: const LyricHighlight.solid(Color(0xB0EEAA55),
-                    tailFadeWidth: 17.3))));
+            preset: apple.unscaled.copyWith(
+                text: apple.unscaled.text.copyWith(
+                    textStyle: TextStyle(
+                        fontFamily: 'Ahem',
+                        fontSize: 27.5,
+                        height: 1.25,
+                        color: base)),
+                effects: apple.unscaled.effects.copyWith(
+                    highlight: const LyricHighlight.solid(Color(0xB0EEAA55),
+                        tailFadeWidth: 17.3)),
+                motion: apple.unscaled.motion.copyWith(
+                    wordEffects: apple.unscaled.motion.wordEffects
+                        .copyWith(lift: 2.5, floatAmplitude: 2.7)))));
         await tester.pump(const Duration(milliseconds: 1370));
         final state = apple.session(tester);
         final line = state.layout!.wordLine(0, true);

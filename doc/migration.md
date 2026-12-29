@@ -67,6 +67,61 @@ The example also includes Mist. You can reuse any of these styles in two ways.
 
 All `LyricLineTransitions` remain available through the package import.
 
+### Apple Music
+
+Replace `AppleMusicLyricView(controller: controller)` with
+`LyricView(controller: controller, preset: LyricPresets.appleMusic)`.
+Keep `key`, `viewId`, `onLineTap`, `onSelectionChanged` and `onFollowChanged`
+unchanged. Explicitly passing the preset preserves the 4.x widget's defaults
+even inside a `LyricPresetScope`.
+
+For a custom `AppleMusicLyricStyle`, start from `LyricPresets.appleMusic`.
+Pass the edited preset directly to `preset:` and remove `style:` and
+`toPreset()`. For example, this increases word lift to 3, halves the maximum
+blur and disables automatic follow after browsing. All other settings,
+including simulated word timing, stay intact.
+
+```dart
+const apple = LyricPresets.appleMusic;
+final customApple = apple.copyWith(
+  motion: apple.motion.copyWith(
+    wordEffects: apple.motion.wordEffects.copyWith(lift: 3),
+  ),
+  effects: apple.effects.copyWith(
+    distanceBlur: apple.effects.distanceBlur.copyWith(maxSigma: 2),
+  ),
+  interaction: apple.interaction.copyWith(clearResumeDelay: true),
+);
+
+Widget appleLyrics(LyricController controller) =>
+    LyricView(controller: controller, preset: customApple);
+```
+
+| 4.x style field | 5.0 location on `LyricPreset` |
+| --- | --- |
+| `textStyle`, `translationTextStyle` | Same names in `text` |
+| `textAlign`, `contentAlignment`, `padding`, `lineSpacing`, `translationSpacing`, `activeAnchor`, `selectionAnchor` | Same names in `layout` |
+| `highlight`, `edgeFade` | Same names in `effects` |
+| `maxBlurSigma`, `blurSigmaPerLine`, `blurWhenBrowsing` | `effects.distanceBlur` fields `maxSigma`, `sigmaPerLine`, `whenBrowsing` |
+| `inactiveScale`, `inactiveOpacity` | `LyricLineEffect.scale` and `LyricLineEffect.fade` in `motion.lineTransition` |
+| `lineAnimation.duration`, `lineAnimation.curve` | Set both `enterDuration` and `exitDuration`, and both `enterCurve` and `exitCurve` on `motion.lineTransition` |
+| `scrollAnimation` | `motion.scrollAnimation` |
+| `waveDelay`, `maxWaveDelay`, `waveDuration`, `waveAmplitude`, `maxLineLag` | `motion.lineMotion` fields `delay`, `maxDelay`, `waveDuration`, `waveAmplitude`, `maxLag` |
+| `wordLift`, `wordPopDuration`, `simulateWordTiming` | `motion.wordEffects` fields `lift`, `liftDuration`, `simulateTiming` |
+| `characterFloatAmplitude`, `characterFloatPeriod`, `characterFloatStagger`, `characterFloatMode` | `motion.wordEffects` fields `floatAmplitude`, `floatPeriod`, `floatStagger`, `floatMode` |
+| `textMotionExtent` | `motion.wordEffects.extent` |
+| `interactive`, `selectionSnapMode`, `selectionSnapDelay`, `resumeDelay`, `resumeOnTap` | Same names in `interaction`. To migrate `resumeDelay: null`, use `copyWith(clearResumeDelay: true)` |
+| `emptyBuilder`, `selectionBackgroundBuilder`, `selectionForegroundBuilder` | Same names at the top level |
+
+For custom scale and opacity, set `motion.lineTransition` to
+`const LyricLineTransition.effects([LyricLineEffect.scale(.9), LyricLineEffect.fade(.4)])`.
+To change only the timing, use `apple.motion.lineTransition.copyWith(...)`.
+
+The old style derived countdown spacing and color from its other fields.
+If you customized those fields, also set `countdown` to
+`apple.countdown.copyWith(spacing: lineSpacing, color: highlight.color ?? textStyle.color)`
+to keep the dots aligned and tinted as before.
+
 ### Preset fields in 5.0
 
 For a custom preset, keep `displayMode`, `countdown`,

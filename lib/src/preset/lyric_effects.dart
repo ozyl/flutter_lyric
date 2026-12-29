@@ -581,6 +581,23 @@ final class LyricLineMotion extends PresetValue {
       this.maxLag = 0})
       : assert(waveAmplitude >= 0 && waveAmplitude < double.infinity),
         assert(maxLag >= 0 && maxLag < double.infinity);
+
+  /// Changes row timing or travel without replacing the rest of the wave.
+  LyricLineMotion copyWith({
+    Duration? delay,
+    Duration? maxDelay,
+    Duration? waveDuration,
+    double? waveAmplitude,
+    double? maxLag,
+  }) =>
+      LyricLineMotion(
+        delay: delay ?? this.delay,
+        maxDelay: maxDelay ?? this.maxDelay,
+        waveDuration: waveDuration ?? this.waveDuration,
+        waveAmplitude: waveAmplitude ?? this.waveAmplitude,
+        maxLag: maxLag ?? this.maxLag,
+      );
+
   @override
   List<Object?> get values =>
       [delay, maxDelay, waveDuration, waveAmplitude, maxLag];
@@ -615,6 +632,27 @@ final class LyricWordEffects extends PresetValue {
         assert(floatAmplitude >= 0 && floatAmplitude < double.infinity);
   double get extent => lift + floatAmplitude;
   bool get enabled => lift > 0 || floatAmplitude > 0 || simulateTiming;
+
+  /// Adjusts lift, float or simulated timing independently.
+  LyricWordEffects copyWith({
+    double? lift,
+    Duration? liftDuration,
+    double? floatAmplitude,
+    Duration? floatPeriod,
+    Duration? floatStagger,
+    LyricFloatMode? floatMode,
+    bool? simulateTiming,
+  }) =>
+      LyricWordEffects(
+        lift: lift ?? this.lift,
+        liftDuration: liftDuration ?? this.liftDuration,
+        floatAmplitude: floatAmplitude ?? this.floatAmplitude,
+        floatPeriod: floatPeriod ?? this.floatPeriod,
+        floatStagger: floatStagger ?? this.floatStagger,
+        floatMode: floatMode ?? this.floatMode,
+        simulateTiming: simulateTiming ?? this.simulateTiming,
+      );
+
   @override
   List<Object?> get values => [
         lift,
@@ -635,6 +673,19 @@ final class LyricDistanceBlur extends PresetValue {
       {this.maxSigma = 0, this.sigmaPerLine = 1, this.whenBrowsing = true})
       : assert(maxSigma >= 0 && maxSigma < double.infinity),
         assert(sigmaPerLine >= 0 && sigmaPerLine < double.infinity);
+
+  /// Changes blur strength or whether it applies while browsing.
+  LyricDistanceBlur copyWith({
+    double? maxSigma,
+    double? sigmaPerLine,
+    bool? whenBrowsing,
+  }) =>
+      LyricDistanceBlur(
+        maxSigma: maxSigma ?? this.maxSigma,
+        sigmaPerLine: sigmaPerLine ?? this.sigmaPerLine,
+        whenBrowsing: whenBrowsing ?? this.whenBrowsing,
+      );
+
   @override
   List<Object?> get values => [maxSigma, sigmaPerLine, whenBrowsing];
 }

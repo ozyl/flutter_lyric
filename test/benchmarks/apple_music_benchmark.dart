@@ -15,7 +15,7 @@ void main() {
           initialPosition: Duration(seconds: count - 10));
       addTearDown(controller.dispose);
       await tester
-          .pumpWidget(host(controller, style: const AppleMusicLyricStyle()));
+          .pumpWidget(host(controller, preset: LyricPresets.appleMusic));
       await tester.pump(const Duration(seconds: 1));
       final s = session(tester);
       final originalLayout = s.layout;

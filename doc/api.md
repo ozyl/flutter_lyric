@@ -128,7 +128,7 @@ final lyricsOnly = base.copyWith(
 | 预设 | 文字与布局 | 高亮与动效 |
 | --- | --- | --- |
 | `LyricPresets.aurora`（极光，默认） | 居中，正文 23 / 当前句 28，主句锚点 50% | 薄荷绿至淡紫渐变，切句时平滑调整字号，550ms 滚动 |
-| `LyricPresets.appleMusic` | 起始侧对齐、固定折行、32px 主句、38% 锚点 | 错位、波浪、距离模糊、2px 上弹、±0.5px 悬浮 |
+| [`LyricPresets.appleMusic`](#apple-music-预设) | 起始侧对齐、固定折行、32px 主句、38% 锚点 | 错位、波浪、距离模糊、2px 上弹、±0.5px 悬浮 |
 | `LyricPresets.cinema`（银幕） | 仅当前条目，当前句 32 / 译文 14，译文间距 18 | 暖色逐字高亮，雾化对焦与交叉淡出；无滚动、无边缘淡出，默认不可交互 |
 
 所有预设面向深色背景，背景由应用提供，不包含 demo 的舞台装饰或播放器。旧的 `leading` / `centered` / `singleLine` 名称已移除。想跟随应用文字主题可以从 `const LyricPreset()` 开始，其构造器默认值保持不变。
@@ -615,54 +615,58 @@ final spl = LyricDocument.parse('[00:01]Hello\n[00:01]你好', parser: SplParser
 - TTML 按带时间戳的 `span` 在原文中的位置匹配词，即使前面有相同的未计时文字，也能定位到正确的词。嵌套的计时 `span` 各自保留时间，内层文字不会在外层重复计时，内层前后的正文沿用外层的时间。部分文字带词时间时，两种布局的高亮和渐隐都只作用于计时词。双样式布局按每种字号实际显示的宽度推进高亮。无论空格在 `span` 内还是两个 `span` 之间，自动换行处的行尾空白都不计入下一行。
 - 只提供 `begin` 时，两种布局都优先用紧邻的下一个词更晚的起点推算高亮时长。否则采用晚于该词起点的行尾。若行尾缺失或过早，尝试使用下一行的起点，跳过与当前行同时开始的行。仍无结束时间时，该词在起点立即完成高亮，渐隐区域移到文字之外。推算保留原始 `LyricWord.end`。从右向左的文字按阅读方向高亮，包括混排段落中的从右向左片段。
 
-## Apple Music-inspired view
+## Apple Music 预设
 
-`AppleMusicLyricView(controller:, style:, viewId:, onLineTap:, onSelectionChanged:, onFollowChanged:)` 是 `LyricView` 的便捷包装。推荐 `LyricView(preset: LyricPresets.appleMusic, controller: controller)`。style 通过 `toPreset()` 转换为分组预设。尺寸由外层布局提供，必须具有有限宽高；包装默认显式使用 `const AppleMusicLyricStyle()`，不继承 Scope。
+将 `LyricPresets.appleMusic` 传给 `LyricView` 即可启用。它与其他预设共用 `LyricController`、视图回调和选择控件。旧项目的自定义参数可按 [4.x 迁移表](migration.md#apple-music)调整。
 
-它复用 `LyricDocument`、解析器、`LyricController` 和回调 details 类型。普通视图与 Apple Music 视图可以使用同一个 controller；每个 viewId 在该 controller 内唯一，各自保存浏览、选中和动画状态。`resumeFollow` / `scrollToLine` 的 viewId 路由规则保持一致。
+```dart
+Widget appleLyrics(LyricController controller) => LyricView(
+  controller: controller,
+  preset: LyricPresets.appleMusic,
+);
+```
 
-### AppleMusicLyricStyle
+调整单个参数时，逐层调用 `copyWith` 可以保留其余设置。例如，下面的预设关闭悬浮和行间波浪，减弱距离模糊，同时保留逐字上弹、错位滚动和浏览时的清晰文字。
 
-配置不可变，具有值比较和 `copyWith`。`copyWith` 的 null 参数保留旧值；`clearResumeDelay`、`clearEmptyBuilder`、`clearSelectionBackgroundBuilder`、`clearSelectionForegroundBuilder` 清除对应可空值，同时设置与清除会抛出 `ArgumentError`。
+```dart
+const apple = LyricPresets.appleMusic;
+final subtle = apple.copyWith(
+  motion: apple.motion.copyWith(
+    wordEffects: apple.motion.wordEffects.copyWith(floatAmplitude: 0),
+    lineMotion: apple.motion.lineMotion.copyWith(waveAmplitude: 0),
+  ),
+  effects: apple.effects.copyWith(
+    distanceBlur: apple.effects.distanceBlur.copyWith(maxSigma: 2),
+  ),
+);
+```
 
-| 参数 | 默认值 / 含义 |
+### 默认配置
+
+| 预设字段 | 默认值和作用 |
 | --- | --- |
-| `textStyle` / `translationTextStyle` | 正文 32、w700；翻译 16、w500；浅色文字适合深色背景，分别与环境 DefaultTextStyle 合并 |
-| `textAlign` / `contentAlignment` | `start`，随文字方向解析；正文与翻译分别对齐 |
-| `padding` / `lineSpacing` / `translationSpacing` | 水平 24 / 24 / 8 逻辑像素 |
-| `activeAnchor` / `selectionAnchor` | 视口高度 38%，对准正文中心 |
-| `highlight` | 白色逐字高亮，尾部渐隐宽度 16；复用 `LyricHighlight` 的纯色、渐变和关闭配置 |
-| `edgeFade` | 顶部 10%、底部 15%；复用 `LyricEdgeFade` |
-| `inactiveScale` / `inactiveOpacity` | 0.92 / 0.45；比例分别限制为 (0, 1] 和 [0, 1] |
-| `maxBlurSigma` / `blurSigmaPerLine` | 4 / 1；与焦点相隔的行数决定模糊，设 maxBlurSigma 为 0 关闭 |
-| `blurWhenBrowsing` | false；默认在拖动、滚动和停留选择期间保持所有歌词及翻译清晰，恢复播放跟随后重新启用距离模糊；设为 true 可在浏览时保留模糊 |
-| `wordLift` / `wordPopDuration` | 唱到字词时用 900ms 上弹 2 个逻辑像素并保持，行失活时回到原位。高度或时长设为 0 可关闭上弹 |
-| `characterFloatAmplitude` | 围绕上弹后的位置上下浮动，默认幅度为 ±0.5 个逻辑像素。设为 0 可关闭悬浮并保留上弹 |
-| `characterFloatPeriod` | 悬空后的微动标称周期 6000ms，周期之间轻微变化，不会每轮落回原位；设 0 关闭 |
-| `characterFloatStagger` | 每个字素簇的浮动比前一个晚 40ms，跨词时延续同一波形 |
-| `characterFloatMode` | `LyricFloatMode.highlighted`；默认只悬浮高亮已到达的字符，随高亮进度柔和启用；`all` 让当前句全部文字悬浮，包括未高亮文字；对应统一预设的 `wordEffects.floatMode` |
-| `simulateWordTiming` | true；只为缺少真实 words 的行模拟时间 |
-| `lineAnimation` | 250ms，easeOutCubic；控制大小、透明度和模糊焦点过渡 |
-| `scrollAnimation` | 500ms，easeOutCubic；复用固定、按距离和自定义 resolver 的滚动配置；实际滚动距离超过一屏高度时直接定位，不使用滚动时长、行间延迟或波浪 |
-| `waveDelay` / `maxWaveDelay` | 每相隔一行延迟 35ms，最多 140ms |
-| `waveDuration` / `waveAmplitude` | 波浪持续 600ms、幅度 12；波浪为歌词行位移，不绘制圆形涟漪 |
-| `maxLineLag` | 错位跟随最多 64 逻辑像素，限制大跨度 seek 时的行间位移；设 0 关闭 |
-| `interactive` / `resumeOnTap` | true / true |
-| `selectionSnapMode` / `selectionSnapDelay` | none / 320ms；默认不将选中行自动吸附到锚点，可设为 afterScroll 或 onDragPause 开启 |
-| `resumeDelay` | 浏览停止 3 秒后恢复跟随；设 null 关闭自动恢复 |
-| `emptyBuilder` / selection builders | 默认 null；沿用 LyricSelectionDetails，几何坐标相对于当前 view，跟随动画更新 |
-
-距离和时长须非负、距离须有限。关闭全部位移动画可将 `lineAnimation.duration`、`scrollAnimation` 的时长和 `waveDuration` 设为零，并将 `wordLift`、`characterFloatAmplitude` 设为零。将 `inactiveScale` 设为 1 可取消大小差异。Word Pop 与 Character Float 的位移相加，参数独立控制。上弹完成后，抬升量在 `wordLift ± characterFloatAmplitude` 内变化（默认 1.5–2.5px）。`waveAmplitude` 等参数控制行切换或点击时的整行波浪。
+| `text.textStyle` / `text.translationTextStyle` | 正文 32、w700，译文 16、w500。浅色文字适合深色背景，分别与环境 `DefaultTextStyle` 合并 |
+| `layout.textAlign` / `layout.contentAlignment` | `start`，随文字方向解析，正文与译文分别对齐 |
+| `layout.padding` / `layout.lineSpacing` / `layout.translationSpacing` | 水平内边距 24，行间距 24，译文间距 8 逻辑像素 |
+| `layout.activeAnchor` / `layout.selectionAnchor` | 正文中心对准视口高度的 38% |
+| `effects.highlight` / `effects.edgeFade` | 白色逐字高亮，尾部渐隐宽度 16，视口顶部渐隐 10%、底部 15% |
+| `effects.distanceBlur` | 相隔一行增加 `sigmaPerLine: 1`，上限 `maxSigma: 4`，上限设为 0 可关闭。`whenBrowsing: false` 在浏览时解除模糊 |
+| `motion.lineTransition` | `LyricLineTransitions.appleMusic` 将非当前行缩至 92%，不透明度降至 45%。入场和退场均为 250 毫秒，曲线为 `easeOutCubic` |
+| `motion.scrollAnimation` / `motion.jumpScrollThreshold` | 500 毫秒，`easeOutCubic`。滚动距离超过一屏时直接定位，清除旧的行间错位 |
+| `motion.lineMotion` | 每行延迟 `delay` 35 毫秒，`maxDelay` 140 毫秒，最大错位 `maxLag` 64 逻辑像素。整行波浪持续 `waveDuration` 600 毫秒，`waveAmplitude` 为 12 |
+| `motion.wordEffects.lift` / `liftDuration` | 每个字词在 900 毫秒内上弹 2 逻辑像素并保持。高度或时长设为 0 可关闭上弹 |
+| `motion.wordEffects.floatAmplitude` / `floatPeriod` / `floatStagger` | 围绕上弹位置上下浮动 ±0.5 逻辑像素，周期约 6000 毫秒，相邻字素簇错开 40 毫秒。振幅或周期设为 0 可关闭悬浮 |
+| `motion.wordEffects.floatMode` / `simulateTiming` | `LyricFloatMode.highlighted` 只让高亮已到达的字符悬浮。`simulateTiming: true` 为缺少逐字时间的行模拟时间 |
+| `interaction.interactive` / `interaction.resumeOnTap` | 均为 `true` |
+| `interaction.selectionSnapMode` / `interaction.selectionSnapDelay` | `none`，默认关闭吸附。延迟为 320 毫秒，可选 `afterScroll` 或 `onDragPause` 开启吸附 |
+| `interaction.resumeDelay` | 浏览停止 3 秒后恢复跟随。用 `apple.interaction.copyWith(clearResumeDelay: true)` 关闭自动恢复 |
 
 ### 时间与绘制行为
 
-- 真实 `LyricWord` 时间优先，按原始时间片段逐步高亮。Word Pop 在 word.start 开始、经过 wordPopDuration 上升到 wordLift 并保持，不随长音持续时间拉长，也不会在上升结束后回落。它由播放时间驱动，暂停时保持进度，seek 后直接采样目标位置，不补播跳过的上弹。词缺少 `end` 时，优先采用下一个词的 `start`。末词使用行结束时间或下一条更晚的行起点，仍无结束时间时瞬时完成高亮。
-- Character Float 使用视图自己的动画时钟，播放暂停时仍保持已高亮字符的呼吸感，不修改播放位置。悬浮波形以 0 为中心，在 Word Pop 位置上叠加正负偏移，不承担抬升高度。相邻字符采样同一条连续传播的柔和波形，周期之间带有轻微变化；默认 `highlighted` 模式按每个字素的实际高亮边界（含尾部渐隐、换行及 RTL 方向）柔和启用悬浮，未高亮字符保持无悬浮位移。关闭高亮会停止默认模式的悬浮；`all` 模式可保留原先全句悬浮。没有逐字时间且未模拟时整句高亮并悬浮，没有上弹时围绕原始基线漂浮。行失活时两种位移随 activity 回到原位。隐藏、减少动态效果、无可悬浮字符或激活行移出绘制范围时停止时钟。widget 测试应使用有界 `pump`，或关闭悬浮后再 `pumpAndSettle`。
-- 普通 LRC 按 Unicode 字素簇均分时间，保留 emoji 和组合字符。行结束时间优先取有效 `line.end`，其次取下一条严格更晚的开始时间；未知结束时间的行整行高亮。模拟仅为视觉近似，不修改 controller.document。
-- 所有行按正文和翻译的完整尺寸测量，上方预留两种效果叠加的空间，下方预留悬浮向下偏移的空间。非当前行通过缩放绘制变小，换行和行占位不会随动画改变；翻译跟随整行过渡，不逐字上弹或悬浮。字符分片保留完整字素簇和原段落排版，字符坐标仅在需要时计算并缓存。
-- 跟随模式以播放行为模糊焦点，浏览模式默认保持清晰；设为 `blurWhenBrowsing: true` 后，浏览时以选中行为模糊焦点。统一预设对应 `distanceBlur.whenBrowsing`，Apple Music 默认也为 false。只绘制可见行及有限的动画余量；模糊图层局限于对应行，字词坐标和文字遮罩按需缓存。
-- 点击使用动画后的行位置命中，回调中的 seekPosition 已扣除文档与 controller 偏移，并限制为非负。调用方负责播放器 seek；组件自身不抢先修改播放位置。
-- 手动拖动会接管正在进行的滚动；连续 seek 从当前视觉位置重新定向。播放跳转、`scrollToLine` 或恢复跟随时，若目标距离当前滚动位置超过一屏高度，则直接定位并清除旧的行间错位残留；一屏以内保留滚动动画。切换文档、controller 或 viewId 会清理旧浏览状态与动画；旧 selection builder 回调失效。
-- `TickerMode` 关闭时停止视图动画与采样资格；系统 `MediaQuery.disableAnimations` 打开时取消位移与缩放过渡，仍按播放器时间高亮。
+- 逐字上弹由播放时间驱动，从 `LyricWord.start` 开始，持续时间与词长无关。暂停时保持进度，跳转后直接采样目标位置。对于普通 LRC，视图按 Unicode 字素簇均分时间，保留 emoji 和组合字符。结束时间优先取有效行尾，其次取下一条严格更晚的行起点。未知结束时间的行整行高亮。模拟时间不会写入 `controller.document`。
+- 悬浮由视图时钟驱动，暂停播放时仍可继续。相邻字符沿同一波形起伏，跨词时保持连续。关闭高亮会停止默认模式的悬浮。设为 `LyricFloatMode.all` 可让全句悬浮。上弹完成后，两种位移相加，默认抬升量为 1.5 至 2.5 逻辑像素。行失活时两种位移都回到原位。
+- 固定布局按正文和译文的完整尺寸测量，预留上弹与悬浮空间。缩放不改变折行和行占位。译文跟随整行过渡，逐字效果只作用于正文。模糊图层局限于对应行，字词坐标和文字遮罩按需缓存。开启 `effects.distanceBlur.whenBrowsing` 后，浏览时以选中行为模糊焦点。
+- 点击按动画中的行位置命中，回调中的 `seekPosition` 已扣除文档与控制器偏移，并限制为非负。应用负责播放器跳转。手动拖动会接管当前滚动，连续跳转时从当前视觉位置重新定向。
+- 关闭 `TickerMode`、开启系统「减少动态效果」、没有可悬浮字符或当前行移出绘制范围时，悬浮时钟停止。Widget 测试可用限定时长的 `pump`，或先关闭悬浮再调用 `pumpAndSettle`。
 
-背景、封面和播放控制由宿主提供。Studio 通过同一预设列表与动效面板展示所有风格；舞台的时间模式菜单可切换原始逐字和普通 LRC。普通 LRC 预览复用播放器时间、移除逐字和行结束时间，以下一行推断时长，不修改原始文档。
+背景、封面和播放控制由应用提供。Studio 的时间模式菜单可在原始逐字时间和普通 LRC 间切换。普通 LRC 预览复用播放器时间，移除逐字和行结束时间，用下一行推断时长，保留原始文档。

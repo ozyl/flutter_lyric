@@ -116,12 +116,14 @@ The library includes three presets. The default is `LyricPresets.aurora`. All us
 | Preset | Appearance and motion |
 | --- | --- |
 | `LyricPresets.aurora` | Centered lyrics with a mint-to-lilac gradient highlight and a subtle size change on each new line |
-| `LyricPresets.appleMusic` | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
+| [`LyricPresets.appleMusic`](doc/api.md#apple-music-预设) | Staggered scrolling and a gentle lift on each word. Blur clears while browsing. |
 | `LyricPresets.cinema` | Crossfades between lines, showing only the current line and its translation. Interaction is off by default. |
 
 [Lyric Studio](example/README.md) includes [17 additional styles](example/lib/demo_presets.dart) for a total of 20 styles and [18 line transitions](doc/api.md#独立切句预设). **Copy config** exports a built-in preset by name with any edits, or a standalone `LyricPreset` constructor for an example style. Your app supplies the background.
 
 For Moss, Cascade, Pulse, Drift or Mist, you can also copy [example_presets.dart](example/lib/example_presets.dart) into your app. See [preset migration](doc/migration.md#built-in-presets) to upgrade an older style or restore Aurora’s curved transition.
+
+If you used `AppleMusicLyricView`, switch to `LyricView(controller: controller, preset: LyricPresets.appleMusic)`. The [Apple Music migration guide](doc/migration.md#apple-music) maps custom `AppleMusicLyricStyle` options to the new groups.
 
 In 5.0, presets group text, layout, motion, visual effects and interaction settings. Use `effects` for [spatial motion and curved lists](doc/api.md#3d-变换). See the [field mapping](doc/migration.md#preset-fields-in-50) when upgrading.
 

@@ -57,12 +57,13 @@ void main() {
             ]),
             initialPosition: const Duration(seconds: 2));
         addTearDown(controller.dispose);
-        final style = quiet.copyWith(
-            inactiveScale: 1,
-            textStyle:
-                TextStyle(fontFamily: 'Ahem', fontSize: 27.5, color: base),
-            highlight: const LyricHighlight.solid(highlight));
-        await tester.pumpWidget(host(controller, style: style));
+        final preset = unscaled.copyWith(
+            text: unscaled.text.copyWith(
+                textStyle:
+                    TextStyle(fontFamily: 'Ahem', fontSize: 27.5, color: base)),
+            effects: unscaled.effects
+                .copyWith(highlight: const LyricHighlight.solid(highlight)));
+        await tester.pumpWidget(host(controller, preset: preset));
         await tester.pumpAndSettle();
         final s = session(tester);
         final actual = await pixels(tester, (c) => s.painter!.paint(c, s.size));
@@ -70,8 +71,8 @@ void main() {
             textDirection: TextDirection.ltr,
             text: TextSpan(
                 text: content,
-                style:
-                    style.textStyle.copyWith(color: const Color(0xFFFFFFFF))))
+                style: preset.text.textStyle
+                    .copyWith(color: const Color(0xFFFFFFFF))))
           ..layout(maxWidth: 352);
         addTearDown(referencePainter.dispose);
         final expected = await pixels(tester, (c) {
@@ -118,14 +119,16 @@ void main() {
       ]),
     ]));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        wordLift: 8,
-        wordPopDuration: const Duration(milliseconds: 500),
-        inactiveScale: 1,
-        highlight: const LyricHighlight.none(),
-        textStyle: const TextStyle(
-            fontFamily: 'Ahem', fontSize: 24, color: Color(0xFFFFFFFF)));
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = unscaled.copyWith(
+        effects:
+            unscaled.effects.copyWith(highlight: const LyricHighlight.none()),
+        text: unscaled.text.copyWith(
+            textStyle: const TextStyle(
+                fontFamily: 'Ahem', fontSize: 24, color: Color(0xFFFFFFFF))),
+        motion: unscaled.motion.copyWith(
+            wordEffects: unscaled.motion.wordEffects.copyWith(
+                lift: 8, liftDuration: const Duration(milliseconds: 500))));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     final s = session(tester);
     final before = await pixels(tester, (c) => s.painter!.paint(c, s.size));
@@ -161,17 +164,20 @@ void main() {
       ]),
     ]));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        wordLift: 8,
-        wordPopDuration: const Duration(milliseconds: 500),
-        characterFloatAmplitude: 5.2,
-        characterFloatMode: LyricFloatMode.all,
-        characterFloatStagger: const Duration(milliseconds: 400),
-        inactiveScale: 1,
-        highlight: const LyricHighlight.none(),
-        textStyle: const TextStyle(
-            fontFamily: 'Ahem', fontSize: 24, color: Color(0xFFFFFFFF)));
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = unscaled.copyWith(
+        effects:
+            unscaled.effects.copyWith(highlight: const LyricHighlight.none()),
+        text: unscaled.text.copyWith(
+            textStyle: const TextStyle(
+                fontFamily: 'Ahem', fontSize: 24, color: Color(0xFFFFFFFF))),
+        motion: unscaled.motion.copyWith(
+            wordEffects: unscaled.motion.wordEffects.copyWith(
+                lift: 8,
+                liftDuration: const Duration(milliseconds: 500),
+                floatAmplitude: 5.2,
+                floatMode: LyricFloatMode.all,
+                floatStagger: const Duration(milliseconds: 400))));
+    await tester.pumpWidget(host(controller, preset: preset));
     final s = session(tester);
     final before = await pixels(tester, (c) => s.painter!.paint(c, s.size));
     await tester.pump(const Duration(milliseconds: 1600));
@@ -197,17 +203,18 @@ void main() {
     // Once Pop finishes, its height remains the center of the float range.
     final afterPop = await pixels(tester, (c) => s.painter!.paint(c, s.size));
     expect(afterPop, combined);
+    final words = preset.motion.wordEffects;
     for (var cycle = 0; cycle < 3; cycle++) {
-      await tester.pump(style.characterFloatPeriod);
+      await tester.pump(words.floatPeriod);
       final held = await pixels(tester, (c) => s.painter!.paint(c, s.size));
       for (var i = 0; i < 4; i++) {
         final lift = centerY(before, 24 + i * 24, 48 + i * 24) -
             centerY(held, 24 + i * 24, 48 + i * 24);
         expect(
             lift,
-            inInclusiveRange(style.wordLift - style.characterFloatAmplitude,
-                style.wordLift + style.characterFloatAmplitude));
-        expect(lift, closeTo(style.wordLift + s.characterFloatLift(0, i), .07));
+            inInclusiveRange(words.lift - words.floatAmplitude,
+                words.lift + words.floatAmplitude));
+        expect(lift, closeTo(words.lift + s.characterFloatLift(0, i), .07));
       }
     }
     await tester.pumpWidget(const SizedBox.shrink());
@@ -222,17 +229,18 @@ void main() {
         LyricLine(start: Duration.zero, text: 'AAAA AAAA AAAA AAAA AAAA'),
       ]));
       addTearDown(controller.dispose);
-      final style = quiet.copyWith(
-          characterFloatAmplitude: 3,
-          simulateWordTiming: false,
-          inactiveScale: 1,
-          textStyle: const TextStyle(
-              fontFamily: 'Ahem',
-              fontSize: 24,
-              height: 1.25,
-              color: Color(0x00000000)));
+      final preset = unscaled.copyWith(
+          text: unscaled.text.copyWith(
+              textStyle: const TextStyle(
+                  fontFamily: 'Ahem',
+                  fontSize: 24,
+                  height: 1.25,
+                  color: Color(0x00000000))),
+          motion: unscaled.motion.copyWith(
+              wordEffects: unscaled.motion.wordEffects
+                  .copyWith(floatAmplitude: 3, simulateTiming: false)));
       await tester
-          .pumpWidget(host(controller, style: style, direction: direction));
+          .pumpWidget(host(controller, preset: preset, direction: direction));
       final s = session(tester);
       expect(s.layout!.lines.single.segments, isEmpty);
       expect(s.layout!.lines.single.text.computeLineMetrics().length,
@@ -260,13 +268,14 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines());
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        inactiveScale: 1,
-        inactiveOpacity: 1,
-        maxBlurSigma: 4,
-        blurSigmaPerLine: 4,
-        highlight: const LyricHighlight.none());
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        motion: quiet.motion
+            .copyWith(lineTransition: const LyricLineTransition.none()),
+        effects: quiet.effects.copyWith(
+            highlight: const LyricHighlight.none(),
+            distanceBlur: quiet.effects.distanceBlur
+                .copyWith(maxSigma: 4, sigmaPerLine: 4)));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     final s = session(tester);
     final layout = s.layout!;
@@ -298,13 +307,16 @@ void main() {
     expect(s.dragging, true);
     await expectBlur(false);
 
-    await tester.pumpWidget(
-        host(controller, style: style.copyWith(blurWhenBrowsing: true)));
+    await tester.pumpWidget(host(controller,
+        preset: preset.copyWith(
+            effects: preset.effects.copyWith(
+                distanceBlur: preset.effects.distanceBlur
+                    .copyWith(whenBrowsing: true)))));
     expect(s.layout, same(layout));
     expect(s.dragging, true);
     await expectBlur(true);
 
-    await tester.pumpWidget(host(controller, style: style));
+    await tester.pumpWidget(host(controller, preset: preset));
     expect(s.layout, same(layout));
     expect(s.dragging, true);
     await expectBlur(false);
@@ -328,18 +340,22 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines(count: 3));
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        inactiveScale: 1,
-        inactiveOpacity: 1,
-        highlight: const LyricHighlight.none());
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        motion: quiet.motion
+            .copyWith(lineTransition: const LyricLineTransition.none()),
+        effects:
+            quiet.effects.copyWith(highlight: const LyricHighlight.none()));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     var s = session(tester);
     final crisp = await pixels(tester, (c) => s.painter!.paint(c, s.size));
     final firstRect = s.lineRect(0);
     final secondRect = s.lineRect(1);
     await tester.pumpWidget(host(controller,
-        style: style.copyWith(maxBlurSigma: 4, blurSigmaPerLine: 4)));
+        preset: preset.copyWith(
+            effects: preset.effects.copyWith(
+                distanceBlur: preset.effects.distanceBlur
+                    .copyWith(maxSigma: 4, sigmaPerLine: 4)))));
     await tester.pumpAndSettle();
     s = session(tester);
     final blurred = await pixels(tester, (c) => s.painter!.paint(c, s.size));

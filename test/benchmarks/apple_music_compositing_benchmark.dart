@@ -40,8 +40,7 @@ void main() {
               height: 360,
               child: RepaintBoundary(
                   key: key,
-                  child:
-                      host(controller, style: const AppleMusicLyricStyle())))));
+                  child: host(controller, preset: LyricPresets.appleMusic)))));
       await tester.pump(const Duration(seconds: 1));
       final s = session(tester);
       final canvas = LayerCountingCanvas();

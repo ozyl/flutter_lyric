@@ -9,26 +9,48 @@ import 'apple_music_test_support.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('style has independent value semantics and nullable clearing', () {
-    const original = AppleMusicLyricStyle();
-    expect(original, original.copyWith());
-    expect(original.hashCode, original.copyWith().hashCode);
-    expect(original.blurWhenBrowsing, false);
-    final blurredBrowsing = original.copyWith(blurWhenBrowsing: true);
-    expect(blurredBrowsing, isNot(original));
-    expect(blurredBrowsing.copyWith().blurWhenBrowsing, true);
-    expect(blurredBrowsing.copyWith(blurWhenBrowsing: false), original);
-    expect(original.copyWith(wordLift: 0), isNot(original));
-    expect(original.copyWith(wordPopDuration: Duration.zero), isNot(original));
-    expect(original.copyWith(characterFloatAmplitude: 0), isNot(original));
-    expect(original.copyWith(characterFloatPeriod: Duration.zero),
-        isNot(original));
-    expect(original.copyWith(characterFloatStagger: Duration.zero),
-        isNot(original));
-    expect(original.copyWith(clearResumeDelay: true).resumeDelay, isNull);
+  test('Apple Music motion and blur can be edited independently', () {
+    const original = LyricPresets.appleMusic;
+    final blur = original.effects.distanceBlur;
+    final lines = original.motion.lineMotion;
+    final words = original.motion.wordEffects;
+    expect(blur.whenBrowsing, isFalse);
     expect(
-        () => original.copyWith(
-            clearResumeDelay: true, resumeDelay: Duration.zero),
+        blur.copyWith(whenBrowsing: true).copyWith(whenBrowsing: false), blur);
+    expect(blur.copyWith(maxSigma: 0, sigmaPerLine: 1, whenBrowsing: true),
+        const LyricDistanceBlur());
+    expect(
+        lines.copyWith(
+            delay: Duration.zero,
+            maxDelay: Duration.zero,
+            waveDuration: Duration.zero,
+            waveAmplitude: 0,
+            maxLag: 0),
+        const LyricLineMotion());
+    expect(
+        words.copyWith(
+            lift: 0,
+            floatAmplitude: 0,
+            floatStagger: const Duration(milliseconds: 180),
+            simulateTiming: false),
+        const LyricWordEffects());
+    final edited = original.copyWith(
+      motion: original.motion.copyWith(wordEffects: words.copyWith(lift: 0)),
+      effects: original.effects
+          .copyWith(distanceBlur: blur.copyWith(whenBrowsing: true)),
+    );
+    expect(edited, isNot(original));
+    expect(edited.motion.wordEffects.floatStagger, words.floatStagger);
+    expect(edited.motion.lineMotion, lines);
+    expect(edited.effects.distanceBlur.whenBrowsing, isTrue);
+    expect(edited.effects.distanceBlur.maxSigma, blur.maxSigma);
+    expect(edited.copyWith(motion: original.motion, effects: original.effects),
+        original);
+    expect(original.interaction.copyWith(clearResumeDelay: true).resumeDelay,
+        isNull);
+    expect(
+        () => original.interaction
+            .copyWith(clearResumeDelay: true, resumeDelay: Duration.zero),
         throwsArgumentError);
   });
 
@@ -71,8 +93,13 @@ void main() {
           text: 'CD'),
     ]);
     final layout = appleLayout(doc, quiet, 200);
-    final disabled =
-        appleLayout(doc, quiet.copyWith(simulateWordTiming: false), 200);
+    final disabled = appleLayout(
+        doc,
+        quiet.copyWith(
+            motion: quiet.motion.copyWith(
+                wordEffects:
+                    quiet.motion.wordEffects.copyWith(simulateTiming: false))),
+        200);
     addTearDown(layout.dispose);
     addTearDown(disabled.dispose);
     expect(
@@ -94,7 +121,7 @@ void main() {
         child: host(controller, id: 'apple', compare: true)));
     await tester.pumpAndSettle();
     expect(controller.attachedViewIds, containsAll(['apple', 'ordinary']));
-    expect(session(tester).preset, quiet.toPreset());
+    expect(session(tester).preset, quiet);
     await controller.scrollToLine(4, viewId: 'apple', animate: false);
     await tester.pumpAndSettle();
     expect(session(tester).following, false);
@@ -119,8 +146,11 @@ void main() {
         timeOffset: const Duration(milliseconds: 200));
     addTearDown(controller.dispose);
     final taps = <LyricLineDetails>[];
-    final style = quiet.copyWith(waveAmplitude: 12, wordLift: 4);
-    await tester.pumpWidget(host(controller, style: style, onTap: taps.add));
+    final preset = quiet.copyWith(
+        motion: quiet.motion.copyWith(
+            lineMotion: quiet.motion.lineMotion.copyWith(waveAmplitude: 12),
+            wordEffects: quiet.motion.wordEffects.copyWith(lift: 4)));
+    await tester.pumpWidget(host(controller, preset: preset, onTap: taps.add));
     await tester.pumpAndSettle();
     final s = session(tester);
     final origin = tester.getTopLeft(find.byType(LyricViewport));
@@ -137,11 +167,12 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines());
     addTearDown(controller.dispose);
-    final style = quiet.copyWith(
-        inactiveScale: .8,
-        lineAnimation: const LyricAnimation(
-            duration: Duration(milliseconds: 250), curve: Curves.linear));
-    await tester.pumpWidget(host(controller, style: style));
+    final preset = quiet.copyWith(
+        motion: quiet.motion.copyWith(
+            lineTransition: const LyricLineTransition.effects(
+                [LyricLineEffect.scale(.8), LyricLineEffect.fade(.45)],
+                enterCurve: Curves.linear, exitCurve: Curves.linear)));
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     final s = session(tester);
     final layout = s.layout;
@@ -168,11 +199,14 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines());
     addTearDown(controller.dispose);
-    const style = AppleMusicLyricStyle(
-        characterFloatAmplitude: 0,
-        resumeDelay: Duration(milliseconds: 500),
-        selectionSnapMode: LyricSelectionSnapMode.none);
-    await tester.pumpWidget(host(controller, style: style));
+    const base = LyricPresets.appleMusic;
+    final preset = base.copyWith(
+      motion: base.motion.copyWith(
+          wordEffects: base.motion.wordEffects.copyWith(floatAmplitude: 0)),
+      interaction: base.interaction
+          .copyWith(resumeDelay: const Duration(milliseconds: 500)),
+    );
+    await tester.pumpWidget(host(controller, preset: preset));
     await tester.pumpAndSettle();
     controller.setPosition(const Duration(seconds: 1));
     await tester.pump();
@@ -200,7 +234,7 @@ void main() {
     addTearDown(controller.dispose);
     addTearDown(other.dispose);
     await tester.pumpWidget(
-        host(controller, style: const AppleMusicLyricStyle(), reduced: true));
+        host(controller, preset: LyricPresets.appleMusic, reduced: true));
     await tester.pumpAndSettle();
     controller.setPosition(const Duration(seconds: 10));
     await tester.pump();
@@ -210,7 +244,7 @@ void main() {
     await tester.pumpAndSettle();
     await future;
     await tester.pumpWidget(
-        host(controller, style: const AppleMusicLyricStyle(), enabled: false));
+        host(controller, preset: LyricPresets.appleMusic, enabled: false));
     await tester.pump();
     await tester.pumpWidget(host(other));
     await tester.pumpAndSettle();
@@ -229,8 +263,7 @@ void main() {
         document: support.lines(count: 5000),
         initialPosition: const Duration(seconds: 4900));
     addTearDown(controller.dispose);
-    await tester
-        .pumpWidget(host(controller, style: const AppleMusicLyricStyle()));
+    await tester.pumpWidget(host(controller, preset: LyricPresets.appleMusic));
     await tester.pump(const Duration(seconds: 1));
     final s = session(tester);
     final layout = s.layout!;
@@ -270,7 +303,7 @@ void main() {
         s.layout!.lines.first.text.computeLineMetrics().length, greaterThan(1));
     controller.setPosition(const Duration(seconds: 1));
     await tester.pumpAndSettle();
-    expect(s.layout!.offsetFor(0, quiet.activeAnchor, s.size.height),
+    expect(s.layout!.offsetFor(0, quiet.layout.activeAnchor, s.size.height),
         closeTo(s.scrollY, .01));
     final oldLayout = s.layout;
     await tester.pumpWidget(host(controller, direction: TextDirection.rtl));
@@ -280,7 +313,7 @@ void main() {
     expect(s.layout!.style.direction, TextDirection.rtl);
     controller.setPosition(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    expect(s.layout!.offsetFor(1, quiet.activeAnchor, s.size.height),
+    expect(s.layout!.offsetFor(1, quiet.layout.activeAnchor, s.size.height),
         closeTo(s.scrollY, .01));
     controller.setPosition(Duration.zero);
     await tester.pumpAndSettle();
@@ -297,14 +330,14 @@ void main() {
     LyricSelectionDetails? details;
     final taps = <LyricLineDetails>[];
     final selected = <LyricLineDetails?>[];
-    final style = quiet.copyWith(
+    final preset = quiet.copyWith(
         emptyBuilder: (_) => const Text('empty'),
         selectionForegroundBuilder: (_, value) {
           details = value;
           return const SizedBox.shrink();
         });
     await tester.pumpWidget(host(controller,
-        style: style, onTap: taps.add, onSelection: selected.add));
+        preset: preset, onTap: taps.add, onSelection: selected.add));
     await tester.pumpAndSettle();
     await controller.scrollToLine(3, animate: false);
     await tester.pumpAndSettle();
@@ -332,8 +365,7 @@ void main() {
       (tester) async {
     final controller = LyricController(document: support.lines());
     addTearDown(controller.dispose);
-    await tester
-        .pumpWidget(host(controller, style: const AppleMusicLyricStyle()));
+    await tester.pumpWidget(host(controller, preset: LyricPresets.appleMusic));
     await tester.pump(const Duration(seconds: 1));
     final moving = controller.scrollToLine(2);
     await tester.pump();

@@ -116,12 +116,14 @@ LyricView(
 | 预设 | 显示效果 |
 | --- | --- |
 | `LyricPresets.aurora` · 极光 | 居中排版，逐字高亮从薄荷绿过渡到淡紫色，切句时平滑调整字号 |
-| `LyricPresets.appleMusic` · Apple Music | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
+| [`LyricPresets.appleMusic` · Apple Music](doc/api.md#apple-music-预设) | 歌词逐行错开滚动，唱到的字轻轻上浮，滑动浏览时解除模糊 |
 | `LyricPresets.cinema` · 银幕 | 只显示当前句和译文，切句时交叉淡入淡出，默认关闭交互 |
 
 [Lyric Studio](example/README.md) 还提供 [17 种示例样式](example/lib/demo_presets.dart)，共可预览 20 种样式和 [18 种切句动画](doc/api.md#独立切句预设)。点击「复制配置」，内置预设会导出预设名称和修改项，示例样式会导出可直接使用的 `LyricPreset` 构造代码。背景由应用提供。
 
 使用苔原、瀑布、跃动、浮游或雾光时，也可以直接将 [example_presets.dart](example/lib/example_presets.dart) 复制到自己的项目中。升级旧版样式或恢复极光的弧线切句，见[预设迁移指南](doc/migration.md#built-in-presets)。
+
+原先使用 `AppleMusicLyricView` 的项目，请改用 `LyricView(controller: controller, preset: LyricPresets.appleMusic)`。自定义的 `AppleMusicLyricStyle` 参数可按 [Apple Music 迁移表](doc/migration.md#apple-music)移到对应分组。
 
 5.0 将预设分为文字、布局、动效、视觉效果和交互五组。用 `effects` 配置[空间运镜和曲面效果](doc/api.md#3d-变换)。升级已有项目可参考[字段迁移表](doc/migration.md#preset-fields-in-50)。
 
