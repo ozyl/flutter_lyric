@@ -338,7 +338,8 @@ void main() {
             LyricController(document: document, initialPosition: seconds(6));
         addTearDown(controller.dispose);
         final preset = quietPreset.copyWith(
-          countdown: config.copyWith(breathDuration: Duration.zero),
+          countdown: config.copyWith(
+              breathDuration: Duration.zero, showDotsInActiveLine: true),
           displayMode: mode,
           layout: quietPreset.layout.copyWith(layoutMode: layoutMode),
         );
@@ -357,21 +358,24 @@ void main() {
         expect(state.countdownFrame!.nextIndex, 2);
         expect(state.countdownFrame!.isIntro, isTrue);
         expect(state.countdownFrame!.remaining, seconds(3));
-        expect(state.countdownFrame!.rect.center.dy, closeTo(120, .01));
         expect(controller.activeLineIndex, 1);
+        expect(state.semanticIndex, 2);
+        expect(state.activity(2), 0);
+        expect(state.focus, 2);
+        expect(state.countdownFrame!.rect.bottom + config.spacing,
+            closeTo(state.lineRect(2).top, .01));
         if (mode == LyricDisplayMode.scrollable) {
-          expect(state.countdownFrame!.rect.bottom,
-              lessThan(state.lineRect(2).top));
+          expect(state.countdownFrame!.rect.center.dy, closeTo(120, .01));
         } else {
-          expect(state.visibleIndices, isEmpty);
+          expect(state.visibleIndices, [2]);
+          expect(state.lineRect(2).center.dy, closeTo(120, .01));
         }
         controller.setPosition(seconds(10));
         await tester.pumpAndSettle();
         expect(session(tester).hasCountdown, isFalse);
         expect(controller.activeLineIndex, 2);
-        if (mode == LyricDisplayMode.scrollable) {
-          expect(state.lineRect(2).center.dy, closeTo(120, .01));
-        }
+        expect(state.lineRect(2).center.dy, closeTo(120, .01));
+        expect(state.activity(2), 1);
         controller.setPosition(seconds(8));
         await tester.pumpAndSettle();
         expect(state.countdownFrame!.remaining, seconds(2));

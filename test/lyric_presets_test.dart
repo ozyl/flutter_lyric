@@ -111,10 +111,21 @@ void main() {
     'Apple Music': LyricPresets.appleMusic,
   }.entries) {
     final preset = entry.value;
-    test('${entry.key} enables dots adapted to its spacing and accent', () {
+    test('${entry.key} adapts countdown dots to the display mode', () {
       expect(preset.countdown.enabled, isTrue);
+      expect(preset.showsCountdownDots,
+          preset.displayMode == LyricDisplayMode.scrollable);
+      expect(preset.countdown.direction, LyricCountdownDirection.rightToLeft);
+      expect(preset.countdown.breathDuration, greaterThan(Duration.zero));
       expect(preset.countdown.color, isNotNull);
       expect(preset.countdown.spacing, preset.layout.lineSpacing);
+      final single = preset.copyWith(displayMode: LyricDisplayMode.activeLine);
+      expect(single.showsCountdownDots, isFalse);
+      expect(
+          single
+              .copyWith(displayMode: LyricDisplayMode.scrollable)
+              .showsCountdownDots,
+          isTrue);
     });
     testWidgets('${entry.key} wraps and follows on resize', (tester) async {
       final controller = LyricController()

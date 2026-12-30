@@ -16,34 +16,68 @@ void main() {
       final document = (await tester.runAsync(beyondTheMirror.loadLyrics))!;
       final controller = LyricController(document: document);
       addTearDown(controller.dispose);
+      final countdown = spatialPreset.countdown.copyWith(
+        showDotsInActiveLine: true,
+      );
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: LyricView(controller: controller, preset: spatialPreset),
+          child: LyricView(
+            controller: controller,
+            preset: spatialPreset.copyWith(countdown: countdown),
+          ),
         ),
       );
-      final session = tester
-          .renderObject<RenderLyricViewport>(find.byType(LyricViewport))
-          .session;
+      final view = find.byType(LyricViewport);
+      final session = tester.renderObject<RenderLyricViewport>(view).session;
       final viewport = Offset.zero & session.size;
       Future<Rect> seek(Duration time) async {
         controller.setPosition(time - document.offset);
         await tester.pump();
-        return session.cameraTextBounds(session.activeIndex);
+        return session.cameraTextBounds(session.displayIndex);
       }
 
       final start = document.vocalStart!;
-      controller.setPosition(start - const Duration(milliseconds: 1));
-      await tester.pump();
-      expect(session.hasCountdown, isTrue);
-      final next = session.countdownNextIndex!;
-      expect(document.lines[next].start, start);
-      expect(session.visibleIndices, [next]);
-      final preview = session.cameraTextBounds(next);
-      expect(viewport.overlaps(preview), isTrue);
+      expect(controller.activeLineIndex, isNull);
+      expect(session.countdownNextIndex, 0);
+      expect(session.visibleIndices, [0]);
+      expect(session.activity(0), 0);
+      expect(viewport.overlaps(session.cameraTextBounds(0)), isTrue);
+      expect(view, isNot(paints..circle()));
+      expect(session.countdownFrame, isNull);
+      final layout = session.layout;
+
+      void paintDots(Canvas canvas) =>
+          session.countdownPainter!.paint(canvas, viewport);
+      await seek(const Duration(milliseconds: 1));
+      expect(paintDots, paintsExactlyCountTimes(#drawCircle, 3));
+
+      // Sample the last gentle pulse and the stronger pulse before fading.
+      final fade = start - const Duration(seconds: 3);
+      final lit = countdown.color!;
+      await seek(fade - const Duration(milliseconds: 2800));
+      expect(paintDots, paints..circle(color: lit.withValues(alpha: .86)));
+      await seek(fade - const Duration(milliseconds: 800));
+      expect(paintDots, paints..circle(color: lit.withValues(alpha: .65)));
+      await seek(fade);
+      expect(paintDots, paints..circle(color: lit));
+      expect(session.countdownFrame!.dotProgress, 0);
+      await seek(fade + const Duration(seconds: 1));
+      final x = session.countdownFrame!.rect.center.dx;
+      final step = countdown.dotSize + countdown.dotSpacing;
+      expect(
+        paintDots,
+        paints
+          ..circle(x: x + step, color: lit.withValues(alpha: .2))
+          ..circle(x: x, color: lit)
+          ..circle(x: x - step, color: lit),
+      );
+      final preview = await seek(start - const Duration(milliseconds: 1));
+      expect(session.countdownFrame!.dotProgress, greaterThan(.99));
       final entering = await seek(start);
       expect(controller.activeLine!.start, start);
       expect(session.hasCountdown, isFalse);
+      expect(session.layout, same(layout));
       expect(entering, rectMoreOrLessEquals(preview, epsilon: 1));
       final settled = await seek(start + const Duration(milliseconds: 500));
       expect(settled.intersect(viewport), settled);
@@ -55,6 +89,9 @@ void main() {
       expect(gone.right, lessThanOrEqualTo(viewport.left));
       expect(await seek(end), held);
       expect(await seek(start), entering);
+      await seek(Duration.zero);
+      expect(session.countdownFrame, isNull);
+      expect(session.visibleIndices, [0]);
     },
   );
 }

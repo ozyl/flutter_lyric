@@ -189,7 +189,9 @@ controller.load(text, parser: LyricParser.withTtml());
 
 ### 前奏与间奏倒计时
 
-所有内置预设默认显示三个圆点，在下一句开始前依次淡出。普通 LRC 可以用一行空时间戳标记间奏的开始。下面这段歌词在第 12 秒唱完，第 22 秒重新开唱。
+较长的前奏或间奏一开始，内置预设就会预览下一句歌词。播放前只显示歌词。开始播放后，滚动列表会显示三个圆点，等待时一起轻轻呼吸，最后 3 秒从右向左依次变暗。单句模式默认隐藏圆点，可在倒计时配置中设置 `showDotsInActiveLine: true` 显示。
+
+普通 LRC 可以用一行空时间戳标记间奏的开始。下面这段歌词在第 12 秒预览下一句，第 22 秒开始高亮。
 
 ```text
 [00:08]穿过一座座城
@@ -197,7 +199,7 @@ controller.load(text, parser: LyricParser.withTtml());
 [00:22]在海边等天亮
 ```
 
-空白时间不足 `dotDuration`（默认 3 秒）时不显示圆点。如果开头有作词、作曲等署名，加载时可用 `vocalStart` 指定人声起点。要关闭倒计时，在预设的 `copyWith` 中设置 `countdown: const LyricCountdown.none()`。详见[倒计时配置](doc/api.md#lyriccountdown)。
+空白时间不足 `dotDuration`（默认 3 秒）时跳过预览。如果开头有作词、作曲等署名，加载时可用 `vocalStart` 指定人声起点，让署名保留到临近开唱。要同时关闭预览和圆点，在预设的 `copyWith` 中设置 `countdown: const LyricCountdown.none()`。详见[倒计时配置](doc/api.md#lyriccountdown)。
 
 ## 示例与文档
 

@@ -525,16 +525,24 @@ enum PresetControl {
     'countdown.enabled',
     StudioText('Show countdown dots', '显示圆点倒计时'),
     StudioText(
-      'Dots appear during intros and breaks, freeze on pause and disappear when the next line starts.',
-      '在前奏或间奏期间显示。暂停时保持，下一句开始时消失。',
+      'Preview the next lyric during intros and breaks. Dots appear once playback starts. Turning this off disables countdowns in both modes.',
+      '前奏和间奏时预览下一句，开始播放后才显示圆点。关闭后，两种显示模式都停用倒计时。',
+    ),
+  ),
+  showDotsInActiveLine(
+    'countdown.showDotsInActiveLine',
+    StudioText('Show dots in single-line mode', '单句模式显示圆点'),
+    StudioText(
+      'Show dots above the next lyric once playback starts. Turning this on also enables list countdowns. Turn it off to keep just the lyric.',
+      '开始播放后在下一句上方显示圆点。关闭后只预览歌词，开启时也会启用列表倒计时。',
     ),
   ),
   dotCount(
     'countdown.dotCount',
     StudioText('Dot count', '小圆点数量'),
     StudioText(
-      'Dots fade in sequence and share the same total duration equally.',
-      '圆点依次消退，均分总时长。改变数量不会改变总时长。',
+      'Dots fade from right to left and share the total fade time equally.',
+      '圆点从右向左依次消退，均分总时长。改变数量不会改变总时长。',
     ),
   ),
   dotDuration(
@@ -547,10 +555,10 @@ enum PresetControl {
   ),
   breathDuration(
     'countdown.breathDuration',
-    StudioText('Breathing duration', '小圆点呼吸时长'),
+    StudioText('Stronger pulse duration', '加强呼吸时长'),
     StudioText(
-      'Maximum pulse time before fading. Uses only spare time in the gap. Set to 0 to skip pulsing.',
-      '消退前最多呼吸等待多久。只使用空白段多余的时间，设为 0 关闭呼吸。',
+      'Dots pulse gently while waiting. Set how long the pulse intensifies before the fade, or set 0 to stop all pulsing.',
+      '等待时圆点轻微呼吸。此时长决定消退前加强呼吸多久，设为 0 关闭全部呼吸。',
     ),
   ),
 

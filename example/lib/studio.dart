@@ -63,11 +63,18 @@ class _LyricStudioState extends State<LyricStudio> {
   final _draftSplit = PreviewSplit();
   final _originalSplit = PreviewSplit();
   bool _plainLrc = false;
-  StudioPreview? _preview;
+  late StudioPreview _preview;
 
-  LyricController get _controller => _plainLrc
-      ? (_preview ??= StudioPreview(widget.controller)).controller
-      : widget.controller;
+  LyricController get _controller =>
+      _plainLrc ? _preview.controller : widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // Both timing modes need to see the first play, even if the user only
+    // switches to plain LRC after pausing.
+    _preview = StudioPreview(widget.controller);
+  }
 
   bool get _immersive => _state.selected.supportsImmersive(_state.preset);
 
@@ -93,15 +100,15 @@ class _LyricStudioState extends State<LyricStudio> {
   void didUpdateWidget(LyricStudio oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      _preview?.dispose();
-      _preview = null;
+      _preview.dispose();
+      _preview = StudioPreview(widget.controller);
     }
   }
 
   @override
   void dispose() {
     _sheetExtent.dispose();
-    _preview?.dispose();
+    _preview.dispose();
     if (widget.state == null) _state.dispose();
     super.dispose();
   }

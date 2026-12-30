@@ -95,6 +95,8 @@ void main() {
   final spatial = LyricPresets.cinema.copyWith(
       effects: LyricPresets.cinema.effects
           .copyWith(camera: const LyricCamera.spatial()));
+  final spatialDots = spatial.copyWith(
+      countdown: spatial.countdown.copyWith(showDotsInActiveLine: true));
   const lyrics = '[00:00]Here\n[00:03]There\n[00:06]Beyond';
 
   testWidgets('only a camera view owns the scene and its adjacent paragraph',
@@ -704,22 +706,29 @@ void main() {
     expect(paint().lines, isEmpty);
   });
 
-  testWidgets('the opening fits the time before the next countdown',
+  testWidgets('the opening fits the time before a long interlude preview',
       (tester) async {
     final controller = LyricController()
-      ..load('[0,200]Oh(0,200)\n[4800,1000]Next(4800,1000)');
+      ..load('[0,100]Oh(0,200)\n[10800,1000]Next(10800,1000)');
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller, preset: spatial));
     final s = session(tester);
     expect(s.cameraFrame!.entrance, 0);
-    // Breathing and dots occupy the final 4.6s. Only 200ms remain for Oh.
+    // The word outlasts the 100ms header and owns the full 200ms.
     controller.setPosition(const Duration(milliseconds: 67));
     await tester.pump();
     expect(s.cameraFrame!.entrance, 1);
     expect(s.paintRows.single.index, 0);
+    controller.setPosition(const Duration(milliseconds: 199));
+    await tester.pump();
+    expect(s.paintRows.single.index, 0);
+    expect(s.hasCountdown, isFalse);
     controller.setPosition(const Duration(milliseconds: 200));
     await tester.pump();
     expect(s.countdownNextIndex, 1);
+    expect(s.countdownFrame, isNull);
+    expect(s.cameraFrame!.first, 1);
+    expect(s.paintRows.single.visual.activity, 0);
   });
 
   testWidgets('a short cue before a countdown skips the camera turn',
@@ -742,11 +751,60 @@ void main() {
     await seek(2200);
     expect(s.countdownNextIndex, 2);
 
-    // Without dots the short word stays on screen until the next lyric.
+    // Disabling the entire countdown also removes its preview.
     await tester.pumpWidget(host(controller,
         preset: spatial.copyWith(countdown: const LyricCountdown.none())));
     await seek(2000);
     expect(s.visibleIndices, [1, 0]);
+  });
+
+  testWidgets('spatial previews reserve space for dots only after playback',
+      (tester) async {
+    final source = _Player();
+    addTearDown(source.events.close);
+    final controller = LyricController(progressSource: source)
+      ..load('[00:06]Here\n[00:08]\n[00:14]There');
+    addTearDown(controller.dispose);
+    final preset = spatialDots.copyWith(
+        effects: spatial.effects.copyWith(
+            camera: const LyricCamera.spatial(showLineLights: false)));
+    Future<void> show(LyricPreset style) => tester.pumpWidget(
+        host(controller, preset: style, size: const Size(320, 100)));
+    await show(preset);
+    final s = session(tester);
+    void preview(int index, {required bool dots}) {
+      expect(s.cameraFrame!.first, index);
+      expect(s.paintRows.single.visual.activity, 0);
+      expect(_dots(s), hasLength(dots ? 3 : 0));
+    }
+
+    preview(0, dots: false);
+    source.position = const Duration(seconds: 10);
+    source.play(false);
+    await tester.pump();
+    preview(2, dots: false);
+    final layout = s.layout;
+    final fullHeight = s.cameraTextBounds(2).height;
+    source.play(true);
+    await tester.pump();
+    preview(2, dots: true);
+    expect(s.layout, same(layout));
+    expect(s.cameraTextBounds(2).height, lessThan(fullHeight));
+    source.play(false);
+    await tester.pump();
+    preview(2, dots: true);
+    source.position = Duration.zero;
+    source.play(false);
+    await tester.pump();
+    preview(0, dots: true);
+
+    // Recreating the camera keeps the current song's playback history.
+    await show(LyricPresets.cinema);
+    await show(preset);
+    preview(0, dots: true);
+    controller.load('[00:06]Replacement');
+    await tester.pump();
+    preview(0, dots: false);
   });
 
   testWidgets('spatial dots share the next lyric and lines through each gap',
@@ -756,7 +814,7 @@ void main() {
     addTearDown(controller.dispose);
     final taps = <int>[];
     await tester.pumpWidget(host(controller,
-        preset: spatial.copyWith(
+        preset: spatialDots.copyWith(
           interaction: spatial.interaction.copyWith(interactive: true),
           effects: spatial.effects.copyWith(
               camera: const LyricCamera.spatial(showLineLights: false)),
@@ -779,6 +837,7 @@ void main() {
     }
 
     for (final start in [6000, 14000]) {
+      await sample(start - 5600);
       final full = await sample(start - 3000);
       final half = await sample(start - 1500);
       final next = s.countdownNextIndex!;
@@ -789,6 +848,7 @@ void main() {
       taps.clear();
       expect(half[1].center, isNot(full[1].center));
       expect(half[1].radius, isNot(full[1].radius));
+      expect(half.first.center.dx, greaterThan(half.last.center.dx));
       expect(channel(half.first.color, 'a'), closeTo(.2, .005));
       expect(channel(half[1].color, 'a'), closeTo(.6, .005));
       expect(half.last.color, colorCloseTo(spatial.countdown.color!));
@@ -837,7 +897,7 @@ void main() {
         ]),
         initialPosition: const Duration(seconds: 5));
     addTearDown(controller.dispose);
-    final preset = spatial.copyWith(
+    final preset = spatialDots.copyWith(
       effects: spatial.effects.copyWith(
         distanceBlur: const LyricDistanceBlur(maxSigma: 3),
         camera: const LyricCamera.spatial(showLines: false),
@@ -849,7 +909,9 @@ void main() {
         host(controller, preset: style, size: const Size(320, 176)));
     await show(LyricPresets.cinema);
     final s = session(tester);
-    expect(s.visibleIndices, isEmpty);
+    expect(s.visibleIndices, [1]);
+    expect(s.cameraFrame, isNull);
+    expect(s.countdownFrame, isNull);
     await show(preset);
     expect(controller.activeLineIndex, isNull);
     expect(s.visibleIndices, [1]);
@@ -878,7 +940,7 @@ void main() {
       ..setPosition(const Duration(milliseconds: 4500));
     addTearDown(controller.dispose);
     const padding = EdgeInsets.fromLTRB(20, 52, 16, 60);
-    final preset = spatial.copyWith(
+    final preset = spatialDots.copyWith(
       layout: spatial.layout.copyWith(
         contentAlignment: LyricContentAlignment.start,
         padding: padding,

@@ -39,17 +39,17 @@ class LyricCountdownFrame {
 class LyricCountdownPainter {
   final ResolvedPreset style;
   final LyricCountdownFrame frame;
-  final Rect? spatialBounds;
+  final Rect? previewBounds;
   final LyricCylinder? cylinder;
   final Paint? fade;
   final bool animate;
 
   const LyricCountdownPainter(this.style, this.frame,
-      {this.spatialBounds, this.cylinder, this.fade, this.animate = true});
+      {this.previewBounds, this.cylinder, this.fade, this.animate = true});
 
   // Clear the dimmed dots with the last one, even with a custom dot count.
   double get _exitOpacity {
-    if (!animate || spatialBounds == null) return 1;
+    if (!animate || previewBounds == null) return 1;
     final config = style.preset.countdown;
     final fade =
         math.min(240000, config.dotDuration.inMicroseconds / config.dotCount);
@@ -76,8 +76,8 @@ class LyricCountdownPainter {
   }
 
   /// Fit the dots and the preview together. Release the extra space during
-  /// the fade so the camera reaches the normal lyric framing at the cue.
-  Rect get spatialExtent {
+  /// the fade so the lyric reaches its normal position at the cue.
+  Rect get previewExtent {
     final rect = frame.rect;
     final opacity = _exitOpacity;
     final width = math.min(rect.width, _width) * opacity;
@@ -87,9 +87,33 @@ class LyricCountdownPainter {
         top - height, width, height);
   }
 
+  double _breath(LyricCountdown config) {
+    final waiting = frame.remaining - config.dotDuration;
+    if (!animate ||
+        waiting <= Duration.zero ||
+        config.breathDuration == Duration.zero) {
+      return 0;
+    }
+
+    // Work back from each phase boundary so both pulses finish fully lit.
+    // Ease into a partial first cycle when the gap starts mid-period.
+    final gentle = waiting > config.breathDuration;
+    final cycle = gentle ? 2400000 : 1600000;
+    final remaining = gentle ? waiting - config.breathDuration : waiting;
+    final phase = remaining.inMicroseconds % cycle;
+    var elapsed = frame.position - frame.displayStart;
+    if (!gentle && elapsed > config.breathDuration - waiting) {
+      elapsed = config.breathDuration - waiting;
+    }
+    final distance =
+        math.min(elapsed.inMicroseconds, math.min(phase, cycle - phase));
+    final amplitude = gentle ? .4 : 1.0;
+    return amplitude * (1 - math.cos(distance / cycle * math.pi * 2)) / 2;
+  }
+
   void paint(Canvas canvas, Rect viewport, {Matrix4? projection}) {
     final rect = frame.rect;
-    final reading = spatialBounds;
+    final reading = previewBounds;
     if (rect.isEmpty || (reading == null && !rect.overlaps(viewport))) return;
     final roll = cylinder;
     final strip = roll?.front(rect) ?? rect;
@@ -104,16 +128,7 @@ class LyricCountdownPainter {
         const Color(0xFFFFFFFF);
     final inactive = config.inactiveColor ??
         colorWithOpacity(active, colorOpacity(active) * .2);
-    final waiting = frame.remaining - config.dotDuration;
-    var breath = 0.0;
-    if (animate &&
-        config.breathDuration > Duration.zero &&
-        waiting > Duration.zero) {
-      // The playback clock freezes on pause and returns every dot to its full
-      // size and brightness at the boundary before sequential fading starts.
-      final phase = (waiting.inMicroseconds % 1600000) / 1600000;
-      breath = (1 - math.cos(phase * math.pi * 2)) / 2;
-    }
+    final breath = _breath(config);
     final lit =
         colorWithOpacity(active, colorOpacity(active) * (1 - .35 * breath));
     final width = _width;
@@ -128,7 +143,7 @@ class LyricCountdownPainter {
     final radius = config.dotSize / 2 * scale * (1 - .14 * breath);
     final paint = Paint();
     final reach = radius * 4;
-    final glow = reading == null ? null : _glow(lit, reach);
+    final glow = style.preset.hasCamera ? _glow(lit, reach) : null;
     canvas.save();
     // Let the halo extend past a start/end alignment, but keep it clear of
     // playback controls above and below the lyrics.

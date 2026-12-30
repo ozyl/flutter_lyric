@@ -399,17 +399,33 @@ void main() {
             child: host(controller, preset: preset)));
     await show(singleReel);
     final view = session(tester);
-    expect(view.paintRows, isEmpty);
+    final preview = view.lineRect(0);
+    expect(view.paintRows.single.visual.activity, 0);
+    expect(countdownDots(tester), isEmpty);
+    final withDots = singleReel.copyWith(
+        countdown: singleReel.countdown.copyWith(showDotsInActiveLine: true));
+    await show(withDots);
+    expect(view.lineRect(0), preview);
+    expect(countdownDots(tester), isEmpty);
+    controller.setPosition(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(view.lineRect(0), preview);
     expect(countdownDots(tester), hasLength(3));
     controller.setPosition(const Duration(seconds: 3));
     await tester.pump();
+    expect(view.activity(0), 1);
+    expect(view.lineRect(0), preview);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(view.lineRect(0).center.dy, greaterThan(view.size.height / 2));
+    expect(view.lineRect(0), preview);
     controller.setPosition(Duration.zero);
     await tester.pump();
-    expect(view.paintRows, isEmpty);
+    expect(view.paintRows.single.visual.activity, 0);
+    expect(view.lineRect(0), preview);
+    expect(countdownDots(tester), isEmpty);
+    controller.setPosition(const Duration(milliseconds: 1));
+    await tester.pump();
     expect(countdownDots(tester), hasLength(3));
-    await show(singleReel, reduced: true);
+    await show(withDots, reduced: true);
     controller.setPosition(const Duration(seconds: 3));
     await tester.pump();
     expect(view.paintRows.single.projection, isNull);
@@ -425,10 +441,11 @@ void main() {
   testWidgets('countdown dots roll out of sight with the lyrics',
       (tester) async {
     final controller = LyricController(
+        initialPosition: const Duration(milliseconds: 1),
         document: LyricDocument(lines: [
-      for (var i = 0; i < 24; i++)
-        LyricLine(start: Duration(seconds: i + 3), text: 'Line $i'),
-    ]));
+          for (var i = 0; i < 24; i++)
+            LyricLine(start: Duration(seconds: i + 3), text: 'Line $i'),
+        ]));
     addTearDown(controller.dispose);
     await tester.pumpWidget(host(controller, size: size, preset: reel));
     final view = session(tester);
@@ -576,7 +593,9 @@ void main() {
 
   testWidgets('countdown and lyrics share the same yaw across resizes',
       (tester) async {
-    final controller = LyricController()..load('[00:03]First line');
+    final controller = LyricController()
+      ..load('[00:03]First line')
+      ..setPosition(const Duration(milliseconds: 1));
     addTearDown(controller.dispose);
     for (final height in [500.0, 320.0]) {
       await tester.pumpWidget(host(controller,

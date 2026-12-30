@@ -54,7 +54,7 @@ const LyricView({
 | --- | --- | --- |
 | `displayMode` | LyricDisplayMode | scrollable；activeLine 仅显示当前歌词条目，可换行并包含翻译 |
 | `holdLastLine` | bool | false，单句模式可在尾奏中[保留末句](#保留末句) |
-| `countdown` | LyricCountdown | 默认启用前奏 / 间奏小圆点 |
+| `countdown` | LyricCountdown | 默认预览前奏和间奏后的歌词，滚动列表显示圆点 |
 | `emptyBuilder` | WidgetBuilder? | null；无文档、空列表、activeLine 尚未开始时显示 |
 | `selectionBackgroundBuilder` | LyricSelectionBuilder? | null；在歌词后方，IgnorePointer |
 | `selectionForegroundBuilder` | LyricSelectionBuilder? | null；在歌词前方，可交互 |
@@ -148,30 +148,44 @@ final lyricsOnly = base.copyWith(
 
 ## LyricCountdown
 
-`LyricPreset.countdown` 默认是 `const LyricCountdown()`；所有内置预设与 Studio 风格默认启用，并提供适配后的圆点样式。使用 `const LyricCountdown.none()` 关闭。配置参与 preset 的值比较和 `copyWith`。
+满足时长条件的前奏和间奏共用一套预览规则。**播放前只预览歌词，圆点不占位。** 开始播放后，滚动列表默认显示圆点和下一句，单句模式默认只预览下一句。
 
-计时只有三个配置：
+- 接入 `LyricProgressSource` 时，播放器首次报告 `isAdvancing == true` 后才会显示圆点。此前拖动进度条或等待缓冲都不会触发圆点。播放后暂停保留当前画面，切换预设或视图也会保留播放状态。重新加载歌词或更换进度源后重新判断。
+- 手动设置时间时，原始 `controller.position` 大于 0 才会显示圆点。回到 0 时隐藏。歌词时间偏移只影响预览内容和倒计时进度。
 
-| 参数 | 默认值 / 语义 |
+`preset.showsCountdownDots` 表示当前显示模式是否允许绘制圆点。要给单句模式加上圆点，可以保留原预设的样式。
+
+```dart
+const base = LyricPresets.cinema;
+final withDots = base.copyWith(
+  countdown: base.countdown.copyWith(showDotsInActiveLine: true),
+);
+```
+
+`LyricPreset.countdown` 默认是 `const LyricCountdown()`。配置参与预设的值比较和 `copyWith`。
+
+| 参数 | 默认值与作用 |
 | --- | --- |
-| dotCount | 3；正整数，各点均分消退总时长 |
-| dotDuration | 3 秒；整组圆点消退总时长，必须为正；空白不足时不显示 |
-| breathDuration | 0；消退前最多呼吸等待多久，非负；仅使用预留消退时长后多余的空白 |
+| enabled | 默认 true。设为 false 或使用 `const LyricCountdown.none()` 会同时关闭预览和圆点 |
+| showDotsInActiveLine | 默认 false。设为 true 会在单句模式的预览歌词上方显示圆点，仍受 `enabled` 控制 |
+| dotCount | 默认 3 个。正整数，各点均分消退总时长 |
+| dotDuration | 默认 3 秒。整组圆点消退总时长，必须为正，也是开启预览所需的最短空白时长 |
+| breathDuration | 默认 0，关闭呼吸。正值指定逐点消退前加强呼吸的时长，更早的等待阶段使用轻呼吸 |
+| direction | 默认 `startToEnd`，跟随文字方向。`leftToRight` 和 `rightToLeft` 指定消退方向，不改变内容对齐。内置和 Studio 预设均使用 `rightToLeft` |
+| dotSize / dotSpacing | 默认 8 / 8，分别为直径与水平间距，单位为逻辑像素 |
+| color | 默认 null，沿用解析后的当前句文字颜色。内置预设提供主题色 |
+| inactiveColor | 默认 null，取圆点亮色不透明度的 20% |
+| height / spacing | 默认 24 / 16，分别为圆点行高和距下一句的留白。放不下时等比缩小 |
 
-另保留启用开关与预设样式字段，供代码定制，Studio 的小圆点区域仅展示开关与上述三项：
+空白区间 `[gapStart, gapEnd)` 至少要有 `dotDuration`。刚好够时直接进入逐点消退。
 
-| 参数 | 默认值 / 语义 |
-| --- | --- |
-| enabled | true；`.none()` 为 false |
-| direction | `LyricCountdownDirection.startToEnd`：跟随文字方向；`leftToRight` / `rightToLeft`：固定物理消退方向，不改变内容对齐 |
-| dotSize / dotSpacing | 8 / 8；直径与水平间距，逻辑像素 |
-| color | null：沿用解析后的当前句文字颜色；内置预设提供主题色 |
-| inactiveColor | null：当前圆点颜色的 20% 不透明度 |
-| height / spacing | 24 / 16；倒计时行高、距下一句的留白；放不下时等比缩小 |
+- 无可见署名的前奏从歌词时间 0 开始预览首句。间奏从上一句唱完开始预览下一句。有可见署名时先展示署名，直到 `max(gapStart, gapEnd - dotDuration - breathDuration)` 才开始预览首句。
+- 开启呼吸时，圆点先一起轻微呼吸，周期为 2.4 秒。消退前的 `breathDuration` 内加强呼吸，周期为 1.6 秒。空白时长不足时优先保留完整的消退时间。
+- 从 `gapEnd - dotDuration` 开始逐点消退，下一句开始时圆点消失。暂停时保持当前画面，跳转时按目标时间更新。减少动画或关闭 `TickerMode` 时跳过呼吸。
 
-空白区间 `[gapStart, gapEnd)` 至少要有 `dotDuration`。显示起点为 `max(gapStart, gapEnd - dotDuration - breathDuration)`，消退从 `gapEnd - dotDuration` 开始，下一句开始时消失。短空白整段跳过；刚好够时没有呼吸；改变点数不改变总时长。呼吸周期为 1.6 秒，按播放时间计算，暂停冻结、seek 即时更新，并在逐点消退开始前平滑恢复正常大小和亮度；减少动画或关闭 `TickerMode` 时保持静态。
+预览期间视图的 `activeIndex` 为 -1，焦点和读屏文本指向下一句。Controller 的激活行和播放时间保持原样。单句模式复用预览段落，到开唱时原位高亮，跳过重复入场。预览期间不显示 `emptyBuilder`。
 
-圆点出现时独占播放焦点，所有歌词使用非焦点样式，包括仍在退出动画中的上一句。Controller 的激活行和播放时间保持原样；视图此时的 `activeIndex` 为 -1。正文开始后恢复该句的激活样式。滚动模式仅在显示区间内为圆点留出行高，隐藏后不占位；沿用歌词滚动与排版过渡，跟随到 `activeAnchor`，并与下一句共用行位移与波浪动画。水平位置沿用 `contentAlignment` 和方向性边距。单行模式启用空间运镜时，圆点出现在下一句预览上方，其他单行预设只显示圆点。两种情况都不显示 `emptyBuilder`。手动浏览时圆点随歌词滚动，恢复跟随后回到锚点。
+滚动模式仅在显示区间内为圆点留出行高，隐藏后不占位。跟随播放时，预览的下一句保留普通文字颜色，跳过行过渡的淡化和模糊。圆点沿用歌词滚动与排版过渡，跟随到 `activeAnchor`，并与下一句共用行位移与波浪动画。水平位置沿用 `contentAlignment` 和方向性边距。手动浏览时圆点随歌词滚动，恢复跟随后回到锚点。
 
 空白检测使用歌词时间轴。从 0 到第一条非空歌词可形成前奏。间奏从有效的 `LyricLine.end` 与已知词尾中较晚的时间开始，原始行时间保持不变。倒计时与高亮按同一顺序推算缺失的词尾，依次尝试紧邻的下一个词起点、当前行尾和跳过同起点行后的下一行起点。仅采用晚于这个词起点的时间，均无效时该词在起点即结束。普通 LRC 需用空白条目标记间奏。重叠或同时间戳的歌词要等所有已知演唱时段结束。纯空白文档和最后一句之后不倒计时。
 
@@ -179,7 +193,9 @@ final lyricsOnly = base.copyWith(
 
 多行共用一个时间戳时，单句模式与 Controller 一样只选最后一行。若该行没有可见文字，倒计时会跳过这个时间戳。滚动列表仍可显示同一时间戳的其他歌词，倒计时指向其中第一条非空行。两种模式都会保留已知的演唱时段，避免在演唱结束前开始倒计时。
 
-通过 `LyricDocument.vocalStart` 指定首句正文起点后，前奏从 0 算到正文开始，包含署名占用的时间。例如，Studio 将《Beyond the Mirror》的 `startTs` 转为 `Duration(milliseconds: 10615)`，前奏持续 10.615 秒。整个前奏短于 `dotDuration` 时不显示圆点。文本、逐字时间和 Controller 激活行不变，倒计时开始前正常跟随署名。
+通过 `LyricDocument.vocalStart` 指定首句正文起点后，前奏从 0 算到正文开始，包含署名占用的时间。倒计时开始前正常跟随署名。只有当前视图能显示的署名才会推迟预览，空时间戳和隐藏的译文不会占用首屏。
+
+以 Studio 的《Beyond the Mirror》和「极光」预设为例，首句在 0 秒开始预览，10.615 秒开始高亮。间奏从 70.310 秒开始预览下一句。三个圆点先轻微呼吸，79.980 秒加强呼吸，81.580 秒开始从右往左逐个变暗，84.580 秒消失，歌词开始高亮。
 
 定位首句时允许开始时间比提示早至多 9 毫秒，以兼容 LRC 导出的厘秒截断；倒计时结束对齐该句实际时间戳。没有后续非空正文行时不生成倒计时，开唱点为 0 时没有前奏。后续间奏按正文结束时间检测；省略 `vocalStart` 时从第一条非空歌词检测。文档 offset 与 Controller.timeOffset 同时生效。
 
@@ -338,7 +354,7 @@ final styled = spatial.copyWith(
 
 镜头根据 `controller.effectivePosition` 和歌词时间戳连续推近、拉远、横移或升降。下一句从歌词区边缘进入，到达时间戳时两句同时可见，随后上一句从另一侧移出。视图只在边缘裁剪，保留整句的不透明度以及逐字高亮。当前句和译文保持完整，背景线条仍可铺满屏幕。
 
-没有倒计时时，首句或空行后的歌词从右侧移入。多行共用时间戳时，镜头只看上一个时间戳的最后一行来判断前一句是否为空。入场最多用 500 毫秒，且不超过这一句显示时长的三分之一。若后面有间奏倒计时，当前句的显示时长只算到圆点首次出现，呼吸和渐暗阶段都留给下一句预览。
+没有倒计时时，首句或空行后的歌词从右侧移入。多行共用时间戳时，镜头只看上一个时间戳的最后一行来判断前一句是否为空。入场最多用 500 毫秒，且不超过这一句显示时长的三分之一。若后面有间奏预览，当前句的显示时长只算到预览开始。
 
 短句切换时，两句会靠得更近。前后任一句的显示时间不足 300 毫秒，或中间有空行、倒计时时，视图会跳过双句切换。
 
@@ -360,9 +376,9 @@ final styled = spatial.copyWith(
 
 仅用 `setPosition` 手动更新时间时，视图没有播放状态信号。零进度隐藏线条，之后跟随歌词的入场进度绘制，同一时刻的画面保持一致。
 
-前奏和间奏[倒计时](#lyriccountdown)期间，圆点显示在下一句上方，与歌词和译文一起随镜头移动。背景线条继续运动。圆点的光晕按设定的方向逐个变暗，整组圆点在开唱前最多用 240 毫秒淡出。到达歌词时间戳时，下一句在原位开始高亮。关闭 `showLines` 或 `showLineLights` 不影响倒计时。
+前奏和间奏[预览](#lyriccountdown)期间，下一句和译文随镜头移动，背景线条继续运动。开启 `showDotsInActiveLine` 后，圆点随歌词一起移动。圆点的光晕按设定的方向逐个变暗，整组圆点在开唱前最多用 240 毫秒淡出。到达歌词时间戳时，下一句在原位开始高亮。关闭 `showLines` 或 `showLineLights` 不影响倒计时。
 
-系统开启「减少动态效果」或关闭 `TickerMode` 时，视图跳过运镜，圆点在下一句上方按原节奏变暗。如果圆点、歌词和译文超过上下内边距之间的可用高度，视图会等比缩小整组内容，点击区域同步调整。未开启 `holdLastLine` 时，末句在退场起点直接隐藏，读屏和点击区域同步移除。
+系统开启「减少动态效果」或关闭 `TickerMode` 时，视图跳过运镜。若开启圆点，圆点在下一句上方按原节奏变暗。如果圆点、歌词和译文超过上下内边距之间的可用高度，视图会等比缩小整组内容，点击区域同步调整。未开启 `holdLastLine` 时，末句在退场起点直接隐藏，读屏和点击区域同步移除。
 
 要让线条铺满屏幕，把背景放在 `LyricView` 下方，再用 `sceneBuilder` 布局播放器。线条绘制在 builder 返回的内容下方，所以请让需要透出线条的区域保持透明。
 
@@ -445,9 +461,9 @@ final custom = LyricLineTransition.custom((context) {
 
 除空间运镜和雾光切句外，`activeLine` 使用带淡出的效果（失活 opacity < 1）或自定义回调时，每行从自身开始退场时计时，经过 `exitDuration` 后释放段落。连续切句不会延长其他行的退场时间。例如从第 0 行快速切到第 1 行再切到第 2 行，第 0 行的退场回调仍保留 `previousActiveIndex == 0` 和 `activeIndex == 1`，进度继续推进。要获取最新播放行，请读取 `controller.activeLineIndex`。
 
-退场中切回旧句，会复用段落并从当前视觉状态重新入场。倒计时出现时会结束所有旧句的退场动画，倒计时结束后只显示新句。Cinema 默认使用交叉淡出，退场完成后只保留当前条目。
+退场中切回旧句，会复用段落并从当前视觉状态重新入场。预览开始时会结束所有旧句的退场动画，开唱时直接高亮预览的歌词。Cinema 默认使用交叉淡出，退场完成后只保留当前条目。
 
-单句模式的读屏文本跟随画面。只显示倒计时圆点或末句完全退场后，读屏不会继续读出旧句。空间运镜在倒计时期间预览下一句时，读屏也会读出下一句。
+单句模式的读屏文本跟随画面。预览期间读出下一句，末句完全退场后停止读出旧句。
 
 开启 `MediaQueryData.disableAnimations` 或关闭 `TickerMode` 会收敛动画，悬浮时钟停止；上弹和雾光单句模式的悬浮使用播放时间，暂停时定格。其他悬浮使用视图时钟，暂停播放后仍可继续。
 
@@ -467,7 +483,7 @@ final custom = LyricLineTransition.custom((context) {
 
 Studio 的雾光样式还配置了逐字悬浮。各行回正后，主句中的字仍会依次上下浮动，换行处也保持连续。它使用 `LyricFloatMode.all`，振幅为 1.6 逻辑像素，周期为 1570 毫秒，相邻字错开 105 毫秒。可在 Studio 的「动效」里调整「逐字悬浮」「悬浮周期」和「相邻字符延迟」。将 `motion.wordEffects.floatAmplitude` 设为 0 可以关闭悬浮。
 
-遇到间奏倒计时，旧句会在圆点出现前淡出。Studio 的雾光样式开启了 `holdLastLine`，默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。调成滚动列表后，歌曲播完仍可看到列表，开启交互后可继续浏览。
+遇到间奏预览，旧句会在下一句出现前淡出。Studio 的雾光样式开启了 `holdLastLine`，默认[保留末句](#保留末句)，尾奏期间文字继续悬浮。调成滚动列表后，歌曲播完仍可看到列表，开启交互后可继续浏览。
 
 关闭 `holdLastLine` 后，如果末句之后没有其他条目，单句雾光会在行尾和所有有效词尾中最晚的时刻完成退场。这个时刻必须晚于行首和所有缺少结束时间的词的起点，否则末句继续显示。例如 `[00:00.00]A<00:02.00>B` 中，A 的结束时间与 B 的起点相同，整句在第 2 秒仍可见。普通 LRC 可在末尾补一个空时间戳指定退场时机。
 

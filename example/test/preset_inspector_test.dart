@@ -455,6 +455,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('single-line dots can be enabled independently of list mode', (
+    tester,
+  ) async {
+    final state = await mount(tester, const Size(400, 1000));
+    state.select(demoPresets.singleWhere((item) => item.isMist));
+    await tester.tap(find.byKey(const ValueKey('inspector-tab-2')));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('toggle-showDotsInActiveLine'));
+    await tester.scrollUntilVisible(toggle, 300);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(find.byKey(const ValueKey('slider-dotCount')), findsNothing);
+    expect(
+      state.preset.countdown.breathDuration,
+      const Duration(milliseconds: 1600),
+    );
+
+    state.setDisplayMode(LyricDisplayMode.scrollable);
+    await tester.pumpAndSettle();
+    final master = find.byKey(const ValueKey('toggle-countdownEnabled'));
+    await tester.scrollUntilVisible(master, 300);
+    expect(tester.widget<Switch>(master).value, isTrue);
+    await tester.tap(master);
+    await tester.pumpAndSettle();
+    state.setDisplayMode(LyricDisplayMode.activeLine);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(toggle, 300);
+    expect(state.preset.countdown.enabled, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(state.preset.showsCountdownDots, isTrue);
+    expect(find.byKey(const ValueKey('slider-dotCount')), findsOneWidget);
+    expect(
+      exportPreset(state.selected, state.preset),
+      contains('showDotsInActiveLine: true'),
+    );
+    state.undo();
+    expect(state.preset.countdown.enabled, isFalse);
+    state.redo();
+    state.setDisplayMode(LyricDisplayMode.scrollable);
+    state.setDisplayMode(LyricDisplayMode.activeLine);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(state.preset.countdown.enabled, isTrue);
+    expect(state.preset.showsCountdownDots, isFalse);
+  });
+
   testWidgets('inherited active opacity matches the preview', (tester) async {
     final state = await mount(tester, const Size(400, 1000));
     state.select(demoPresets.singleWhere((v) => v.id == 'apple-music'));

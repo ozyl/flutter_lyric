@@ -32,11 +32,17 @@ translations come from the song files and stay in their original languages.
   If a trailing blank comes after the spatial camera starts its exit,
   the highlight finishes when the exit begins. With no later timestamp,
   the last line lights up all at once.
-- In the Motion inspector, try the 18 line transitions, tune word lift and
-  float, or adjust the countdown dots. Single-line camera presets show
-  spatial line settings in place of the transition picker. Optional breathing
-  uses the time left after reserving the full fade. Shorter gaps show no dots.
-  Plain LRC needs a blank timestamp to mark an interlude.
+- In the Motion inspector, try the 18 line transitions or tune word lift and
+  float. Single-line camera presets show spatial line settings in place of
+  the transition picker.
+- During a long intro without credits or an interlude, Studio previews the
+  next lyric until it starts to highlight. Lists add three dots once playback
+  starts. Seeking before the first play keeps the preview free of dots.
+  For single-line presets, turn on **Show dots in single-line mode** in
+  **Motion** to add them above the preview. Dots pulse gently while waiting,
+  then more strongly before fading from right to left. Set **Stronger pulse
+  duration** to zero to stop all pulsing. Gaps shorter than the fade duration
+  skip the countdown. Plain LRC needs a blank timestamp to mark an interlude.
 - The inspector shows each control's effect and corresponding API field.
   Each style has its own draft, undo history and reset action. Dragging a
   slider counts as one edit, even if you switch tabs or resize the window

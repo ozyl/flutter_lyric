@@ -11,6 +11,7 @@ import 'spatial_scene.dart';
 /// a single active row. Only a transition or spatial scene can take it over.
 class LyricViewportLayout {
   LyricLayout? _current;
+  int? _listPreview;
   LyricLayout? get current => _current;
   Size _size = Size.zero;
   Size get size => _size;
@@ -37,16 +38,14 @@ class LyricViewportLayout {
   }
 
   void layout(LyricDocument? document, ResolvedPreset style, Size viewport,
-      LyricTransitions transitions, SpatialScene? scene, int? countdown,
-      {int? lastLyricIndex}) {
+      LyricTransitions transitions, SpatialScene? scene, int? preview,
+      {required bool showDots, int? lastLyricIndex}) {
     final changedSize = size != viewport;
-    // A spatial countdown already owns the upcoming paragraph. Keep its
-    // layout when the controller reaches the lyric's actual timestamp.
-    final active = scene != null && countdown != null
-        ? countdown
-        : transitions.activeIndex;
     final preset = style.preset;
     final activeOnly = preset.displayMode == LyricDisplayMode.activeLine;
+    // Keep the preview layout when playback reaches the lyric's timestamp.
+    final active =
+        activeOnly && preview != null ? preview : transitions.activeIndex;
     if (scene != null) {
       final incoming = !_replace && !changedSize
           ? scene.takePeer(active, _current, style)
@@ -82,29 +81,37 @@ class LyricViewportLayout {
       _current = old.restyle(style, size);
     }
 
+    _listPreview = activeOnly ? null : preview;
     final current = _current;
     if (current != null) {
-      current.countdownIndex = activeOnly ? null : countdown;
+      current.countdownIndex = showDots ? _listPreview : null;
       transitions.applyReflow(current, previous);
     }
     _replace = false;
     _awaitingDocument = _dirty = false;
   }
 
-  double _countdownOffset(LyricLayout current, int active, int next) {
+  double _previewOffset(LyricLayout current, int active, int next) {
     final preset = current.style.preset;
+    final anchor = preset.layout.activeAnchor;
+    // Before the first play, anchor the upcoming lyric itself, including
+    // when the user seeks to a later gap or resumes following.
+    final inactive = preset.motion.lineTransition.state(false);
+    final center = current.countdownIndex == null
+        ? current.anchorOffsetY(next, false, anchor.target) * inactive.scale
+        : preset.countdown.height / 2;
     return current.countdownTop(next, active) +
-        preset.motion.lineTransition.state(false).offset.dy +
-        preset.countdown.height / 2 -
-        preset.layout.activeAnchor.resolve(size.height);
+        inactive.offset.dy +
+        center -
+        anchor.resolve(size.height);
   }
 
   double followOffset(int active, double minScrollExtent) {
     final current = _current;
     if (current == null) return minScrollExtent;
-    final countdown = current.countdownIndex;
-    if (countdown != null) {
-      return _countdownOffset(current, active, countdown);
+    final preview = _listPreview;
+    if (preview != null) {
+      return _previewOffset(current, active, preview);
     }
     if (!current.contains(active)) return minScrollExtent;
     return current.lineOffsetY(
@@ -141,9 +148,11 @@ class LyricViewportLayout {
               current.lineOffsetY(
                   last, active, preset.layout.selectionAnchor)));
       max = math.max(min, max);
-      final countdown = current.countdownIndex;
-      if (countdown != null) {
-        min = math.min(min, _countdownOffset(current, active, countdown));
+      final preview = _listPreview;
+      if (preview != null) {
+        final target = _previewOffset(current, active, preview);
+        min = math.min(min, target);
+        max = math.max(max, target);
       }
     }
     final pixels = alignToAnchor

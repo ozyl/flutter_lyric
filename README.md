@@ -189,7 +189,9 @@ Plain LRC lines with identical timestamps stay separate by default. If the secon
 
 ### Count down intros and interludes
 
-All built-in presets show three dots that fade out one by one before the next line begins. In plain LRC, use a timestamp with no text to mark the start of an interlude. Here the vocals stop at 12 seconds and resume at 22 seconds.
+The built-in presets preview the next lyric as soon as a long intro or interlude begins. Before playback, only the lyrics appear. Once playback starts, lists also show three dots that pulse while waiting and dim from right to left over the last three seconds. Single-line views hide the dots by default. Set `showDotsInActiveLine: true` in the countdown to show them.
+
+In plain LRC, use a timestamp with no text to mark the start of an interlude. Here the next line appears at 12 seconds and starts highlighting at 22 seconds.
 
 ```text
 [00:08]Through city after city
@@ -197,7 +199,7 @@ All built-in presets show three dots that fade out one by one before the next li
 [00:22]We wait for dawn by the sea
 ```
 
-The dots stay hidden when the gap is shorter than `dotDuration` (three seconds by default). If the lyrics begin with credits, pass `vocalStart` when loading them to mark when the singing starts. To turn off the countdown, set `countdown: const LyricCountdown.none()` in the preset’s `copyWith`. See [countdown options](doc/api.md#lyriccountdown).
+Gaps shorter than `dotDuration` (three seconds by default) skip the preview. If the lyrics begin with credits, pass `vocalStart` when loading them to keep the credits on screen until the final countdown. To disable both previews and dots, set `countdown: const LyricCountdown.none()` in the preset’s `copyWith`. See [countdown options](doc/api.md#lyriccountdown).
 
 ## Examples and documentation
 

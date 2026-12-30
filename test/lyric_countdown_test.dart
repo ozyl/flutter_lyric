@@ -17,6 +17,21 @@ LyricDocument song() => LyricDocument(lines: [
 
 void main() {
   const config = LyricCountdown(breathDuration: Duration(seconds: 7));
+
+  void expectPreviewOnly(WidgetTester tester, int next, {int at = 0}) {
+    final view = session(tester, at: at);
+    expect(view.hasCountdown, isTrue);
+    expect(view.countdownNextIndex, next);
+    expect(view.activeIndex, -1);
+    expect(view.semanticIndex, next);
+    expect(view.paintRows.map((row) => row.index), contains(next));
+    expect(view.activity(next), 0);
+    expect(view.countdownFrame, isNull);
+    expect(view.layout!.countdownExtent, 0);
+    expect(countdownDots(tester, at: at), isEmpty);
+    expect(view.lineRect(next).center.dy, closeTo(view.size.height / 2, .01));
+  }
+
   for (final seek in [
     'follow',
     'selection',
@@ -137,6 +152,24 @@ void main() {
     expect(intro.nextIndex, 2);
   });
 
+  test('only credits visible in the view delay the intro preview', () {
+    final document = LyricDocument(vocalStart: seconds(10), lines: [
+      line(1, text: 'Credit'),
+      LyricLine(start: seconds(1), text: '', translation: 'Translated'),
+      line(10),
+    ]);
+    const countdown = LyricCountdown();
+    final list = LyricGapTimeline(document, showTranslation: false);
+    final single = LyricGapTimeline(document, activeOnly: true);
+    final hidden =
+        LyricGapTimeline(document, activeOnly: true, showTranslation: false);
+    for (final timeline in [list, single]) {
+      expect(timeline.at(Duration.zero, countdown), isNull);
+      expect(timeline.at(seconds(7), countdown)?.nextIndex, 2);
+    }
+    expect(hidden.at(Duration.zero, countdown)?.nextIndex, 2);
+  });
+
   for (final (name, preset) in [
     ('scrollable', const LyricPreset()),
     ('cinema', LyricPresets.cinema),
@@ -182,19 +215,59 @@ void main() {
       expect(second.countdownNextIndex, 2);
       await show(false);
       expect(first.countdownNextIndex, 2);
-      expect(second.countdownNextIndex, isNull);
+      expect(second.countdownNextIndex, 3);
+      expect(second.displayLine?.text, 'End');
 
       controller.setPosition(seconds(15));
       await tester.pump();
       expect(controller.activeLineIndex, 2);
       expect(first.countdownNextIndex, isNull);
-      expect(second.countdownFrame?.nextIndex, 3);
-      expect(second.countdownFrame?.gapStart, seconds(2));
+      expect(second.countdownNextIndex, 3);
+      expect(second.countdownFrame?.gapStart,
+          preset.showsCountdownDots ? seconds(2) : null);
       await show(true);
       expect(second.countdownNextIndex, isNull);
     });
 
     if (preset.displayMode != LyricDisplayMode.activeLine) continue;
+    testWidgets('intro preview stays readable at the first cue ($name)',
+        (tester) async {
+      final controller = LyricController()
+        ..load('[00:00]\n[00:10]First\n[00:13]Next');
+      addTearDown(controller.dispose);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(host(controller, preset: preset));
+      final view = session(tester);
+      final layout = view.layout;
+      String label() => tester.semantics.find(find.byType(LyricViewport)).label;
+
+      expect(controller.activeLineIndex, 0);
+      expect(view.activeIndex, -1);
+      expect(view.activity(1), 0);
+      expect(label(), 'First');
+      expect(view.hasCountdown, isTrue);
+      expect(view.countdownFrame, isNull);
+      expect(countdownDots(tester), isEmpty);
+      expect(layout!.countdownExtent, 0);
+      controller.setPosition(seconds(10));
+      await tester.pump();
+      expect(view.layout, same(layout));
+      expect(view.hasCountdown, isFalse);
+      expect(view.paintRows.single.visual.opacity, 1);
+      expect(view.activity(1), 1);
+      expect(label(), 'First');
+      controller.setPosition(seconds(13));
+      await tester.pump();
+      controller.setPosition(Duration.zero);
+      await tester.pump();
+      expect(view.paintRows.single.index, 1);
+      expect(label(), 'First');
+      controller.timeOffset = const Duration(milliseconds: -1);
+      await tester.pump();
+      expect(view.hasCountdown, isFalse);
+      semantics.dispose();
+    });
+
     testWidgets('countdown skips superseded lines at a shared time ($name)',
         (tester) async {
       final controller = LyricController()
@@ -209,15 +282,16 @@ void main() {
 
       await show(hidden);
       final view = session(tester);
-      expect(view.countdownNextIndex, isNull);
+      expect(view.countdownNextIndex, 4);
       // A list still displays the earlier line at the same timestamp.
       await show(hidden.copyWith(displayMode: LyricDisplayMode.scrollable));
       expect(view.countdownNextIndex, 2);
       await show(hidden);
-      expect(view.countdownNextIndex, isNull);
+      expect(view.countdownNextIndex, 4);
       await show(preset);
       expect(view.countdownNextIndex, 3);
-      await show(hidden);
+      await show(hidden.copyWith(
+          countdown: hidden.countdown.copyWith(showDotsInActiveLine: true)));
       controller.setPosition(seconds(15));
       await tester.pump();
       expect(controller.activeLineIndex, 3);
@@ -438,10 +512,15 @@ void main() {
     final timeline = LyricGapTimeline(song());
     const countdown =
         LyricCountdown(dotCount: 6, dotDuration: Duration(seconds: 3));
-    expect(timeline.at(seconds(6), countdown), isNull);
-    final gap = timeline.at(seconds(7), countdown)!;
-    expect(gap.displayStart(countdown), seconds(7));
+    final gap = timeline.at(Duration.zero, countdown)!;
+    expect(gap.displayStart(countdown), Duration.zero);
+    expect(gap.dotProgress(seconds(6), countdown), 0);
     expect(gap.dotProgress(seconds(8), countdown), closeTo(1 / 3, .00001));
+    final interlude = timeline.at(seconds(12), countdown)!;
+    expect(interlude.displayStart(countdown), seconds(12));
+    expect(interlude.dotProgress(seconds(18), countdown), 0);
+    expect(
+        interlude.dotProgress(seconds(20), countdown), closeTo(1 / 3, .00001));
     expect(timeline.at(seconds(26), countdown), isNull);
     final exact = LyricGapTimeline(LyricDocument(lines: [line(3)]));
     expect(
@@ -460,15 +539,20 @@ void main() {
     final timeline = LyricGapTimeline(song());
     const countdown =
         LyricCountdown(breathDuration: Duration(milliseconds: 1500));
-    expect(timeline.at(const Duration(milliseconds: 5499), countdown), isNull);
-    final gap = timeline.at(const Duration(milliseconds: 5500), countdown)!;
-    expect(gap.displayStart(countdown), const Duration(milliseconds: 5500));
+    final gap = timeline.at(Duration.zero, countdown)!;
+    expect(gap.displayStart(countdown), Duration.zero);
     expect(gap.dotProgress(seconds(6), countdown), 0);
     expect(gap.dotProgress(seconds(7), countdown), 0);
     expect(gap.dotProgress(const Duration(milliseconds: 7500), countdown),
         closeTo(1 / 6, .00001));
     expect(gap.dotProgress(seconds(9), countdown), closeTo(2 / 3, .00001));
     expect(timeline.at(seconds(10), countdown), isNull);
+    final credits = LyricGapTimeline(LyricDocument(
+        vocalStart: seconds(22), lines: [line(0, text: 'Credit'), line(22)]));
+    const show = Duration(milliseconds: 17500);
+    expect(
+        credits.at(show - const Duration(milliseconds: 1), countdown), isNull);
+    expect(credits.at(show, countdown)!.displayStart(countdown), show);
     final full = countdown.copyWith(breathDuration: seconds(30));
     expect(timeline.at(Duration.zero, full)!.displayStart(full), Duration.zero);
     final exact = LyricGapTimeline(LyricDocument(lines: [line(3)]));
@@ -481,11 +565,16 @@ void main() {
   test('config participates in preset equality and nullable clearing', () {
     final custom = config.copyWith(color: const Color(0xFF123456));
     expect(const LyricPreset().countdown.enabled, isTrue);
+    expect(const LyricCountdown().showDotsInActiveLine, isFalse);
+    expect(
+        const LyricCountdown().direction, LyricCountdownDirection.startToEnd);
+    expect(const LyricCountdown().breathDuration, Duration.zero);
     expect(const LyricPreset().copyWith(countdown: custom).countdown, custom);
     expect(custom.copyWith(clearColor: true), config);
     expect(custom.copyWith(), custom);
     expect(custom.copyWith().hashCode, custom.hashCode);
     for (final changed in [
+      config.copyWith(showDotsInActiveLine: true),
       config.copyWith(dotDuration: seconds(4)),
       config.copyWith(dotCount: 5),
       config.copyWith(direction: LyricCountdownDirection.rightToLeft),
@@ -500,17 +589,18 @@ void main() {
   });
 
   for (final mode in LyricDisplayMode.values) {
-    testWidgets('extra wait breathes with playback and rejoins fading in $mode',
+    testWidgets('dots breathe gently before the normal pulse and fade in $mode',
         (tester) async {
-      final controller = LyricController(
-          document: song(),
-          initialPosition: const Duration(milliseconds: 5400));
+      const firstTick = Duration(microseconds: 1);
+      final controller =
+          LyricController(document: song(), initialPosition: firstTick);
       addTearDown(controller.dispose);
       const active = Color(0x80FFFFFF);
       const inactive = Color(0x20000000);
       final preset = quietPreset.copyWith(
         displayMode: mode,
         countdown: config.copyWith(
+          showDotsInActiveLine: true,
           breathDuration: seconds(2),
           color: active,
           inactiveColor: inactive,
@@ -524,9 +614,30 @@ void main() {
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
       final bounds = session(tester).countdownFrame!.rect;
+      for (final start in [0, 12]) {
+        controller.setPosition(start == 0 ? firstTick : seconds(start));
+        await tester.pumpAndSettle();
+        expect(scales(), hasLength(3));
+        expect(scales(), everyElement(closeTo(1, .00001)));
+        expect(colors(), everyElement(colorCloseTo(active)));
+        // The five-second wait ends with two full 2.4s pulses, both at
+        // 40% of the normal change in brightness and radius.
+        for (final ms in [1400, 3800]) {
+          controller.setPosition(seconds(start) + Duration(milliseconds: ms));
+          await tester.pumpAndSettle();
+          expect(scales(), hasLength(3));
+          expect(scales(), everyElement(closeTo(1 - .14 * .4, .00001)));
+          final alpha = channel(active, 'a') * (1 - .35 * .4);
+          expect(colors(),
+              everyElement(colorCloseTo(withAlphaValue(active, alpha))));
+        }
+      }
+
+      // A partial first cycle must start smoothly at the normal pulse window.
+      controller.setPosition(seconds(5));
+      await tester.pumpAndSettle();
       expect(scales(), everyElement(closeTo(1, .00001)));
       expect(colors(), everyElement(colorCloseTo(active)));
-
       controller.setPosition(const Duration(milliseconds: 6200));
       await tester.pumpAndSettle();
       expect(scales(), everyElement(closeTo(.86, .00001)));
@@ -573,6 +684,7 @@ void main() {
           LyricController(document: song(), initialPosition: seconds(5));
       addTearDown(controller.dispose);
       final perSecond = config.copyWith(
+        showDotsInActiveLine: true,
         breathDuration: seconds(2),
       );
       final preset = quietPreset.copyWith(
@@ -582,11 +694,11 @@ void main() {
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
       final state = session(tester);
-      expect(state.countdownFrame!.progress, 0);
+      expect(state.countdownFrame!.progress, .5);
       expect(state.countdownFrame!.dotProgress, 0);
       controller.setPosition(seconds(8));
       await tester.pumpAndSettle();
-      expect(state.countdownFrame!.progress, .6);
+      expect(state.countdownFrame!.progress, .8);
       expect(state.countdownFrame!.dotProgress, closeTo(1 / 3, .00001));
       expect(countdownDots(tester), hasLength(3));
       final scroll = state.scrollY;
@@ -595,9 +707,11 @@ void main() {
       expect(state.scrollY, scroll);
       controller.setPosition(seconds(4));
       await tester.pumpAndSettle();
-      expect(state.hasCountdown, isFalse);
+      expect(state.countdownFrame!.progress, .4);
+      expect(state.countdownFrame!.dotProgress, 0);
       controller.timeOffset = seconds(2);
       await tester.pumpAndSettle();
+      expect(state.countdownFrame!.progress, .6);
       expect(state.countdownFrame!.dotProgress, 0);
       controller.setPosition(seconds(6));
       await tester.pumpAndSettle();
@@ -609,7 +723,10 @@ void main() {
                   dotDuration: seconds(10), breathDuration: Duration.zero))));
       await tester.pumpAndSettle();
       expect(state.countdownFrame!.dotProgress, .8);
-      expect(state.countdownFrame!.rect.center.dy, closeTo(120, .01));
+      final anchor = mode == LyricDisplayMode.activeLine
+          ? state.lineRect(0)
+          : state.countdownFrame!.rect;
+      expect(anchor.center.dy, closeTo(120, .01));
       controller.loadDocument(LyricDocument(lines: [line(0)]));
       await tester.pumpAndSettle();
       expect(session(tester).hasCountdown, isFalse);
@@ -634,14 +751,17 @@ void main() {
   for (final mode in LyricDisplayMode.values) {
     for (final layoutMode in LyricLayoutMode.values) {
       testWidgets(
-          'dots exclusively own focus through entry, seek and reconfiguration in $mode/$layoutMode',
+          'interludes focus the preview without playback activity in $mode/$layoutMode',
           (tester) async {
         final semantics = tester.ensureSemantics();
         String label() =>
             tester.semantics.find(find.byType(LyricViewport)).label;
-        final duringGap = mode == LyricDisplayMode.activeLine ? '' : 'Lyric';
-        final controller =
-            LyricController(document: song(), initialPosition: seconds(18));
+        final controller = LyricController(
+            document: LyricDocument(lines: [
+              line(10, end: 12, text: 'Before'),
+              line(22, end: 25, text: 'After'),
+            ]),
+            initialPosition: seconds(11));
         addTearDown(controller.dispose);
         final preset = quietPreset.copyWith(
           displayMode: mode,
@@ -656,26 +776,34 @@ void main() {
         await tester.pumpAndSettle();
         final state = session(tester);
         expect(state.activity(0), 1);
-        expect(label(), 'Lyric');
-        controller.setPosition(seconds(19));
+        expect(label(), 'Before');
+        controller.setPosition(seconds(12));
         await tester.pump();
         expect(controller.activeLineIndex, 0);
         expect(state.activeIndex, -1);
         expect(state.hasCountdown, isTrue);
-        expect(label(), duringGap);
+        expect(label(), 'After');
+        expect(state.displayIndex, 1);
+        expect(state.blurFor(1), 0);
+        final layout = state.layout;
         for (var frame = 0; frame < 30; frame++) {
           expect(state.activity(0), 0);
           expect(state.activity(1), 0);
           expect(state.paintsActive(0), isFalse);
           await tester.pump(const Duration(milliseconds: 16));
         }
-        expect(state.focus, .5);
+        expect(state.focus, 1);
         controller.setPosition(seconds(22));
+        await tester.pump();
+        if (mode == LyricDisplayMode.activeLine) {
+          expect(state.layout, same(layout));
+          expect(state.paintRows.single.visual.opacity, 1);
+        }
         await tester.pumpAndSettle();
         expect(state.hasCountdown, isFalse);
         expect(state.activeIndex, 1);
         expect(state.activity(1), 1);
-        expect(label(), 'Lyric');
+        expect(label(), 'After');
         controller.setPosition(seconds(20));
         await tester.pump();
         expect(state.activity(1), 0);
@@ -685,12 +813,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(state.activeIndex, 0);
         expect(state.activity(0), 1);
-        expect(label(), 'Lyric');
+        expect(label(), 'Before');
         await tester.pumpWidget(host(controller, preset: preset));
         await tester.pump();
         expect(state.hasCountdown, isTrue);
         expect(state.activity(0), 0);
-        expect(label(), duringGap);
+        expect(label(), 'After');
         semantics.dispose();
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -711,7 +839,8 @@ void main() {
   testWidgets(
       'breathing respects reduced motion, ticker mode and the fading phase',
       (tester) async {
-    final controller = LyricController(document: song());
+    final controller = LyricController(
+        document: song(), timeOffset: const Duration(milliseconds: -1));
     addTearDown(controller.dispose);
     final perSecond = config.copyWith(
       breathDuration: seconds(2),
@@ -722,7 +851,7 @@ void main() {
         bool reduced = false,
         bool enabled = true,
         bool breathes = false}) async {
-      controller.setPosition(seconds(10) - remaining);
+      controller.setPosition(seconds(10) - remaining - controller.timeOffset);
       await tester.pumpWidget(MediaQuery(
         data: MediaQueryData(disableAnimations: reduced),
         child: TickerMode(
@@ -745,6 +874,10 @@ void main() {
     await check(perSecond, breathes: true);
     await check(perSecond, reduced: true);
     await check(perSecond, enabled: false);
+    await check(perSecond, remaining: seconds(9), reduced: true);
+    await check(perSecond, remaining: seconds(9), enabled: false);
+    await check(perSecond.copyWith(breathDuration: Duration.zero),
+        remaining: seconds(9));
     await check(perSecond, remaining: seconds(3));
     await check(perSecond, remaining: seconds(2));
     await check(perSecond.copyWith(breathDuration: Duration.zero),
@@ -763,24 +896,35 @@ void main() {
       final controller = LyricController(document: song());
       addTearDown(controller.dispose);
       final preset = quietPreset.copyWith(
-        countdown: config,
+        countdown: config.copyWith(showDotsInActiveLine: true),
         displayMode: mode,
         emptyBuilder: (_) => const Text('Empty'),
       );
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
       final state = session(tester);
-      expect(session(tester).hasCountdown, isTrue);
-      expect(find.text('Empty'), findsNothing);
-      expect(state.countdownFrame!.rect.center.dy, closeTo(120, .01));
-      if (mode == LyricDisplayMode.scrollable) {
-        expect(
-            state.countdownFrame!.rect.bottom, lessThan(state.lineRect(0).top));
+      void expectPreview(int index) {
+        final frame = state.countdownFrame!;
+        expect(frame.displayStart, frame.gapStart);
+        final dots = frame.rect;
+        final lyric = state.lineRect(index);
+        expect(controller.activeLineIndex, index == 0 ? null : 0);
+        expect(state.activeIndex, -1);
+        expect(state.displayIndex, index);
+        expect(state.paintRows.map((row) => row.index), contains(index));
+        expect(state.activity(index), 0);
+        expect(dots.bottom + config.spacing, closeTo(lyric.top, .01));
+        final anchor = mode == LyricDisplayMode.activeLine ? lyric : dots;
+        expect(anchor.center.dy, closeTo(120, .01));
       }
+
+      expectPreviewOnly(tester, 0);
+      expect(find.text('Empty'), findsNothing);
       final viewport = tester.widget(find.byType(LyricViewport));
       final metrics = state.layout?.metrics;
       controller.setPosition(seconds(5));
       await tester.pumpAndSettle();
+      expectPreview(0);
       expect(state.countdownFrame!.progress, .5);
       expect(state.countdownFrame!.remaining, seconds(5));
       await tester.pump(seconds(20)); // A paused clock does not advance dots.
@@ -788,16 +932,14 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
       expect(tester.widget(find.byType(LyricViewport)), same(viewport));
       expect(state.layout?.metrics, same(metrics));
+      controller.setPosition(Duration.zero);
+      await tester.pumpAndSettle();
+      expectPreviewOnly(tester, 0);
       for (final position in [10, 12, 18, 22, 26, 50, 5]) {
         controller.setPosition(seconds(position));
         await tester.pumpAndSettle();
         expect(state.hasCountdown, [12, 18, 5].contains(position));
-        if (state.hasCountdown) {
-          expect(state.countdownFrame!.rect.center.dy, closeTo(120, .01));
-          if (mode == LyricDisplayMode.activeLine) {
-            expect(state.visibleIndices, isEmpty);
-          }
-        }
+        if (state.hasCountdown) expectPreview(position == 5 ? 0 : 1);
         expect(tester.takeException(), isNull);
       }
       controller.loadDocument(LyricDocument(lines: [line(0), line(2)]));
@@ -817,6 +959,7 @@ void main() {
     const padding = EdgeInsets.only(top: 12, bottom: 16);
     const preset = LyricPreset(
       displayMode: LyricDisplayMode.activeLine,
+      countdown: LyricCountdown(showDotsInActiveLine: true),
       motion: LyricMotionConfig(lineTransition: LyricLineTransitions.mist),
       layout: LyricLayoutConfig(
           activeAnchor: LyricAnchor.pixels(200), padding: padding),
@@ -833,7 +976,13 @@ void main() {
           expect(dot.center.dy - dot.radius, greaterThanOrEqualTo(padding.top));
           expect(dot.center.dy + dot.radius,
               lessThanOrEqualTo(height - padding.bottom));
-          if (height == 320) expect(dot.center.dy, padding.top + 200);
+        }
+        final preview = session(tester).lineRect(position == 8 ? 0 : 1);
+        expect(dots.first.center.dy + dots.first.radius, lessThan(preview.top));
+        expect(
+            preview.bottom, lessThanOrEqualTo(height - padding.bottom + .01));
+        if (height == 320) {
+          expect(preview.center.dy, closeTo(padding.top + 200, .01));
         }
       }
     }
@@ -849,8 +998,21 @@ void main() {
     await tester.pumpWidget(host(controller, preset: preset, viewId: 'canvas'));
     await tester.pumpAndSettle();
     final state = session(tester);
-    expect(state.hasCountdown, isFalse);
-    expect(countdownDots(tester), isEmpty);
+    // Only the player position controls visibility. The corrected position
+    // still supplies the preview and fade progress.
+    expect(controller.effectivePosition, seconds(2));
+    expectPreviewOnly(tester, 0);
+    controller.timeOffset = seconds(13);
+    await tester.pumpAndSettle();
+    expectPreviewOnly(tester, 1);
+    controller.timeOffset = seconds(-3);
+    controller.setPosition(seconds(1));
+    await tester.pumpAndSettle();
+    expect(controller.effectivePosition, Duration.zero);
+    expect(state.countdownFrame!.progress, 0);
+    expect(state.countdownFrame!.dotProgress, 0);
+    expect(countdownDots(tester), hasLength(3));
+    controller.timeOffset = Duration.zero;
     controller.setPosition(seconds(5));
     await tester.pumpAndSettle();
     expect(countdownDots(tester), hasLength(3));
@@ -863,7 +1025,8 @@ void main() {
     controller.setPosition(seconds(6));
     await tester.pumpAndSettle();
     expect(state.countdownFrame!.remaining, seconds(2));
-    expect(state.countdownFrame!.progress, closeTo(1 / 3, .00001));
+    expect(state.countdownFrame!.progress, .8);
+    expect(state.countdownFrame!.dotProgress, closeTo(1 / 3, .00001));
     expect(state.presentation.value, presentation);
     expect(tester.widget(find.byType(LyricViewport)), same(viewport));
     controller.timeOffset = seconds(1);
@@ -880,9 +1043,10 @@ void main() {
   testWidgets('dragging scrolls dots out and back without hiding the countdown',
       (tester) async {
     final controller = LyricController(
+        initialPosition: seconds(1),
         document: LyricDocument(lines: [
-      for (var i = 0; i < 30; i++) line(10 + i * 12, end: 12 + i * 12),
-    ]));
+          for (var i = 0; i < 30; i++) line(10 + i * 12, end: 12 + i * 12),
+        ]));
     addTearDown(controller.dispose);
     await tester.pumpWidget(
         host(controller, preset: quietPreset.copyWith(countdown: config)));
@@ -922,8 +1086,49 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets(
-      'shared playback keeps countdown configuration local to each view',
+  testWidgets('switching sources at the same position resets dot visibility',
+      (tester) async {
+    final position = seconds(15);
+    final source = _CountdownSource()..position = position;
+    final replacement = _CountdownSource()..position = position;
+    addTearDown(source.dispose);
+    addTearDown(replacement.dispose);
+    final document = song();
+    final controller =
+        LyricController(document: document, initialPosition: position);
+    addTearDown(controller.dispose);
+    // Rise moves and scales the inactive row. Its painted center should
+    // replace the dots at the anchor whenever a new source is paused.
+    final preset = quietPreset.copyWith(
+      countdown: config,
+      motion: quietPreset.motion
+          .copyWith(lineTransition: LyricLineTransitions.rise),
+    );
+    await tester.pumpWidget(host(controller, preset: preset));
+    final view = session(tester);
+    expect(countdownDots(tester), hasLength(3));
+    // Both switches preserve the position and paused state.
+    for (final player in [source, replacement]) {
+      controller.progressSource = player;
+      await tester.pumpAndSettle();
+      expectPreviewOnly(tester, 1);
+      player.update(position, advancing: true);
+      await tester.pump();
+      player.update(position);
+      await tester.pumpAndSettle();
+      expect(countdownDots(tester), hasLength(3));
+      expect(view.countdownFrame!.rect.center.dy, closeTo(120, .01));
+    }
+    controller.loadDocument(document);
+    await tester.pumpAndSettle();
+    expectPreviewOnly(tester, 1);
+    controller.progressSource = null;
+    await tester.pumpAndSettle();
+    expect(countdownDots(tester), hasLength(3));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('views share playback history but keep their own dot styles',
       (tester) async {
     final source = _CountdownSource();
     final controller =
@@ -932,47 +1137,67 @@ void main() {
     addTearDown(source.dispose);
     Widget views({bool enabled = true}) => TickerMode(
         enabled: enabled,
-        child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Row(children: [
-              Expanded(
-                  child: LyricView(
-                      controller: controller,
-                      preset: quietPreset.copyWith(countdown: config))),
-              Expanded(
-                  child: LyricView(
-                      controller: controller,
-                      preset: quietPreset.copyWith(
-                          countdown:
-                              config.copyWith(breathDuration: Duration.zero)))),
-            ])));
+        child: Column(children: [
+          host(controller, preset: quietPreset.copyWith(countdown: config)),
+          host(controller,
+              preset: quietPreset.copyWith(
+                  displayMode: LyricDisplayMode.activeLine,
+                  countdown: const LyricCountdown(showDotsInActiveLine: true))),
+        ]));
     await tester.pumpWidget(views());
     await tester.pumpAndSettle();
-    expect(session(tester).hasCountdown, isTrue);
-    source.position = seconds(5);
-    source.isAdvancing = true;
-    source.events.add(null);
+    for (final position in [0, 15, 0]) {
+      source.update(seconds(position));
+      await tester.pumpAndSettle();
+      for (final at in [0, 1]) {
+        expectPreviewOnly(tester, position == 0 ? 0 : 1, at: at);
+      }
+      if (position == 15) {
+        await controller.scrollToLine(0, animate: false);
+        expect(session(tester).following, isFalse);
+        await controller.resumeFollow(animate: false);
+        await tester.pumpAndSettle();
+        expectPreviewOnly(tester, 1);
+      }
+    }
+    source.update(Duration.zero, advancing: true);
     await tester.pump();
+    for (final at in [0, 1]) {
+      expect(countdownDots(tester, at: at), hasLength(3));
+      expect(session(tester, at: at).countdownFrame!.progress, 0);
+    }
+    source.update(seconds(5), advancing: true);
+    await tester.pump();
+    expect(countdownDots(tester).first.radius,
+        lessThan(countdownDots(tester, at: 1).first.radius));
     source.position = seconds(8);
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump();
     expect(session(tester).hasCountdown, isTrue);
     expect(session(tester, at: 1).hasCountdown, isTrue);
     expect(session(tester).countdownFrame!.progress, .8);
-    expect(
-        session(tester, at: 1).countdownFrame!.progress, closeTo(1 / 3, .001));
-    source.isAdvancing = false;
-    source.events.add(null);
+    expect(session(tester, at: 1).countdownFrame!.progress, .8);
+    expect(session(tester, at: 1).countdownFrame!.dotProgress,
+        closeTo(1 / 3, .001));
+    source.update(seconds(8));
     await tester.pumpAndSettle();
     await tester.pump(seconds(5));
     expect(session(tester).countdownFrame!.progress, .8);
     expect(tester.binding.transientCallbackCount, 0);
     await tester.pumpWidget(views(enabled: false));
-    source.position = seconds(1);
-    source.events.add(null);
+    source.update(seconds(1));
     await tester.pumpAndSettle();
     expect(session(tester).hasCountdown, isTrue);
     expect(session(tester).countdownFrame!.progress, .1);
+    source.update(Duration.zero);
+    await tester.pumpAndSettle();
+    expect(countdownDots(tester), hasLength(3));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(views());
+    await tester.pumpAndSettle();
+    for (final at in [0, 1]) {
+      expect(countdownDots(tester, at: at), hasLength(3));
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -1072,7 +1297,7 @@ void main() {
       final state = session(tester);
       final reference = session(tester, at: 1);
       final metrics = state.layout!.metrics;
-      // Cover future, visible and completed intros/interludes, then seek back.
+      // Cover the whole intro and both ends of the interlude, then seek back.
       for (final position in [
         0,
         6,
@@ -1087,13 +1312,14 @@ void main() {
         30,
         7,
         19,
-        6
+        6,
+        0
       ]) {
         controller.setPosition(seconds(position));
         await tester.pumpAndSettle();
-        final nextIndex = [7, 9].contains(position)
+        final nextIndex = position > 0 && position < 10
             ? 0
-            : [19, 21].contains(position)
+            : position >= 12 && position < 22
                 ? 1
                 : null;
         final current = state.layout!;
@@ -1129,7 +1355,7 @@ void main() {
     testWidgets('countdown insertion reflows an unchanged lyric in $layoutMode',
         (tester) async {
       final controller =
-          LyricController(document: song(), initialPosition: seconds(18));
+          LyricController(document: song(), initialPosition: seconds(11));
       addTearDown(controller.dispose);
       await tester.pumpWidget(host(controller,
           preset: quietPreset.copyWith(
@@ -1144,7 +1370,7 @@ void main() {
       await tester.pumpAndSettle();
       final state = session(tester);
       final nextTop = state.lineRect(1).top;
-      controller.setPosition(seconds(19));
+      controller.setPosition(seconds(12));
       await tester.pump();
       expect(state.activeIndex, -1);
       expect(state.lineRect(1).top, closeTo(nextTop, .01));
@@ -1161,26 +1387,55 @@ void main() {
     });
   }
 
-  testWidgets('mode and document switches do not use stale countdown geometry',
+  testWidgets('mode changes and dot visibility preserve the next lyric',
       (tester) async {
     final controller = LyricController(document: song())
       ..setPosition(seconds(15));
     addTearDown(controller.dispose);
-    for (final mode in [
-      LyricDisplayMode.activeLine,
-      LyricDisplayMode.scrollable,
-      LyricDisplayMode.activeLine,
-      LyricDisplayMode.scrollable
-    ]) {
-      await tester.pumpWidget(host(controller,
-          preset: quietPreset.copyWith(
-            countdown: config,
-            displayMode: mode,
-          )));
+    final list = quietPreset.copyWith(countdown: const LyricCountdown());
+    final single = list.copyWith(displayMode: LyricDisplayMode.activeLine);
+    Future<void> show(LyricPreset preset, {required bool dots}) async {
+      await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
-      expect(session(tester).hasCountdown, isTrue);
+      final state = session(tester);
+      expect(preset.showsCountdownDots, dots);
+      expect(state.hasCountdown, isTrue);
+      expect(state.displayIndex, 1);
+      expect(state.activity(1), 0);
+      expect(state.countdownFrame != null, dots);
+      expect(countdownDots(tester), hasLength(dots ? 3 : 0));
+      if (preset.displayMode == LyricDisplayMode.activeLine) {
+        expect(state.paintRows.single.index, 1);
+        expect(state.lineRect(1).center.dy, closeTo(120, .01));
+        expect(state.layout!.countdownExtent, 0);
+      } else {
+        expect(state.layout!.countdownIndex, 1);
+      }
       expect(tester.takeException(), isNull);
     }
+
+    await show(list, dots: true);
+    await show(single, dots: false);
+    final layout = session(tester).layout;
+    await show(
+        single.copyWith(
+            countdown: single.countdown.copyWith(showDotsInActiveLine: true)),
+        dots: true);
+    // A hidden row must not push the preview away from its anchor.
+    await show(
+        single.copyWith(countdown: single.countdown.copyWith(height: 300)),
+        dots: false);
+    expect(session(tester).layout, same(layout));
+    await tester.pumpWidget(host(controller,
+        preset: single.copyWith(countdown: const LyricCountdown.none())));
+    await tester.pumpAndSettle();
+    expect(session(tester).hasCountdown, isFalse);
+    expect(session(tester).countdownNextIndex, isNull);
+    expect(session(tester).paintRows.single.index, 0);
+    expect(countdownDots(tester), isEmpty);
+    await show(single, dots: false);
+    await show(single.copyWith(displayMode: LyricDisplayMode.scrollable),
+        dots: true);
     controller.loadDocument(LyricDocument(lines: [
       for (var i = 0; i < 10; i++) line(i, text: ''),
       line(30),
@@ -1261,6 +1516,12 @@ void main() {
 
 class _CountdownSource implements LyricProgressSource {
   final events = StreamController<void>.broadcast(sync: true);
+  void update(Duration time, {bool advancing = false}) {
+    position = time;
+    isAdvancing = advancing;
+    events.add(null);
+  }
+
   Future<void> dispose() => events.close();
   @override
   Duration position = Duration.zero;

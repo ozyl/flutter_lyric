@@ -197,7 +197,7 @@ class LyricGeometry {
       required LyricCameraFrame? camera}) {
     if (rect.isEmpty) return null;
     if (lineRoll != null) return lineRoll;
-    // The camera fits both, but the lyric alone remains tappable.
+    // Fit the dots with their preview. Only the lyric remains tappable.
     if (countdown != null) rect = rect.expandToInclude(countdown);
     if (camera != null) {
       if (!camera.contains(index)) return null;
@@ -205,7 +205,7 @@ class LyricGeometry {
           Offset(size.width / 2, activeAnchorY), rect, _readingInsets);
     }
     // Both reduced motion and a disabled TickerMode skip the camera frame.
-    if (style.mist != null || preset.hasCamera) {
+    if (countdown != null || style.mist != null || preset.hasCamera) {
       return _staticFit(rect);
     }
     final roll = cylinder(following);
@@ -290,8 +290,10 @@ class LyricGeometry {
         (sigma * 3 + preset.motion.wordEffects.extent) * state.scale;
     final padded = padding == 0 ? bounds : bounds.inflate(padding);
     // Mist can move an out-of-bounds pixel anchor back into a shorter view.
-    final projectFirst =
-        preset.hasCamera || style.mist != null || lineRoll != null;
+    final projectFirst = preset.hasCamera ||
+        style.mist != null ||
+        countdown != null ||
+        lineRoll != null;
     if (cull && !projectFirst && !padded.overlaps(flatViewport(following))) {
       return null;
     }

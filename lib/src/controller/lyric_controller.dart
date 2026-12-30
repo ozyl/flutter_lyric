@@ -47,6 +47,9 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
   final _ControllerChanges _changes = _ControllerChanges();
   final Map<Object, LyricViewConnection> _views = {};
   LyricProgressSource? _source;
+  // A paused clock (including a seek) doesn't tell a new view whether the
+  // current song has started. Retain that history across view changes.
+  bool _sourceHasPlayed = false;
   StreamSubscription<void>? _subscription;
   _ProgressSampler? _sampler;
   bool _disposed = false;
@@ -106,11 +109,12 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
   set progressSource(LyricProgressSource? source) {
     _checkAlive();
     if (identical(source, _source)) return;
-    final manualChanged = _source == null || source == null;
+    final modeChanged = _source == null || source == null || _sourceHasPlayed;
     final previous = value;
     _subscription?.cancel();
     _subscription = null;
     _source = source;
+    _sourceHasPlayed = false;
     if (source != null) {
       _subscription = source.changes.listen((_) {
         if (!_disposed && identical(_source, source)) _sample();
@@ -119,7 +123,7 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
     _sample();
     // The source mode is a view dependency, separate from playback state.
     // If sampling already published a snapshot, views have received it.
-    if (manualChanged && identical(previous, value)) {
+    if (modeChanged && identical(previous, value)) {
       for (final view in _views.values.toList()) {
         if (view._attached) view.onSourceModeChanged?.call();
       }
@@ -161,6 +165,9 @@ class LyricController implements ValueListenable<LyricPlaybackState> {
 
   void _publish(LyricPlaybackState next, {bool force = false}) {
     final old = _state;
+    // Forced snapshots start a new document, even when reloading the same
+    // instance. An already running source can start it immediately.
+    if (force || next.isAdvancing) _sourceHasPlayed = next.isAdvancing;
     if (!force &&
         identical(old.document, next.document) &&
         old.position == next.position &&
@@ -267,6 +274,12 @@ class LyricViewConnection {
   bool _attached = true;
   Object? _command;
   int get documentRevision => controller._documentRevision;
+
+  // Manual clocks only have positions. Ignore lyric offsets so a positive
+  // calibration cannot start the countdown on the idle screen.
+  bool get playbackStarted => controller.progressSource == null
+      ? controller.position > Duration.zero
+      : controller._sourceHasPlayed;
 
   LyricViewConnection(
       {required this.controller,

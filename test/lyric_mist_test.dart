@@ -233,7 +233,7 @@ void main() {
   });
 
   testWidgets(
-      'Mist exits for countdowns and honors holdLastLine at a timed ending',
+      'Mist previews at the interlude and honors holdLastLine at a timed ending',
       (tester) async {
     final controller = LyricController(
         document: LyricDocument(lines: [
@@ -249,14 +249,25 @@ void main() {
     String label() => tester.semantics.find(find.byType(LyricViewport)).label;
     await tester.pumpWidget(host(controller, preset: mist));
     final s = session(tester);
-    controller.setPosition(const Duration(milliseconds: 2875));
+    controller.setPosition(const Duration(milliseconds: 1875));
     await tester.pump();
+    expect(s.hasCountdown, isFalse);
     expect(s.paintRows.single.visual.opacity, closeTo(.5, .01));
-    controller.setPosition(const Duration(seconds: 3));
+    controller.setPosition(const Duration(seconds: 2));
     await tester.pump();
     expect(s.hasCountdown, isTrue);
-    expect(s.paintRows, isEmpty);
-    expect(label(), isEmpty);
+    expect(s.countdownFrame, isNull);
+    expect(s.paintRows.single.index, 1);
+    expect(s.activity(1), 0);
+    expect(label(), 'There');
+    final preview = s.layout;
+    controller.setPosition(const Duration(seconds: 6));
+    await tester.pump();
+    expect(s.layout, same(preview));
+    expect(s.hasCountdown, isFalse);
+    expect(s.activity(1), 1);
+    expect(s.paintRows.single.visual.opacity, 1);
+    expect(s.paintRows.single.ripple, 0);
     controller.setPosition(const Duration(milliseconds: 8875));
     await tester.pump();
     expect(s.paintRows.single.visual.opacity, 1);
@@ -278,6 +289,12 @@ void main() {
     expect(label(), isEmpty);
     controller.setPosition(const Duration(seconds: 8));
     await tester.pump();
+    expect(label(), 'There');
+    // Seeking straight to the cue must also skip a second entrance.
+    controller.setPosition(const Duration(seconds: 6));
+    await tester.pump();
+    expect(s.paintRows.single.visual.opacity, 1);
+    expect(s.paintRows.single.sigma, 0);
     expect(label(), 'There');
     semantics.dispose();
   });

@@ -324,15 +324,38 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a static single-line preview waits for the cue to repaint',
+      (tester) async {
+    final controller = LyricController()
+      ..load('[00:00]First\n[00:02]\n[00:08]Next');
+    addTearDown(controller.dispose);
+    controller.setPosition(const Duration(seconds: 2));
+    const cinema = LyricPresets.cinema;
+    await tester.pumpWidget(host(controller, preset: cinema));
+    await tester.pumpAndSettle();
+    final state = session(tester);
+    expect(state.countdownNextIndex, 2);
+    var repaints = 0;
+    state.addListener(() => repaints++);
+    controller.setPosition(const Duration(seconds: 6));
+    await tester.pump();
+    expect(repaints, 0);
+    controller.setPosition(const Duration(seconds: 8));
+    await tester.pump();
+    expect(repaints, greaterThan(0));
+    expect(state.activeIndex, 2);
+  });
+
   testWidgets(
       'timed words, simulated timing and countdowns repaint on progress',
       (tester) async {
     final controller = LyricController();
     addTearDown(controller.dispose);
 
-    Future<void> check(String source, {LyricPreset? preset}) async {
+    Future<void> check(String source,
+        {LyricPreset? preset, Duration start = Duration.zero}) async {
       controller
-        ..setPosition(Duration.zero)
+        ..setPosition(start)
         ..load(source);
       await tester.pumpWidget(host(controller, preset: preset));
       await tester.pumpAndSettle();
@@ -352,7 +375,8 @@ void main() {
             wordEffects: LyricWordEffects(lift: 5, simulateTiming: true),
           ),
         ));
-    await check('[00:03]First');
+    // Check progress after the dots have already taken their row.
+    await check('[00:03]First', start: const Duration(milliseconds: 1));
   });
 
   for (final preset in {

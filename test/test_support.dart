@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
@@ -50,9 +51,28 @@ class PaintedDot {
 
 class _DotRecordingCanvas implements Canvas {
   final List<PaintedDot> dots = [];
+  final _transforms = [Matrix4.identity()];
+
   @override
-  void drawCircle(Offset center, double radius, Paint paint) =>
+  void save() => _transforms.add(Matrix4.copy(_transforms.last));
+  @override
+  void saveLayer(Rect? bounds, Paint paint) => save();
+  @override
+  void restore() => _transforms.removeLast();
+  @override
+  void transform(Float64List matrix4) =>
+      _transforms.last.multiply(Matrix4.fromFloat64List(matrix4));
+  @override
+  void drawCircle(Offset center, double radius, Paint paint) {
+    if (_transforms.last.isIdentity()) {
       dots.add(PaintedDot(center, radius, paint.color));
+      return;
+    }
+    final bounds = MatrixUtils.transformRect(
+        _transforms.last, Rect.fromCircle(center: center, radius: radius));
+    dots.add(PaintedDot(bounds.center, bounds.height / 2, paint.color));
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }

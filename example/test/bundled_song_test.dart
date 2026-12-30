@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lyric/flutter_lyric.dart';
 import 'package:flutter_lyric/src/view/lyric_viewport.dart';
+import 'package:flutter_lyric_example/demo_presets.dart';
 import 'package:flutter_lyric_example/demo_songs.dart';
 import 'package:flutter_lyric_example/main.dart';
 import 'package:flutter_lyric_example/mist_backdrop.dart';
@@ -22,6 +23,10 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 const _vocalStart = Duration(milliseconds: 10615);
 const _duration = Duration(milliseconds: 173662);
+const _gaps = [
+  (0, Duration.zero, _vocalStart),
+  (16, Duration(milliseconds: 70310), Duration(milliseconds: 84580)),
+];
 
 RenderLyricViewport _viewport(WidgetTester tester) =>
     tester.renderObject<RenderLyricViewport>(find.byType(LyricViewport));
@@ -285,8 +290,10 @@ void main() {
     await pumpStudio(tester);
     await tester.tap(find.text('Plain LRC').last);
     await pumpStudio(tester);
+    expect(_viewport(tester).session.countdownFrame, isNull);
     controls(tester).onPlay();
     await tester.pump();
+    expect(_viewport(tester).session.countdownFrame?.nextIndex, 0);
     final preview = tester.widget<LyricView>(find.byType(LyricView)).controller;
     expect(preview.document!.lines.first.words, isNull);
     player.position = const Duration(seconds: 31);
@@ -301,6 +308,73 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('only playback starts dots, even after a seek into a break', (
+    tester,
+  ) async {
+    final player = await _mount(tester, const Size(390, 844));
+    final view = _viewport(tester).session;
+    final (index, _, end) = _gaps.last;
+    controls(tester).onSeek(end - const Duration(seconds: 2));
+    await pumpStudio(tester);
+    expect(view.countdownNextIndex, index);
+    expect(view.paintRows.map((row) => row.index), contains(index));
+    expect(view.layout!.countdownExtent, 0);
+    expect(view.countdownFrame, isNull);
+    expect(find.byType(LyricViewport), isNot(paints..circle()));
+
+    player.processingState = ProcessingState.buffering;
+    controls(tester).onPlay();
+    await tester.pump();
+    expect(player.playing, isTrue);
+    expect(view.countdownFrame, isNull);
+    player.processingState = ProcessingState.ready;
+    player._emit();
+    await pumpStudio(tester);
+    expect(view.countdownFrame!.dotProgress, closeTo(1 / 3, .001));
+    expect(find.byType(LyricViewport), paintsExactlyCountTimes(#drawCircle, 3));
+    controls(tester).onPlay();
+    await pumpStudio(tester);
+    expect(player.playing, isFalse);
+    expect(view.countdownFrame!.dotProgress, closeTo(1 / 3, .001));
+  });
+
+  testWidgets('paused dots follow preset and timing changes until a new song', (
+    tester,
+  ) async {
+    await _mount(tester, const Size(390, 844));
+    final parent = _viewport(tester).session.controller;
+    controls(tester).onPlay();
+    await tester.pump();
+    controls(tester).onPlay();
+    await tester.pump();
+    controls(tester).onSeek(_vocalStart - const Duration(milliseconds: 1500));
+    await pumpStudio(tester);
+    final state = tester
+        .widget<PresetGallery>(find.byType(PresetGallery))
+        .state;
+    state.select(state.catalog.singleWhere((item) => item.id == 'aurora'));
+    await pumpStudio(tester);
+    expect(_viewport(tester).session.countdownFrame!.dotProgress, .5);
+
+    // Plain LRC first appears after the user has paused the original timing.
+    await tester.tap(find.byKey(const ValueKey('timing-mode')));
+    await pumpStudio(tester);
+    await tester.tap(find.text('Plain LRC').last);
+    await pumpStudio(tester);
+    final preview = _viewport(tester).session;
+    expect(preview.controller, isNot(same(parent)));
+    expect(preview.controller.isAdvancing, isFalse);
+    expect(preview.countdownFrame!.dotProgress, .5);
+    controls(tester).onSeek(Duration.zero);
+    await pumpStudio(tester);
+    expect(preview.countdownFrame!.dotProgress, 0);
+    parent.load('[00:10]Replacement');
+    await pumpStudio(tester);
+    expect(preview.displayLine?.text, 'Replacement');
+    expect(preview.countdownFrame, isNull);
+    expect(preview.layout!.countdownExtent, 0);
+  });
+
   for (final layoutMode in LyricLayoutMode.values) {
     testWidgets('intro and interlude countdowns follow seeks in $layoutMode', (
       tester,
@@ -309,32 +383,42 @@ void main() {
       final state = tester
           .widget<PresetGallery>(find.byType(PresetGallery))
           .state;
-      const countdown = LyricCountdown();
+      final countdown = state.preset.countdown;
       state.update(
         state.preset.copyWith(
           layout: state.preset.layout.copyWith(layoutMode: layoutMode),
-          countdown: countdown,
         ),
       );
-      final view = tester
-          .renderObject<RenderLyricViewport>(find.byType(LyricViewport))
-          .session;
-      for (final (index, start, end) in const [
-        (0, Duration.zero, _vocalStart),
-        (16, Duration(milliseconds: 70310), Duration(milliseconds: 84580)),
-      ]) {
-        final show = end - countdown.dotDuration;
-        controls(tester).onSeek(show - const Duration(milliseconds: 1));
-        await pumpStudio(tester);
-        expect(view.hasCountdown, isFalse);
-
-        controls(tester).onSeek(show);
+      final view = _viewport(tester).session;
+      await pumpStudio(tester);
+      expect(view.countdownNextIndex, 0);
+      expect(view.paintRows.first.index, 0);
+      expect(view.countdownFrame, isNull);
+      expect(view.layout!.countdownExtent, 0);
+      expect(find.byType(LyricViewport), isNot(paints..circle()));
+      controls(tester).onPlay();
+      for (final (index, start, end) in _gaps) {
+        if (index != 0) {
+          controls(tester).onSeek(start - const Duration(milliseconds: 1));
+          await pumpStudio(tester);
+          expect(view.hasCountdown, isFalse);
+          controls(tester).onSeek(start);
+        }
         await pumpStudio(tester);
         final frame = view.countdownFrame!;
         expect(frame.isIntro, index == 0);
         expect(frame.gapStart, start);
         expect(frame.gapEnd, end);
+        expect(frame.displayStart, start);
         expect(frame.nextIndex, index);
+        final preview = view.paintRows.firstWhere((row) => row.index == index);
+        expect(preview.sigma, 0);
+        expect(preview.visual.opacity, 1);
+        expect(preview.visual.activity, 0);
+        expect(
+          find.byType(LyricViewport),
+          paintsExactlyCountTimes(#drawCircle, 3),
+        );
         expect(
           frame.rect.center.dy,
           closeTo(
@@ -351,13 +435,55 @@ void main() {
         await pumpStudio(tester);
         expect(view.hasCountdown, isFalse);
         expect(view.controller.activeLineIndex, index);
+        expect(view.activity(index), 1);
 
-        controls(tester).onSeek(show);
+        controls(tester).onSeek(start);
         await pumpStudio(tester);
         expect(view.hasCountdown, isTrue);
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  for (final demo in demoPresets) {
+    if (demo.preset.displayMode != LyricDisplayMode.activeLine) continue;
+    testWidgets('${demo.id} previews each gap in place without dots', (
+      tester,
+    ) async {
+      await _mount(tester, const Size(390, 844));
+      final state = tester
+          .widget<PresetGallery>(find.byType(PresetGallery))
+          .state;
+      controls(tester).onPlay();
+      await tester.pump();
+      controls(tester).onPlay();
+      await tester.pump();
+      state.select(demo);
+      await pumpStudio(tester);
+      final view = _viewport(tester).session;
+      for (final (index, start, end) in _gaps) {
+        controls(tester).onSeek(start);
+        await tester.pump();
+        expect(view.countdownNextIndex, index);
+        expect(view.paintRows.single.index, index);
+        expect(view.activity(index), 0);
+        expect(view.countdownFrame, isNull);
+        expect(view.layout!.countdownExtent, 0);
+        expect(find.byType(LyricViewport), isNot(paints..circle()));
+
+        controls(tester).onSeek(end - const Duration(milliseconds: 1));
+        await tester.pump();
+        final preview = view.contentRect(index);
+        controls(tester).onSeek(end);
+        await tester.pump();
+        expect(view.controller.activeLineIndex, index);
+        expect(view.activity(index), 1);
+        expect(
+          view.contentRect(index),
+          rectMoreOrLessEquals(preview, epsilon: 1),
+        );
+      }
     });
   }
 

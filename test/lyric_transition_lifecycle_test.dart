@@ -29,7 +29,9 @@ void main() {
     expect(state.hasCountdown, isTrue);
     expect(state.layoutFor(2), same(state.layout));
     expect(state.layout, isNot(same(exiting)));
-    expect(state.focus, 1.5);
+    expect(state.focus, 2);
+    expect(state.activity(2), 0);
+    expect(state.semanticIndex, 2);
   });
 
   testWidgets('dual-style scale only measures the two changing active heights',

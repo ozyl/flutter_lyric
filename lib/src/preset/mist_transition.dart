@@ -42,7 +42,8 @@ final class MistTransition extends LyricLineTransition {
     return math.sin(2 * math.pi * phase / effects.floatPeriod.inMicroseconds);
   }
 
-  MistFrame sample(Duration position, Duration start, Duration? end) {
+  MistFrame sample(Duration position, Duration start, Duration? end,
+      {bool previewed = false}) {
     final age = (position - start).inMicroseconds;
     final length = end == null ? null : (end - start).inMicroseconds;
     if (length != null && age >= length) return MistFrame.hidden;
@@ -53,7 +54,7 @@ final class MistTransition extends LyricLineTransition {
     final enter = enterDuration.inMicroseconds;
     final exit = exitDuration.inMicroseconds;
     final arrival = length == null ? enter : math.min(enter, length * .62);
-    if (start > Duration.zero && arrival > 0 && age < arrival) {
+    if (!previewed && start > Duration.zero && arrival > 0 && age < arrival) {
       final t = enterCurve.transform((age / arrival).clamp(0.0, 1.0));
       // Reveal in 310 ms, focus in 420 ms, then let the baselines settle.
       return MistFrame(

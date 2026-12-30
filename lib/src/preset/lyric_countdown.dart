@@ -6,8 +6,16 @@ enum LyricCountdownDirection { startToEnd, leftToRight, rightToLeft }
 
 /// Optional countdown before the first lyric and between timed lyric lines.
 /// Times are measured on the offset-corrected lyric timeline.
+/// Eligible gaps preview the next lyric from the start of silence.
+/// Intro credits stay visible until the final breathing and fading phases.
+/// Dots appear after playback starts. For manual clocks, they appear when
+/// the unadjusted player position is positive.
 final class LyricCountdown extends PresetValue {
+  /// Enables gap previews and their countdown. Set false to disable both.
   final bool enabled;
+
+  /// Also draw dots above a single-line preview. Lists show dots by default.
+  final bool showDotsInActiveLine;
 
   /// Number of dots sharing [dotDuration] equally.
   final int dotCount;
@@ -16,8 +24,8 @@ final class LyricCountdown extends PresetValue {
   /// A gap shorter than this duration never displays dots. Must be positive.
   final Duration dotDuration;
 
-  /// Maximum breathing time before fading. Uses only time left over after
-  /// reserving [dotDuration], and never extends beyond the available gap.
+  /// Time reserved for the stronger pulse just before fading. Earlier
+  /// waiting dots breathe gently. Zero disables both pulses.
   final Duration breathDuration;
   final LyricCountdownDirection direction;
 
@@ -32,6 +40,7 @@ final class LyricCountdown extends PresetValue {
 
   const LyricCountdown({
     this.enabled = true,
+    this.showDotsInActiveLine = false,
     this.dotCount = 3,
     this.dotDuration = const Duration(seconds: 3),
     this.breathDuration = Duration.zero,
@@ -52,6 +61,7 @@ final class LyricCountdown extends PresetValue {
 
   LyricCountdown copyWith({
     bool? enabled,
+    bool? showDotsInActiveLine,
     int? dotCount,
     Duration? dotDuration,
     Duration? breathDuration,
@@ -71,6 +81,7 @@ final class LyricCountdown extends PresetValue {
     }
     return LyricCountdown(
       enabled: enabled ?? this.enabled,
+      showDotsInActiveLine: showDotsInActiveLine ?? this.showDotsInActiveLine,
       dotCount: dotCount ?? this.dotCount,
       dotDuration: dotDuration ?? this.dotDuration,
       breathDuration: breathDuration ?? this.breathDuration,
@@ -88,6 +99,7 @@ final class LyricCountdown extends PresetValue {
   @override
   List<Object?> get values => [
         enabled,
+        showDotsInActiveLine,
         dotCount,
         dotDuration,
         breathDuration,

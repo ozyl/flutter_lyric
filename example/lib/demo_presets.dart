@@ -68,6 +68,7 @@ class DemoPreset {
 
 const curved3DPreset = LyricPreset(
   countdown: LyricCountdown(
+    direction: LyricCountdownDirection.rightToLeft,
     dotSize: 8,
     dotSpacing: 10,
     height: 28,
@@ -117,6 +118,7 @@ const curved3DPreset = LyricPreset(
 const spatialPreset = LyricPreset(
   displayMode: LyricDisplayMode.activeLine,
   countdown: LyricCountdown(
+    direction: LyricCountdownDirection.rightToLeft,
     dotSize: 6,
     dotSpacing: 12,
     height: 32,
@@ -340,6 +342,7 @@ final demoPresets = <DemoPreset>[
     preset: LyricPreset(
       displayMode: LyricDisplayMode.activeLine,
       countdown: LyricCountdown(
+        direction: LyricCountdownDirection.rightToLeft,
         dotSize: 6,
         dotSpacing: 8,
         spacing: 32,
@@ -430,6 +433,7 @@ final demoPresets = <DemoPreset>[
         translationSpacing: 6,
       ),
       countdown: LyricCountdown(
+        direction: LyricCountdownDirection.rightToLeft,
         dotSize: 9,
         dotSpacing: 9,
         height: 30,
@@ -552,6 +556,7 @@ final demoPresets = <DemoPreset>[
         activeTranslationTextStyle: TextStyle(color: Color(0xD9FFE7D0)),
       ),
       countdown: LyricCountdown(
+        direction: LyricCountdownDirection.rightToLeft,
         dotSize: 6,
         dotSpacing: 9,
         spacing: 16,

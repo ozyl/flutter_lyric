@@ -379,7 +379,8 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
   });
 
-  testWidgets('Cinema drops every prior row when dots take over a crossfade',
+  testWidgets(
+      'Cinema drops every prior row when a preview takes over a crossfade',
       (tester) async {
     final controller = LyricController()
       ..load('[0,1000]A(0,1000)\n[1000,1000]B(1000,1000)\n'
@@ -393,19 +394,26 @@ void main() {
     expect(state.visibleIndices, [0, 1]);
 
     // Leave the countdown before either old row would have finished fading.
-    controller.setPosition(const Duration(milliseconds: 9900));
+    controller.setPosition(const Duration(seconds: 2));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(state.hasCountdown, isTrue);
-    expect(state.visibleIndices, isEmpty);
+    expect(state.countdownFrame, isNull);
+    expect(state.visibleIndices, [2]);
+    expect(state.activity(2), 0);
+    expect(state.paintRows.single.visual.opacity, 1);
+    final preview = state.layout;
     expect(state.layoutFor(0), isNull);
     expect(state.layoutFor(1), isNull);
 
     controller.setPosition(const Duration(seconds: 10));
     await tester.pump();
+    expect(state.layout, same(preview));
+    expect(state.activity(2), 1);
+    expect(state.paintRows.single.visual.opacity, 1);
     await tester.pump(const Duration(milliseconds: 50));
     expect(state.visibleIndices, [2]);
-    expect(state.visualState(2).opacity, inExclusiveRange(0, 1));
+    expect(state.visualState(2).opacity, 1);
     await tester.pumpAndSettle();
     expect(state.visualState(2).opacity, 1);
   });

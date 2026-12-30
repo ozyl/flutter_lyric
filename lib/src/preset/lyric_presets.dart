@@ -15,6 +15,7 @@ abstract class LyricPresets {
   /// This is also the default when neither a view nor a scope sets a preset.
   static const LyricPreset aurora = LyricPreset(
     countdown: LyricCountdown(
+        direction: LyricCountdownDirection.rightToLeft,
         dotSize: 8,
         dotSpacing: 12,
         height: 28,
@@ -61,6 +62,7 @@ abstract class LyricPresets {
   /// Fixed wrapping, delayed row motion, distance blur and timed word lift.
   static const LyricPreset appleMusic = LyricPreset(
     countdown: LyricCountdown(
+        direction: LyricCountdownDirection.rightToLeft,
         dotSize: 10,
         dotSpacing: 10,
         height: 32,
@@ -125,6 +127,7 @@ abstract class LyricPresets {
   /// interaction are off; entries dissolve through a soft focus pull.
   static const LyricPreset cinema = LyricPreset(
     countdown: LyricCountdown(
+        direction: LyricCountdownDirection.rightToLeft,
         dotSize: 6,
         dotSpacing: 12,
         height: 32,

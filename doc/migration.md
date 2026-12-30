@@ -156,6 +156,23 @@ final spatial = base.copyWith(
 );
 ```
 
+With countdowns enabled, gaps of at least `dotDuration` preview the next lyric
+as soon as the previous vocal ends. Intros without visible credits preview the
+first lyric from time zero. Single-line views show this preview in place of
+`emptyBuilder` and hide the dots by default. To restore dots in single-line
+mode, use `base.copyWith(countdown: base.countdown.copyWith(showDotsInActiveLine: true))`.
+Use `countdown: const LyricCountdown.none()` to disable both dots and previews.
+
+Dots take no space until the progress source first reports `isAdvancing`
+for the current song. Pausing keeps the dots visible. With manual positioning,
+dots appear only when `controller.position` is positive, regardless of offsets.
+
+The built-in presets now dim dots from right to left. Set
+`direction: LyricCountdownDirection.startToEnd` to follow text direction.
+A positive `breathDuration` adds a gentle pulse throughout the wait and
+reserves the configured time for a stronger pulse just before fading.
+Set it to `Duration.zero` to disable both pulses.
+
 If you tried the development branch, replace `LyricPreset.configured`
 and `withOptions` with the same constructors and `copyWith` calls above.
 Regenerate old Studio snippets or move their fields using the table.

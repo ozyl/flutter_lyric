@@ -9,6 +9,7 @@ abstract final class ExamplePresets {
   /// The main text of the active entry rests at 40% of the viewport height.
   static const LyricPreset moss = LyricPreset(
     countdown: LyricCountdown(
+      direction: LyricCountdownDirection.rightToLeft,
       dotSize: 8,
       dotSpacing: 10,
       height: 30,
@@ -71,6 +72,7 @@ abstract final class ExamplePresets {
   /// Cascade / 瀑布: staggered rows that settle in three distinct steps.
   static const LyricPreset cascade = LyricPreset(
     countdown: LyricCountdown(
+      direction: LyricCountdownDirection.rightToLeft,
       dotSize: 8,
       dotSpacing: 10,
       height: 28,
@@ -121,6 +123,7 @@ abstract final class ExamplePresets {
   /// Pulse / 跃动: spring overshoot with brisk word lift, without floating.
   static const LyricPreset pulse = LyricPreset(
     countdown: LyricCountdown(
+      direction: LyricCountdownDirection.rightToLeft,
       dotSize: 10,
       dotSpacing: 8,
       height: 30,
@@ -165,6 +168,7 @@ abstract final class ExamplePresets {
   /// Drift / 浮游: diagonal line drift, slow character float and spacious rows.
   static const LyricPreset drift = LyricPreset(
     countdown: LyricCountdown(
+      direction: LyricCountdownDirection.rightToLeft,
       dotSize: 7,
       dotSpacing: 14,
       height: 26,
@@ -212,10 +216,12 @@ abstract final class ExamplePresets {
   static const LyricPreset mist = LyricPreset(
     displayMode: LyricDisplayMode.activeLine,
     countdown: LyricCountdown(
+      direction: LyricCountdownDirection.rightToLeft,
       dotSize: 8,
       dotSpacing: 12,
       spacing: 0,
       color: Color(0xFFCECFFF),
+      breathDuration: Duration(milliseconds: 1600),
     ),
     holdLastLine: true,
     text: LyricTextConfig(

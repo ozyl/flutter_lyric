@@ -95,7 +95,7 @@ class LyricTransitions {
     clearFrame();
   }
 
-  /// Countdown dots immediately replace both sides of a single-line fade.
+  /// The preview immediately replaces both sides of a single-line fade.
   void enterCountdown() {
     _active = -1;
     _transition.value = 1;
@@ -212,16 +212,16 @@ class LyricTransitions {
       _frameStates.putIfAbsent(index, () {
         final state = _resolveVisualState(index);
         if (!_host.hasCountdown) return state;
-        // Preview the next spatial paragraph at reading size without
-        // triggering highlighting, word motion or the preset's exit fade.
-        if (_host.preset.hasCamera) return const LyricLineVisualState();
-        // Dots take focus immediately; preserve offsets for continuous reflow.
+        // A preview is readable without highlighting or word motion. A list
+        // still needs its row offsets and scale for scrolling and reflow.
+        final preview = index == _host.countdownNextIndex && _host.following;
+        if (preview && _host.activeOnly) return const LyricLineVisualState();
         final inactive = _spec.state(false);
         return LyricLineVisualState(
           offset: state.offset,
           scale: inactive.scale,
-          opacity: inactive.opacity,
-          blurSigma: inactive.blurSigma,
+          opacity: preview ? 1 : inactive.opacity,
+          blurSigma: preview ? 0 : inactive.blurSigma,
           activity: 0,
         );
       });
@@ -360,11 +360,8 @@ class LyricTransitions {
           ? _spec.enterDuration
           : _spec.exitDuration;
 
-  double get _playbackFocus {
-    final next = _host.countdownNextIndex;
-    if (next != null && _host.preset.hasCamera) return next.toDouble();
-    return next == null ? math.max(0, _active).toDouble() : next - .5;
-  }
+  double get _playbackFocus =>
+      (_host.countdownNextIndex ?? math.max(0, _active)).toDouble();
 
   double get focus =>
       _focusFrom +
@@ -391,6 +388,7 @@ class LyricTransitions {
   }
 
   double blurFor(int index) {
+    if (index == _host.countdownNextIndex && _host.following) return 0;
     final blur = _host.preset.effects.distanceBlur;
     final delta = (index - focus).abs();
     final distance = !_host.following && !blur.whenBrowsing

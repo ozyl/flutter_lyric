@@ -1,33 +1,26 @@
 // @dart=3.8
 
-import 'dart:async';
 import 'package:flutter_lyric/flutter_lyric.dart';
 
 /// A line-timed preview that shares the host clock without editing its lyrics.
-class StudioPreview implements LyricProgressSource {
+class StudioPreview {
   StudioPreview(this.parent) {
-    controller = LyricController(progressSource: this);
     parent.addListener(_sync);
     _sync();
   }
 
   final LyricController parent;
-  late final LyricController controller;
-  final StreamController<void> _changes = StreamController<void>.broadcast(
-    sync: true,
-  );
+  final controller = LyricController();
   LyricDocument? _original;
 
-  @override
-  Duration get position => parent.progressSource?.position ?? parent.position;
-  @override
-  bool get isAdvancing =>
-      parent.progressSource?.isAdvancing ?? parent.isAdvancing;
-  @override
-  Stream<void> get changes => _changes.stream;
-
   void _sync() {
-    controller.timeOffset = parent.timeOffset;
+    // Share play/pause events. Only the controller with a mounted view
+    // samples the clock on every frame. Manual positions remain manual.
+    controller.progressSource = parent.progressSource;
+    if (parent.progressSource == null) controller.setPosition(parent.position);
+    if (controller.timeOffset != parent.timeOffset) {
+      controller.timeOffset = parent.timeOffset;
+    }
     final document = parent.document;
     if (!identical(document, _original)) {
       _original = document;
@@ -49,12 +42,10 @@ class StudioPreview implements LyricProgressSource {
         );
       }
     }
-    _changes.add(null);
   }
 
   void dispose() {
     parent.removeListener(_sync);
     controller.dispose();
-    unawaited(_changes.close());
   }
 }

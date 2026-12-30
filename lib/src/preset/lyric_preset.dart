@@ -33,7 +33,7 @@ final class LyricPreset extends PresetValue {
   /// Gesture handling, selection snapping and resuming playback follow.
   final LyricInteractionConfig interaction;
 
-  /// Intro and interlude dots on the playback timeline.
+  /// Upcoming lyrics and optional dots during intros and interludes.
   final LyricCountdown countdown;
 
   /// Content to show when no lyric lines are available.
@@ -62,6 +62,13 @@ final class LyricPreset extends PresetValue {
   /// Whether this preset requests a camera, before reduced motion is applied.
   bool get hasCamera =>
       displayMode == LyricDisplayMode.activeLine && effects.camera.enabled;
+
+  /// Whether to draw dots during an eligible gap in this display mode.
+  /// A single-line preview can show the upcoming lyric without dots.
+  bool get showsCountdownDots =>
+      countdown.enabled &&
+      (displayMode == LyricDisplayMode.scrollable ||
+          countdown.showDotsInActiveLine);
 
   /// Whether this scrolling list requests a non-identity projection.
   bool get hasPerspective =>

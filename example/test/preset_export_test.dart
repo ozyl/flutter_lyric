@@ -55,6 +55,7 @@ void main() {
     final demo = demoPresets.first;
     final preset = demo.preset.copyWith(
       countdown: const LyricCountdown(
+        showDotsInActiveLine: true,
         dotDuration: Duration(seconds: 4),
         dotCount: 5,
         direction: LyricCountdownDirection.rightToLeft,
@@ -71,6 +72,7 @@ void main() {
     for (final field in [
       'countdown: LyricCountdown(',
       'enabled: true',
+      'showDotsInActiveLine: true',
       'dotDuration: Duration(milliseconds: 4000)',
       'dotCount: 5',
       'direction: LyricCountdownDirection.rightToLeft',
@@ -97,6 +99,16 @@ void main() {
     for (final demo in demoPresets) {
       expect(demo.preset.countdown.enabled, isTrue);
       expect(demo.preset.countdown.color, isNotNull);
+      expect(
+        demo.preset.countdown.direction,
+        LyricCountdownDirection.rightToLeft,
+        reason: demo.id,
+      );
+      expect(
+        demo.preset.showsCountdownDots,
+        demo.preset.displayMode == LyricDisplayMode.scrollable,
+        reason: demo.id,
+      );
       final code = exportPreset(demo, demo.preset);
       expect(
         code,
@@ -117,6 +129,11 @@ void main() {
         );
         expect(code, isNot(contains('LyricPresets.')));
         expect(code, isNot(contains('ExamplePresets.')));
+        expect(
+          code,
+          contains('direction: LyricCountdownDirection.rightToLeft'),
+        );
+        expect(code, contains('showDotsInActiveLine: false'));
         expect(code, isNot(matches(RegExp(r'clear[A-Z]\w+:'))));
       }
       expect(code, contains('preset: lyricPreset'));

@@ -84,7 +84,7 @@ class LyricPainter {
           row.index >= countdown.frame.nextIndex) {
         countdown.paint(canvas, source.flatViewport,
             projection:
-                countdown.spatialBounds == null ? null : row.projection);
+                countdown.previewBounds == null ? null : row.projection);
         paintedCountdown = true;
       }
       debugPaintedLines++;

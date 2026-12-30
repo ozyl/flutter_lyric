@@ -148,6 +148,7 @@ class _PresetWriter {
     changes.add('countdown', preset.countdown, base.countdown, (v) {
       return 'LyricCountdown(\n'
           '    enabled: ${v.enabled},\n'
+          '    showDotsInActiveLine: ${v.showDotsInActiveLine},\n'
           '    dotCount: ${v.dotCount},\n'
           '    dotDuration: ${_duration(v.dotDuration)},\n'
           '    breathDuration: ${_duration(v.breathDuration)},\n'

@@ -8,8 +8,10 @@ class LyricGap {
   final Duration end;
   final int nextIndex;
   final bool isIntro;
+  final bool hasCredits;
 
-  const LyricGap(this.start, this.end, this.nextIndex, this.isIntro);
+  const LyricGap(this.start, this.end, this.nextIndex, this.isIntro,
+      {this.hasCredits = false});
 
   bool isEnabledBy(LyricCountdown config) =>
       config.enabled &&
@@ -17,6 +19,8 @@ class LyricGap {
       end - start >= config.dotDuration;
 
   Duration displayStart(LyricCountdown config) {
+    // Only intro credits have content to show before the final pulse.
+    if (!hasCredits) return start;
     final from = end - config.dotDuration - config.breathDuration;
     return from < start ? start : from;
   }
@@ -43,6 +47,7 @@ class LyricGapTimeline {
       LyricDocument? document, bool showTranslation, bool activeOnly) {
     final lines = document?.lines ?? const <LyricLine>[];
     var first = 0;
+    var hasCredits = false;
     final vocalStart = document?.vocalStart;
     if (vocalStart != null) {
       // Match the source before applying view preferences. Hiding an exact
@@ -57,6 +62,15 @@ class LyricGapTimeline {
             (line) => line.start >= earliestStart && _hasText(line));
       }
       if (first < 0) return const [];
+      // Don't flash the first lyric before a later credit. Only count
+      // entries that this view can actually show.
+      for (var i = 0; i < first; i++) {
+        if ((!activeOnly || isLastAtTimestamp(lines, i)) &&
+            hasLyricText(lines[i], showTranslation: showTranslation)) {
+          hasCredits = true;
+          break;
+        }
+      }
     }
     final result = <LyricGap>[];
     // Credits describe the intro, not singing. Their starts and ends must not
@@ -89,7 +103,8 @@ class LyricGapTimeline {
         if (end > occupiedUntil) occupiedUntil = end;
       }
       if (target != null && start > previousEnd) {
-        result.add(LyricGap(previousEnd, start, target, !hadLyrics));
+        result.add(LyricGap(previousEnd, start, target, !hadLyrics,
+            hasCredits: !hadLyrics && hasCredits));
       }
       if (target != null || occupiedUntil > previousEnd) hadLyrics = true;
       first = last + 1;
@@ -111,6 +126,11 @@ class LyricGapTimeline {
     }
     return latest == null || latest < line.start ? nextStart : latest;
   }
+
+  /// The preview already on screen immediately before a cue. A blank or a
+  /// credit can also fall inside that interval, before the previewed lyric.
+  LyricGap? before(Duration cue, LyricCountdown config) =>
+      at(cue - const Duration(microseconds: 1), config);
 
   LyricGap? at(Duration position, LyricCountdown config) {
     if (!config.enabled) return null;

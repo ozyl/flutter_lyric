@@ -46,15 +46,12 @@ class LyricCameraShot {
         lastLineEnd(lines, lastIndex, showTranslation: showTranslation)
             .inMicroseconds;
 
-    LyricGap? countdownBefore(Duration boundary) =>
-        gaps?.at(boundary - const Duration(microseconds: 1), countdown);
-
     int endOf(int i) {
       if (i >= lastIndex) return lastEnd;
       final next = lines[i + 1].start;
       // A preview takes over the camera as soon as its countdown appears.
       // A credit or a blank can fall entirely inside that preview.
-      final gap = countdownBefore(next);
+      final gap = gaps?.before(next, countdown);
       if (gap == null) return next.inMicroseconds;
       return math.max(lines[i].start.inMicroseconds,
           gap.displayStart(countdown).inMicroseconds);
@@ -104,7 +101,7 @@ class LyricCameraShot {
           !hasText(next)) {
         return false;
       }
-      return countdownBefore(boundary) == null;
+      return gaps?.before(boundary, countdown) == null;
     }
 
     // Use the same speed on both sides of the boundary, even when a
@@ -131,7 +128,7 @@ class LyricCameraShot {
     final start = lines[index].start;
     final end = endOf(index);
     final credits = start.inMicroseconds < _minShot && hasOpeningCredits();
-    final previewed = countdownBefore(start) != null;
+    final previewed = gaps?.before(start, countdown)?.nextIndex == index;
     final current = _Plane(
         index, start.inMicroseconds, end, const _Point(0, 0, 0),
         intro: !previewed && credits && index < lastIndex && end < _minShot);

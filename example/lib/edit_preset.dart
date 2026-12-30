@@ -1390,12 +1390,24 @@ class _EditPresetState extends State<EditPreset> {
 
   List<Widget> _countdown() => [
     _section(context.tr('Countdown dots', '前奏与间奏小圆点')),
-    _toggle(
-      PresetControl.countdownEnabled,
-      p.countdown.enabled,
-      (v) => _updateCountdown(p.countdown.copyWith(enabled: v)),
-    ),
-    if (p.countdown.enabled) ...[
+    if (p.displayMode == LyricDisplayMode.activeLine)
+      _toggle(
+        PresetControl.showDotsInActiveLine,
+        p.showsCountdownDots,
+        (v) => _updateCountdown(
+          p.countdown.copyWith(
+            enabled: v || p.countdown.enabled,
+            showDotsInActiveLine: v,
+          ),
+        ),
+      )
+    else
+      _toggle(
+        PresetControl.countdownEnabled,
+        p.countdown.enabled,
+        (v) => _updateCountdown(p.countdown.copyWith(enabled: v)),
+      ),
+    if (p.showsCountdownDots) ...[
       _slider(
         PresetControl.dotCount,
         p.countdown.dotCount.toDouble(),

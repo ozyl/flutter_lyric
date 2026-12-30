@@ -79,7 +79,9 @@ void main() {
 
   testWidgets('countdown dots retain their fade when the lyrics rotate',
       (tester) async {
-    final controller = LyricController()..load('[00:03]First');
+    final controller = LyricController()
+      ..load('[00:03]First')
+      ..setPosition(const Duration(milliseconds: 1));
     addTearDown(controller.dispose);
     final key = GlobalKey();
     Future<int> centerAlpha(double angle) async {
