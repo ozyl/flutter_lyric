@@ -56,6 +56,8 @@ class LyricWordLine {
   final Duration? nextLineStart;
   late final TextPainter text;
   final bool _ownsParagraphs;
+  final StrutStyle? _strut;
+  LyricWordLine? _spaced;
   TextPainter? translation;
   TextPainter? _mask;
   List<LyricWordSegment>? _segments;
@@ -64,6 +66,7 @@ class LyricWordLine {
   // A row shares one clip edge across all its runs, including bidi text.
   // Resolve it once, without scanning the paragraph for every floating glyph.
   List<ui.LineMetrics> get rows => _clipGeometry.rows;
+  bool get hasOverlappingRows => _clipGeometry.rowLayout.overlap;
   late final Map<double, int> _rowByTop = {
     for (var i = 0; i < rows.length; i++) _clipGeometry._rowClips[i].top: i
   };
@@ -77,13 +80,16 @@ class LyricWordLine {
 
   LyricWordLine(this.source, this.style, this.width, this.nextLineStart,
       {TextPainter? paragraph, TextPainter? translationParagraph})
-      : _ownsParagraphs = paragraph == null {
-    text = paragraph ?? _painter(source.text, style.text);
+      : _strut = null,
+        _ownsParagraphs = paragraph == null {
+    text =
+        paragraph ?? _painter(TextSpan(text: source.text, style: style.text));
     // A borrowed paragraph may belong to a main-text-only view, even when
     // the source document also contains a translation.
     if (_ownsParagraphs && source.translation?.isNotEmpty == true) {
       translation = translationParagraph ??
-          _painter(source.translation!, style.translation);
+          _painter(
+              TextSpan(text: source.translation, style: style.translation));
     } else if (translationParagraph?.text != null) {
       translation = translationParagraph;
     }
@@ -95,8 +101,63 @@ class LyricWordLine {
     height = translationY + (translation?.height ?? 0);
   }
 
-  TextPainter _painter(String content, TextStyle textStyle) => TextPainter(
-        text: TextSpan(text: content, style: textStyle),
+  // Give each row its own transparent gutter, without splitting the string
+  // or changing shaping, soft breaks, justification or bidi order. Only the
+  // paint copy uses the strut. The view still measures the original paragraph.
+  LyricWordLine._spaced(LyricWordLine line)
+      : source = line.source,
+        style = line.style,
+        width = line.width,
+        nextLineStart = line.nextLineStart,
+        _ownsParagraphs = true,
+        _strut =
+            StrutStyle.fromTextStyle(line.style.text, height: 1.5, leading: 1) {
+    text = _painter(line.text.text!);
+    translationY = text.height;
+    height = text.height;
+  }
+
+  LyricWordLine get spaced {
+    final result = _spaced ??= LyricWordLine._spaced(this);
+    // Untimed text follows paint-only color changes on a borrowed paragraph.
+    if (!identical(result.text.text, text.text)) {
+      result.text.text = text.text;
+      result.text.layout(maxWidth: width);
+    }
+    return result;
+  }
+
+  Rect rowBounds(int row) {
+    final clip = _clipGeometry._rowClips[row];
+    return Rect.fromLTRB(
+        paintBounds.left, clip.top, paintBounds.right, clip.bottom);
+  }
+
+  // The engine positions glyphs on rounded alphabetic baselines. LineMetrics
+  // includes the rounding of the line height, which can differ with a strut.
+  late final double _baselineOffset =
+      text.computeDistanceToActualBaseline(TextBaseline.alphabetic) -
+          rows.first.baseline;
+  double paintBaseline(int row) =>
+      (rows[row].baseline + _baselineOffset).roundToDouble();
+
+  // A word spanning a soft wrap keeps a single reading-order highlight.
+  late final List<List<LyricWordSegment>> segmentsByRow = _groupSegments();
+
+  List<List<LyricWordSegment>> _groupSegments() {
+    final groups = List.generate(rows.length, (_) => <LyricWordSegment>[]);
+    for (final segment in segments) {
+      for (final clip in segment.clips) {
+        final group = groups[rowForClip(clip)];
+        if (group.isEmpty || group.last != segment) group.add(segment);
+      }
+    }
+    return groups;
+  }
+
+  TextPainter _painter(InlineSpan span) => TextPainter(
+        text: span,
+        strutStyle: _strut,
         textDirection: style.direction,
         textAlign: style.textAlign,
         // ignore: deprecated_member_use
@@ -104,10 +165,10 @@ class LyricWordLine {
         locale: style.locale,
       )..layout(maxWidth: width);
 
-  TextPainter get mask => _mask ??= _painter(
-      source.text,
-      style.text
-          .copyWith(foreground: Paint()..color = const Color(0xFFFFFFFF)));
+  TextPainter get mask => _mask ??= _painter(TextSpan(
+      text: source.text,
+      style: style.text
+          .copyWith(foreground: Paint()..color = const Color(0xFFFFFFFF))));
 
   bool get debugSegmentsComputed => _segments != null;
   bool get debugMaskComputed => _mask != null;
@@ -271,6 +332,7 @@ class LyricWordLine {
   }
 
   void dispose() {
+    _spaced?.dispose();
     if (_ownsParagraphs) {
       text.dispose();
       translation?.dispose();
@@ -394,13 +456,14 @@ class _LyricWordClips {
   final TextPainter text;
   final List<ui.LineMetrics> rows;
   final List<ui.TextBox> fullBoxes;
-  late final List<Rect> _rowClips = _computeRowClips();
+  late final rowLayout = _computeRowClips();
+  List<Rect> get _rowClips => rowLayout.clips;
   _LyricWordClips(this.text, String content)
       : rows = text.computeLineMetrics(),
         fullBoxes = text.getBoxesForSelection(
             TextSelection(baseOffset: 0, extentOffset: content.length));
 
-  List<Rect> _computeRowClips() {
+  ({List<Rect> clips, bool overlap}) _computeRowClips() {
     final runs = List<Rect?>.filled(rows.length, null);
     for (final box in fullBoxes) {
       final row = lyricRowForBox(rows, box);
@@ -409,24 +472,31 @@ class _LyricWordClips {
     }
     final pad = text.preferredLineHeight;
     var top = -pad;
-    return List<Rect>.generate(rows.length, (row) {
+    var overlap = false;
+    final clips = List<Rect>.generate(rows.length, (row) {
       final run = runs[row];
       var bottom = text.height + pad;
       if (row + 1 < rows.length) {
         final current = rows[row];
         final next = rows[row + 1];
+        final below = runs[row + 1];
+        if (run != null && below != null && run.bottom > below.top) {
+          overlap = true;
+        }
         bottom =
             (current.baseline + current.descent + next.baseline - next.ascent) /
                 2;
-        // A tight TextStyle.height can put the line edge through a
-        // descender. Keep the usual edge when it clears the font run by a
-        // pixel. Otherwise split the available gap or, for overlapping font
-        // boxes, keep the descent and its antialiasing with the upper row.
+        // Tight line heights can put the layout edge through a descender.
+        // Split the gap between font boxes when one exists. Overlapping
+        // boxes include unused font space, so moving all the way to the
+        // padded descent can lift the top of the next row's f or i.
         if (run != null && bottom < run.bottom + 1) {
-          final below = runs[row + 1];
-          final edge = below != null && below.top >= run.bottom
-              ? (run.bottom + below.top) / 2
-              : run.bottom + 1;
+          var edge = run.bottom + 1;
+          if (below != null) {
+            edge = below.top >= run.bottom
+                ? (run.bottom + below.top) / 2
+                : (bottom + edge) / 2;
+          }
           bottom = math.max(bottom, math.min(edge, next.baseline));
         }
       }
@@ -436,6 +506,7 @@ class _LyricWordClips {
       top = bottom;
       return clip;
     });
+    return (clips: clips, overlap: overlap);
   }
 
   Rect clipFor(ui.TextBox box) {

@@ -9,6 +9,29 @@ import 'package:flutter_lyric/src/rendering/lyric_word_painter.dart';
 import 'apple_music_test_support.dart';
 import 'test_support.dart' as support;
 
+// Some mobile fonts report overlapping selection boxes even when the ink
+// has a gap. Reproduce those metrics without requiring a device font.
+class _TallFontPainter extends TextPainter {
+  _TallFontPainter(TextPainter original)
+      : super(
+            text: original.text,
+            textDirection: original.textDirection,
+            textAlign: original.textAlign);
+
+  @override
+  List<ui.TextBox> getBoxesForSelection(TextSelection selection,
+      {ui.BoxHeightStyle boxHeightStyle = ui.BoxHeightStyle.tight,
+      ui.BoxWidthStyle boxWidthStyle = ui.BoxWidthStyle.tight}) {
+    final boxes = super.getBoxesForSelection(selection,
+        boxHeightStyle: boxHeightStyle, boxWidthStyle: boxWidthStyle);
+    return [
+      for (final box in boxes)
+        ui.TextBox.fromLTRBD(
+            box.left, box.top - 15, box.right, box.bottom + 4, box.direction)
+    ];
+  }
+}
+
 // Independent grouped-color reference. A neutral mask receives the complete
 // base/highlight color field, then a separate layer resamples the float. This
 // deliberately retains the expensive composition to check the fused path.
@@ -224,7 +247,8 @@ void main() {
     expect(edge, line.characters.last.clips.first.top);
   });
 
-  testWidgets('a lifted word keeps its descenders above a resting wrapped row',
+  testWidgets(
+      'a lifted word keeps its descenders and leaves the next row intact',
       (tester) async {
     const white = Color(0xFFFFFFFF);
     // Ahem has square glyphs. Extend their ink slightly below the font box
@@ -238,11 +262,11 @@ void main() {
     final controller = LyricController(
         initialPosition: const Duration(seconds: 1),
         document: LyricDocument(lines: [
-          LyricLine(start: Duration.zero, text: 'yjg be', words: const [
+          LyricLine(start: Duration.zero, text: 'yjg fi', words: const [
             LyricWord(
                 text: 'yjg ', start: Duration.zero, end: Duration(seconds: 1)),
             LyricWord(
-                text: 'be',
+                text: 'fi',
                 start: Duration(seconds: 2),
                 end: Duration(seconds: 3)),
           ]),
@@ -278,15 +302,26 @@ void main() {
     }
 
     final top = row('yjg');
-    final bottom = row('be');
-    for (final scale in [1.0, 2.0, 2.75]) {
-      final actual = await render(
-          tester, (c) => LyricWordPainter(s).paint(c, line, 0, 1), scale);
+    final bottom = row('fi');
+    final tall = _TallFontPainter(line.text)..layout(maxWidth: line.width);
+    addTearDown(tall.dispose);
+    final overlapping = LyricWordLine(
+        line.source, line.style, line.width, line.nextLineStart,
+        paragraph: tall);
+    addTearDown(overlapping.dispose);
+    expect(overlapping.segments.first.boxes.first.bottom,
+        greaterThan(overlapping.segments.last.boxes.first.top));
+    for (final scale in [1.0, 2.0, 2.75, 3.0]) {
       final expected = await render(tester, (c) {
         top.paint(c, const Offset(0, -3));
         bottom.paint(c, Offset(0, rows.last.baseline - rows.first.baseline));
       }, scale);
-      expectCoverage(actual, expected, 'scale=$scale');
+      for (final sample in [line, overlapping]) {
+        final actual = await render(
+            tester, (c) => LyricWordPainter(s).paint(c, sample, 0, 1), scale);
+        expectCoverage(actual, expected,
+            'scale=$scale, overlapping=${sample == overlapping}');
+      }
     }
     await tester.pumpWidget(const SizedBox.shrink());
   });

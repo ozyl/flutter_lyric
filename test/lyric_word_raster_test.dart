@@ -46,6 +46,26 @@ class _CountingCanvas implements Canvas {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class _CameraCanvas extends _CountingCanvas {
+  final masks = <ui.Image>[];
+  final filters = <ColorFilter?>[];
+
+  @override
+  void clipRect(Rect rect,
+      {ui.ClipOp clipOp = ui.ClipOp.intersect, bool doAntiAlias = true}) {
+    // The viewport also clips its entire frame with antialiasing.
+    if (!doAntiAlias) super.clipRect(rect, doAntiAlias: false);
+  }
+
+  @override
+  void drawImageRect(
+      ui.Image image, Rect source, Rect destination, Paint paint) {
+    expect(paint.filterQuality, FilterQuality.low);
+    masks.add(image);
+    filters.add(paint.colorFilter);
+  }
+}
+
 class _FailingImageCanvas extends _CountingCanvas {
   final int failAt;
   int imageAttempts = 0;
@@ -269,8 +289,199 @@ void _expectResampledCoverage(
   }
 }
 
+// Move a fixed frame by a quarter of a physical pixel and track the
+// vertical center of coverage. Snapped glyphs would jump in whole pixels.
+Future<void> _expectSubpixelMotion(
+    WidgetTester tester, void Function(Canvas) paint) async {
+  double? start;
+  for (var i = 0; i <= 4; i++) {
+    final rgba = await _render(tester, paint, 2, Offset(20, 20 + i / 8));
+    var mass = 0, moment = 0;
+    for (var a = 3; a < rgba.length; a += 4) {
+      mass += rgba[a];
+      moment += rgba[a] * (a ~/ (800 * 4));
+    }
+    expect(mass, greaterThan(0));
+    start ??= moment / mass;
+    expect(moment / mass - start, closeTo(i / 4, .03), reason: 'frame $i');
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('projected wrapped words keep descenders and one gradient',
+      (tester) async {
+    // At this height the ink itself overlaps before the lift. No shared cut
+    // between rows can preserve the bottom of g and the tops of fi.
+    const style = TextStyle(
+        fontFamily: 'Ahem',
+        fontSize: 42,
+        height: .98,
+        color: Color(0xFFFFFFFF));
+    const gradient = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF00FFFF), Color(0xFFFF00FF)]);
+    const preset = LyricPreset(
+      displayMode: LyricDisplayMode.activeLine,
+      layout: LyricLayoutConfig(textAlign: TextAlign.start),
+      text: LyricTextConfig(activeTextStyle: style),
+      effects: LyricEffectsConfig(
+          camera: LyricCamera.spatial(),
+          highlight: LyricHighlight.gradient(gradient)),
+      motion: LyricMotionConfig(wordEffects: LyricWordEffects(lift: 3)),
+    );
+    final controller = LyricController(
+        document: LyricDocument.parse('[0,3000]yy g (0,1000)fi(2000,1000)'),
+        initialPosition: const Duration(seconds: 1));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+        support.host(controller, size: const Size(140, 240), preset: preset));
+    final state = support.session(tester);
+    final line = state.layout!.wordLine(0, true);
+    expect(line.rows, hasLength(3));
+    expect(line.segments.first.boxes, hasLength(2));
+    final cache = LyricWordRasterCache();
+    addTearDown(cache.clear);
+    final bounds = Offset.zero & line.text.size;
+    final step = line.rows[1].baseline - line.rows.first.baseline;
+    void row(Canvas c, String text, double y) {
+      final painter = TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(text: text, style: style))
+        ..layout();
+      painter.paint(c, Offset(0, y));
+      painter.dispose();
+    }
+
+    const origin = Offset(20, 20);
+    final expected = await _render(tester, (c) {
+      c.save();
+      c.translate(0, -3);
+      c.saveLayer(bounds.inflate(10), Paint());
+      row(c, 'yy', 0);
+      row(c, 'g', step);
+      c.drawRect(
+          bounds.inflate(10),
+          Paint()
+            ..blendMode = BlendMode.srcIn
+            ..shader = gradient.createShader(bounds));
+      c.restore();
+      c.restore();
+      row(c, 'fi', 2 * step);
+    }, 2, origin);
+    for (final raster in [null, cache]) {
+      final painter =
+          LyricWordPainter(state, rasterCache: raster, pixelRatio: 2);
+      final actual =
+          await _render(tester, (c) => painter.paint(c, line, 0, 1), 2, origin);
+      pixels.expectCoverage(actual, expected, 'raster=${raster != null}');
+    }
+    expect(cache.debugEntryCount, 1);
+    final failing = _FailingImageCanvas();
+    LyricWordPainter(state, rasterCache: cache, pixelRatio: 2)
+        .paint(failing, line, 0, 1);
+    expect(failing.imageAttempts, 1);
+    expect(failing.saveDepth, 0);
+    expect(cache.debugBytes, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('camera preview and gradient share the same wrapped glyphs',
+      (tester) async {
+    const base = Color(0xB3FFFFFF);
+    const preset = LyricPreset(
+      displayMode: LyricDisplayMode.activeLine,
+      text: LyricTextConfig(
+        textStyle: TextStyle(color: base),
+        activeTextStyle: TextStyle(
+            fontFamily: 'Ahem',
+            fontSize: 42,
+            height: 1.1,
+            color: Color(0xBDBBC9F5)),
+      ),
+      effects: LyricEffectsConfig(
+          camera: LyricCamera.spatial(showLines: false),
+          highlight: LyricHighlight.gradient(
+              LinearGradient(colors: [Color(0xFF88FCFF), Color(0xFFE7C2FF)]))),
+      motion: LyricMotionConfig(wordEffects: LyricWordEffects(lift: 3)),
+    );
+    final controller = LyricController(
+        document: LyricDocument.parse(
+            '[10615,3000]yy (10615,1000)g (11615,1000)fi(12615,1000)'),
+        initialPosition: const Duration(seconds: 9));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MediaQuery(
+      data: const MediaQueryData(devicePixelRatio: 2),
+      child:
+          support.host(controller, size: const Size(140, 240), preset: preset),
+    ));
+    final state = support.session(tester);
+    _CameraCanvas frame() {
+      final canvas = _CameraCanvas();
+      state.painter!.paint(canvas, state.size);
+      return canvas;
+    }
+
+    expect(state.activity(0), 0);
+    final preview = frame();
+    expect(preview.masks, hasLength(3));
+    expect(preview.filters,
+        everyElement(const ColorFilter.mode(base, BlendMode.srcIn)));
+    expect(preview.layers, 0);
+    expect(preview.paragraphs, 0);
+    final mask = preview.masks.first;
+    expect(preview.masks, everyElement(same(mask)));
+    await _expectSubpixelMotion(
+        tester, (c) => state.painter!.paint(c, state.size));
+    controller.setPosition(const Duration(milliseconds: 10715));
+    await tester.pump();
+    expect(state.activity(0), 1);
+    final active = frame();
+    expect(active.masks, isNotEmpty);
+    expect(active.masks, everyElement(same(mask)));
+    expect(active.filters, everyElement(isNull));
+    expect(state.wordRasterCache.debugEntryCount, 1);
+    controller.setPosition(const Duration(seconds: 9));
+    await tester.pump();
+    expect(frame().masks, [mask, mask, mask]);
+    state.wordRasterCache.reject(state.layout!.wordLine(0, true).spaced);
+    final fallback = frame();
+    expect(fallback.masks, isEmpty);
+    expect(fallback.paragraphs, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('camera word masks follow subpixel motion between frames',
+      (tester) async {
+    const preset = LyricPreset(
+      displayMode: LyricDisplayMode.activeLine,
+      text: LyricTextConfig(
+          activeTextStyle: TextStyle(
+              fontFamily: 'Ahem',
+              fontSize: 42,
+              height: 1.1,
+              color: Color(0xFFFFFFFF))),
+      effects: LyricEffectsConfig(
+          camera: LyricCamera.spatial(),
+          highlight: LyricHighlight.gradient(
+              LinearGradient(colors: [Color(0xFF88FCFF), Color(0xFFE7C2FF)]))),
+      motion: LyricMotionConfig(wordEffects: LyricWordEffects(lift: 3)),
+    );
+    final controller = LyricController(
+        document: _document('g'), initialPosition: const Duration(seconds: 1));
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(support.host(controller, preset: preset));
+    final state = support.session(tester);
+    final line = state.layout!.wordLine(0, true);
+    final cache = LyricWordRasterCache();
+    addTearDown(cache.clear);
+    final painter = LyricWordPainter(state, rasterCache: cache, pixelRatio: 2);
+    await _expectSubpixelMotion(tester, (c) => painter.paint(c, line, 0, 1));
+    expect(cache.debugEntryCount, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   LyricDocument longLines() => LyricDocument(
       lines: List.generate(

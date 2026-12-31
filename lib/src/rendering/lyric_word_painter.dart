@@ -26,30 +26,91 @@ class LyricWordPainter {
   final double pixelRatio;
   LyricWordPainter(this.source,
       {this.baseColor, this.rasterCache, this.pixelRatio = 1});
+
+  Color _baseColor(LyricWordLine line) =>
+      baseColor ??
+      line.style.text.foreground?.color ??
+      line.style.text.color ??
+      const Color(0xFF000000);
+
   void paint(Canvas canvas, LyricWordLine line, int index, double activity,
       {double ripple = 0}) {
-    final gradient = _gradientPaint(line, activity);
     if (source.characterFloatEnabled) {
-      _floatingMain(canvas, line, index, activity, gradient, ripple);
+      _floatingMain(canvas, line, index, activity,
+          _gradientPaint(line, activity), ripple);
       return;
     }
-    final segments = line.segments;
-    if (segments.isEmpty) {
+    if (activity > 0 && line.segments.isEmpty) {
       if (!source.preset.effects.highlight.enabled) {
         line.text.paint(canvas, Offset.zero);
         return;
       }
-      _coloredMask(canvas, line, null, 1, activity, gradient);
+      _coloredMask(
+          canvas, line, null, 1, activity, _gradientPaint(line, activity));
+      return;
+    }
+    final preset = source.preset;
+    if (preset.motion.wordEffects.lift > 0 &&
+        line.rows.length > 1 &&
+        (preset.hasCamera || line.hasOverlappingRows)) {
+      final spaced = line.spaced;
+      if (spaced.rows.length == line.rows.length) {
+        for (var row = 0; row < line.rows.length; row++) {
+          final dy = line.paintBaseline(row) - spaced.paintBaseline(row);
+          canvas.save();
+          canvas.translate(0, dy);
+          // Keep the original gradient field while moving the padded row
+          // back to its screen baseline.
+          _paintSegments(canvas, spaced, index, activity,
+              _gradientPaint(line, activity, offsetY: -dy),
+              row: row);
+          canvas.restore();
+        }
+        return;
+      }
+    }
+    _paintSegments(
+        canvas, line, index, activity, _gradientPaint(line, activity));
+  }
+
+  void _paintSegments(Canvas canvas, LyricWordLine line, int index,
+      double activity, Paint? gradient,
+      {int? row}) {
+    final preset = source.preset;
+    var raster = preset.hasCamera && preset.motion.wordEffects.lift > 0
+        ? rasterCache?.get(line, pixelRatio, paragraphMask: true)
+        : null;
+    bool paintMask({Color? tint}) {
+      final mask = raster;
+      if (mask == null) return false;
+      try {
+        mask.paintMask(canvas, 0, tint: tint);
+        return true;
+      } on Exception {
+        rasterCache!.reject(line);
+        raster = null;
+        return false;
+      }
+    }
+
+    final rowBounds = row == null ? null : line.rowBounds(row);
+    canvas.save();
+    if (rowBounds != null) canvas.clipRect(rowBounds, doAntiAlias: false);
+    if (activity <= 0) {
+      // A preview needs only the resting row, with no word layers or lift.
+      if (!paintMask(tint: _baseColor(line))) {
+        line.text.paint(canvas, Offset.zero);
+      }
+      canvas.restore();
       return;
     }
     // Unmatched text, spaces and glyph overhang remain at their original
     // position. Timed spans are removed before painting their lifted copies.
-    canvas.save();
     canvas.clipPath(line.wordCutouts, doAntiAlias: false);
     line.text.paint(canvas, Offset.zero);
     canvas.restore();
+    final segments = row == null ? line.segments : line.segmentsByRow[row];
     final position = source.positionFor(index);
-    final preset = source.preset;
     final flat = !preset.hasCamera && !preset.hasPerspective;
     final solid = flat && gradient == null;
     for (var i = 0; i < segments.length; i++) {
@@ -79,22 +140,31 @@ class LyricWordPainter {
       }
       canvas.save();
       canvas.translate(0, -lift);
+      if (rowBounds != null && segment.clips.length > 1) {
+        bounds = bounds.intersect(rowBounds);
+        canvas.clipRect(bounds, doAntiAlias: false);
+      }
       if (flat && segment.clips.length == 1) {
         canvas.clipRect(bounds, doAntiAlias: false);
       } else {
         canvas.clipPath(segment.clipPath, doAntiAlias: false);
       }
+      canvas.saveLayer(bounds, Paint());
       _coloredMask(canvas, line, segment, progress, activity, gradient,
-          bounds: bounds);
+          bounds: bounds, isolated: true, maskPainted: paintMask());
+      canvas.restore();
       canvas.restore();
     }
   }
 
   // Word clips include extra room for overhang. Only the unpadded paragraph
   // defines the color field, regardless of timing, wrapping or lift.
-  Paint? _gradientPaint(LyricWordLine line, double activity) {
+  Paint? _gradientPaint(LyricWordLine line, double activity,
+      {double offsetY = 0}) {
     final gradient = source.preset.effects.highlight.gradient;
-    if (gradient == null || line.text.size.isEmpty) return null;
+    if (activity <= 0 || gradient == null || line.text.size.isEmpty) {
+      return null;
+    }
     final active = activity == 1
         ? gradient
         : LinearGradient(
@@ -109,7 +179,7 @@ class LyricWordPainter {
           );
     return Paint()
       ..isAntiAlias = false
-      ..shader = active.createShader(Offset.zero & line.text.size,
+      ..shader = active.createShader(Offset(0, offsetY) & line.text.size,
           textDirection: line.style.direction);
   }
 
@@ -119,10 +189,7 @@ class LyricWordPainter {
     final untimedLine = line.segments.isEmpty;
     final position = source.positionFor(index);
     final highlight = source.preset.effects.highlight;
-    final base = baseColor ??
-        line.style.text.foreground?.color ??
-        line.style.text.color ??
-        const Color(0xFF000000);
+    final base = _baseColor(line);
     final active = highlight.color == null
         ? base
         : Color.alphaBlend(
@@ -285,10 +352,7 @@ class LyricWordPainter {
       {Rect? bounds,
       bool isolated = false,
       bool maskPainted = false}) {
-    final base = baseColor ??
-        line.style.text.foreground?.color ??
-        line.style.text.color ??
-        const Color(0xFF000000);
+    final base = _baseColor(line);
     bounds ??= segment == null || segment.boxes.isEmpty
         ? line.paintBounds
         : segment.bounds;

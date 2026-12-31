@@ -15,6 +15,7 @@ class LyricWordRasterCache {
   final _rejected = LinkedHashSet<LyricWordLine>();
   double? _pixelRatio;
   bool _originalColors = false;
+  bool _paragraphMask = false;
   int _bytes = 0;
   bool _supported = true;
 
@@ -23,12 +24,17 @@ class LyricWordRasterCache {
   int get debugBytes => _bytes;
 
   LyricWordRaster? get(LyricWordLine line, double pixelRatio,
-      {LyricLineTransition? transition, bool originalColors = false}) {
+      {LyricLineTransition? transition,
+      bool originalColors = false,
+      bool paragraphMask = false}) {
     if (!_supported || !pixelRatio.isFinite || pixelRatio <= 0) return null;
-    if (_pixelRatio != pixelRatio || _originalColors != originalColors) {
+    if (_pixelRatio != pixelRatio ||
+        _originalColors != originalColors ||
+        _paragraphMask != paragraphMask) {
       clear();
       _pixelRatio = pixelRatio;
       _originalColors = originalColors;
+      _paragraphMask = paragraphMask;
     }
     if (_rejected.contains(line)) return null;
     final previous = _entries.remove(line);
@@ -39,8 +45,7 @@ class LyricWordRasterCache {
     final slices = <_Slice>[];
     var area = 0;
     var widest = 0;
-    for (final character in line.characters) {
-      final bounds = character.bounds;
+    void addSlice(Rect bounds, List<Rect> clips) {
       // Integer pixel cells include transparent gutters on all four edges.
       final left = (bounds.left * pixelRatio).floor() - 1;
       final top = (bounds.top * pixelRatio).floor() - 1;
@@ -51,11 +56,23 @@ class LyricWordRasterCache {
               bottom / pixelRatio),
           right - left,
           bottom - top,
-          character.clips,
+          clips,
           1 / pixelRatio);
       slices.add(slice);
       area += slice.width * slice.height;
       widest = math.max(widest, slice.width);
+    }
+
+    if (paragraphMask) {
+      // Project one stable mask for every word, including a moving gradient
+      // boundary. Never split ligatures or re-rasterize at the camera scale.
+      final pad = (line.style.text.fontSize ?? 14) * line.style.textScale / 2;
+      final bounds = (Offset.zero & line.text.size).inflate(pad);
+      addSlice(bounds, [bounds]);
+    } else {
+      for (final character in line.characters) {
+        addSlice(character.bounds, character.clips);
+      }
     }
     // Per-entry budget guarantees that old/new lines cannot evict each other
     // every frame. Unusually large lines retain the paragraph fallback.
@@ -99,15 +116,15 @@ class LyricWordRasterCache {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     for (var i = 0; i < slices.length; i++) {
-      final character = line.characters[i];
-      if (character.clips.isEmpty) continue;
+      final character = paragraphMask ? null : line.characters[i];
+      if (character != null && character.clips.isEmpty) continue;
       final slice = slices[i];
       canvas.save();
       canvas.translate(slice.source.left, slice.source.top);
       canvas.scale(pixelRatio);
       canvas.translate(-slice.destination.left, -slice.destination.top);
       // The character clip is already inset from the cell by the gutter.
-      character.clip(canvas);
+      character?.clip(canvas);
       (originalColors ? line.text : line.mask).paint(canvas, Offset.zero);
       canvas.restore();
     }
@@ -243,9 +260,15 @@ class LyricWordRaster {
     return true;
   }
 
-  void paintMask(Canvas canvas, int ordinal) {
+  void paintMask(Canvas canvas, int ordinal, {Color? tint}) {
     final slice = _slices[ordinal];
-    canvas.drawImageRect(image, slice.source, slice.destination, _neutral);
+    final paint = tint == null
+        ? _neutral
+        : (Paint()
+          ..isAntiAlias = false
+          ..filterQuality = FilterQuality.low
+          ..colorFilter = ColorFilter.mode(tint, BlendMode.srcIn));
+    canvas.drawImageRect(image, slice.source, slice.destination, paint);
   }
 
   void paintCharacter(Canvas canvas, int ordinal, double lift, Paint? paint) {

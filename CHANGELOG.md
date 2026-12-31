@@ -8,6 +8,7 @@
 * Preview the upcoming lyric throughout long intros and interludes. Once playback starts, preset dots pulse while waiting and dim from right to left. Single-line views hide dots by default and can opt in with `showDotsInActiveLine`.
 * Add nine styles to Lyric Studio, including Mist, immersive previews and adjustable 3D layouts. Studio exports edits to the three built-ins with `copyWith` and generates standalone presets for the 17 example styles.
 * Keep seek gestures active across Studio layout changes and preserve undo history if a tab switch or resize interrupts a slider edit.
+* Keep wrapped letters intact as words lift, including descenders and dots on adjacent rows. Smooth Prism’s camera motion during lyric previews and highlighting.
 
 ## [4.2.0]
 

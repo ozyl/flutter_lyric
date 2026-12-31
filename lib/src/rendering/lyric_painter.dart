@@ -289,8 +289,15 @@ class _ParagraphPainter {
             isActive ||
             (index == switchState.exitIndex &&
                 style.preset.motion.lineTransition.enabled));
+    // Camera previews already move before the first word is highlighted.
+    // Keep their glyph sampling identical across the cue.
     final useWordPainter = row != null &&
-        highlightOpacity > 0 &&
+        (highlightOpacity > 0 ||
+            (row.projection != null &&
+                style.preset.hasCamera &&
+                effects.lift > 0 &&
+                source != null &&
+                !source.characterFloatEnabled)) &&
         row.layout.usesWordPainter(index);
     var highlightWidth = double.infinity;
     if (canHighlight &&
